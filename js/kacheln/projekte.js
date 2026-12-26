@@ -7,8 +7,9 @@ import { aktionen } from '../akt.js';
 import { blatt, formular } from '../blatt.js';
 import { arten, loesche, zeile, eintragMenue } from '../eintraege.js';
 import { frage } from '../github.js';
+import { sitzungen } from './kopf.js';
 
-export const dateien = ['projekte'];
+export const dateien = ['projekte', 'status'];
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 const aktive = () => hole('projekte').projekte.filter(p => p.aktiv !== false);
 const zuletzt = p => {
@@ -22,7 +23,7 @@ const oeffne = l => open(l, '_blank', 'noopener');
 const wege = p => [['App öffnen', sichererLink(p.app)], ['Auftrag öffnen', sichererLink(p.link)], ['Repo öffnen', repoLink(p)]].filter(([, l]) => l).map(([text, l]) => ({ text, tu: () => oeffne(l) }));
 
 export function zeichne() {
-  const s = hole('status'), jetzt = p => s.laeuft === true && s.titel === p.name && Date.now() - Date.parse(s.geaendert) < 864e5;
+  const laufend = sitzungen(hole('status'), hole('projekte').projekte).map(s => s.name), jetzt = p => laufend.includes(p.name);
   const liste = aktive().sort((a, b) => jetzt(b) - jetzt(a));
   zeige($('#projekte'), html`<div class="kopfzeile"><button class="titel gross" data-akt="projektListe">Projekte</button><button class="neben gross" data-akt="projektListe" style="font-size:var(--t13)">${liste.length ? `${liste.length} aktiv` : ''}</button></div>
     ${liste.length ? html`<div class="liste" data-passend>${liste.map(p => {

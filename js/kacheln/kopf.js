@@ -1,19 +1,19 @@
 // Kopfzeile: Datum, Begrüßung, Claude-Limits, Claude-Code-Status
 import { html, roh, zeige, $, ICON, PFEIL, sichererLink, zahl, klemme } from '../hilfe.js';
-import { hole, setze } from '../speicher.js';
-import { langesDatum, tag, uhr, TAGE, tageBis, plusTage } from '../zeit.js';
+import { hole } from '../speicher.js';
+import { langesDatum, tag, uhr, TAGE, tageBis } from '../zeit.js';
 import { tagesTyp } from '../vorlage.js';
 import { aktionen } from '../akt.js';
-import { formular } from '../blatt.js';
+import { blatt } from '../blatt.js';
 
-export const dateien = ['einstellungen', 'limits', 'status'];
+export const dateien = ['einstellungen', 'limits', 'status', 'projekte'];
 
 export const gruss = h => (h >= 5 && h < 12 ? 'Guten Morgen' : h >= 12 && h < 18 ? 'Guten Tag' : 'Guten Abend');
 
 /** Zustand eines Limits: Prozent, Text darunter und wie blass der Ring wird (Alter des Werts). */
 export function limit(l, jetzt = new Date()) {
   const p = zahl(l?.prozent);
-  if (p == null) return { p: null, unter: 'antippen', blass: 1 };
+  if (p == null) return { p: null, unter: 'noch kein Wert', blass: 1 };
   const zurueck = l.zurueck ? new Date(l.zurueck) : null;
   const gueltig = zurueck && !Number.isNaN(+zurueck);
   if (gueltig && zurueck <= jetzt) return { p: null, unter: 'neu seit ' + zeitText(zurueck, jetzt), blass: 1 };
@@ -34,51 +34,41 @@ const ring = (p, blass) => {
   return roh(`<svg viewBox="0 0 24 24" aria-hidden="true" style="opacity:${blass}"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="3.5"/>${p ? `<circle cx="12" cy="12" r="9" fill="none" stroke="${farbe}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${(p * .5655).toFixed(1)} 56.5" transform="rotate(-90 12 12)"/>` : ''}<text x="12" y="12.300" text-anchor="middle" dominant-baseline="central" fill="#F5F5F7" font-size="7.6" font-weight="700">${p ?? '–'}</text></svg>`);
 };
 
-const limitKnopf = (name, titel, l, mitZurueck) => html`<button data-akt="limits" aria-label="${titel} eintragen">${ring(l.p, l.blass)}<em>${titel}</em><span><b>${titel} ${l.p == null ? '–' : l.p + ' %'}</b><small class="ziffern">${mitZurueck && l.uhr && l.blass > .55 ? 'zurück um ' : ''}${l.unter}</small></span></button>`;
+const LIMITS = [['sitzung', 'Sitzungslimit'], ['woche', 'Wochenlimit']];
+const limitKnopf = (titel, l) => html`<button data-akt="limits" aria-label="${titel}: ${l.p == null ? 'noch kein Wert' : l.p + ' Prozent'}">${ring(l.p, l.blass)}<em>${titel.replace('limit', '\u00adlimit')}</em><span><b>${titel} ${l.p == null ? '–' : l.p + ' %'}</b><small class="ziffern">${l.uhr && l.blass > .55 ? 'neu ab ' : ''}${l.unter}</small></span></button>`;
+
+const ALT = 40 * 60e3;   // ohne Lebenszeichen gilt eine Sitzung danach als beendet (wie in werkzeuge/melden.mjs)
+const kurz = s => String(s ?? '').toLowerCase().replace(/\/+$/, '').split('/').at(-1);
+/** Name aus der Projekt-Kachel, wenn das Repo dort vorkommt, sonst der Repo-Name */
+const projektName = (repo, projekte) => projekte.find(p => repo && [p.repo, p.app].some(x => String(x ?? '').toLowerCase().split(/[/?#]/).includes(kurz(repo))))?.name ?? repo;
+/** Laufende Claude-Code-Sitzungen: [{ name, link }], die neueste zuerst. */
+export function sitzungen(s, projekte = [], jetzt = Date.now()) {
+  if (s.sitzungen) return Object.values(s.sitzungen).filter(x => jetzt - Date.parse(x?.geaendert) < ALT).sort((a, b) => b.geaendert.localeCompare(a.geaendert)).map(x => ({ name: projektName(x.repo, projekte) || 'läuft', link: sichererLink(x.link), seit: x.seit }));
+  // Von Hand gemeldet (melden.mjs baut …): Wer sich nicht abmeldet, gilt nach 24 Stunden als fertig.
+  return s.laeuft === true && !(jetzt - Date.parse(s.geaendert) > 864e5) ? [{ name: s.titel || 'läuft', link: sichererLink(s.link) }] : [];
+}
+const laeuft = () => sitzungen(hole('status'), hole('projekte').projekte ?? []);
 
 export function zeichne() {
   const d = new Date(), { profil, ferien } = hole('einstellungen');
   zeige($('#gruss'), html`<p>${langesDatum(d)} · ${tagesTyp(tag(d), ferien).name}</p><h1>${gruss(d.getHours())}, ${profil.name || 'Ruben'}</h1>`);
 
-  const L = hole('limits'), s = hole('status');
-  // Wenn ein Agent vergisst, sich abzumelden, gilt er nach 24 Stunden als fertig.
-  const an = s.laeuft === true && !(Date.now() - Date.parse(s.geaendert) > 864e5);
-  const link = sichererLink(s.link);
-  const text = an ? html`<span class="eine"><span class="lang">Claude Code baut: </span>${s.titel || 'läuft'} ${link ? PFEIL : ''}</span>` : html`<span class="eine">Claude Code: frei</span>`;
-  const inhalt = html`<i class="${an ? 'an' : ''}"></i>${text}`;
-  zeige($('#pille'), html`${limitKnopf('sitzung', 'Sitzung', limit(L.sitzung), true)}${limitKnopf('woche', 'Woche', limit(L.woche))}
-    ${link ? html`<a class="baut" href="${link}" target="_blank" rel="noopener">${inhalt}</a>` : html`<span class="baut">${inhalt}</span>`}`);
+  const L = hole('limits'), S = laeuft(), [s] = S, namen = [...new Set(S.map(x => x.name))];
+  const text = s ? html`<span class="eine"><span class="lang">Claude Code baut: </span>${namen.length > 1 ? `${namen[0]} +${namen.length - 1}` : namen[0]} ${s.link && S.length === 1 ? PFEIL : ''}</span>` : html`<span class="eine">Claude Code: frei</span>`;
+  const inhalt = html`<i class="${s ? 'an' : ''}"></i>${text}`;
+  $('#pille').classList.toggle('laeuft', !!s);
+  zeige($('#pille'), html`${LIMITS.map(([k, titel]) => limitKnopf(titel, limit(L[k])))}
+    ${S.length === 1 && s.link ? html`<a class="baut" href="${s.link}" target="_blank" rel="noopener">${inhalt}</a>` : html`<button class="baut" data-akt="limits">${inhalt}</button>`}`);
   zeige($('#mikro'), ICON.mikro);
 }
 
-aktionen.limits = () => {
-  const { sitzung, woche } = hole('limits');
-  const zeit = l => { const d = new Date(l.zurueck ?? NaN); return Number.isNaN(+d) || d < new Date() ? '' : uhr(d).padStart(5, '0'); };
-  const wd = new Date(woche.zurueck ?? NaN);
-  formular({
-    titel: 'Claude-Limits',
-    oben: html`<p class="hinweis">Steht in der Claude-App unter Einstellungen → Nutzung. Claude Code auf dem Surface kann das auch selbst eintragen (siehe werkzeuge/README).</p>`,
-    felder: [
-      [{ name: 'sp', text: 'Sitzung in %', zahl: true, platz: '27' }, { name: 'sz', text: 'Zurück um', art: 'time' }],
-      [{ name: 'wp', text: 'Woche in %', zahl: true, platz: '40' }, { name: 'wz', text: 'Zurück um', art: 'time' }],
-      { name: 'wt', text: 'Woche zurück am', art: 'wahl', optionen: [1, 2, 3, 4, 5, 6, 0].map(n => [n, TAGE[n]]) },
-      { name: 'wh', text: 'Hinweis (z. B. „2× bis 4. Jan.“)' },
-    ],
-    werte: { sp: sitzung.prozent, sz: zeit(sitzung), wp: woche.prozent, wz: zeit(woche), wt: Number.isNaN(+wd) ? 0 : wd.getDay(), wh: woche.hinweis },
-    speichern(w) {
-      const [sp, wp] = [zahl(w.sp), zahl(w.wp)];
-      if ([sp, wp].some(x => x != null && (x < 0 || x > 100))) return 'Prozent bitte zwischen 0 und 100.';
-      const jetzt = new Date();
-      const am = (t, z) => new Date(`${t}T${z}`);
-      let s = null, wo = null;
-      if (w.sz) { s = am(tag(), w.sz); if (s <= jetzt) s = am(plusTage(tag(), 1), w.sz); }
-      if (w.wz) {
-        const n = (Number(w.wt) - jetzt.getDay() + 7) % 7;
-        wo = am(plusTage(tag(), n), w.wz);
-        if (wo <= jetzt) wo = am(plusTage(tag(), n + 7), w.wz);
-      }
-      setze('limits', 'sitzung', { prozent: sp, zurueck: s?.toISOString() ?? null });
-      setze('limits', 'woche', { prozent: wp, zurueck: wo?.toISOString() ?? null, hinweis: w.wh });
-    },
-  });
-};
+/** Nur zum Nachsehen: Die Werte schreibt Claude Code selbst (werkzeuge/melden.mjs), eintragen muss man nichts. */
+aktionen.limits = () => blatt({
+  titel: 'Claude', dateien: ['limits', 'status', 'projekte'],
+  inhalt: () => {
+    const L = hole('limits'), S = laeuft();
+    return html`<div class="gruppe">${LIMITS.map(([k, titel]) => { const l = limit(L[k]), g = new Date(L[k]?.geaendert ?? NaN); return html`<div class="gzl limitzl">${ring(l.p, l.blass)}<span class="links text">${titel}<small>${[l.uhr && `neu ab ${zeitText(new Date(L[k].zurueck), new Date())}`, L[k]?.hinweis, l.p != null && !Number.isNaN(+g) && `Stand ${zeitText(g, new Date())}`].filter(Boolean).join(' · ') || l.unter}</small></span><b>${l.p == null ? '–' : l.p + ' %'}</b></div>`; })}</div>
+      <h3>Claude Code</h3><div class="gruppe">${S.length ? S.map(s => { const z = html`<i class="punkt an"></i><span class="links text">${s.name}${s.seit ? html`<small>seit ${zeitText(new Date(s.seit), new Date())}</small>` : ''}</span>`; return s.link ? html`<a class="gzl" href="${s.link}" target="_blank" rel="noopener">${z}${PFEIL}</a>` : html`<div class="gzl">${z}</div>`; }) : html`<div class="gzl"><i class="punkt"></i><span class="links">Frei</span></div>`}</div>
+      <p class="hinweis">Kommt von selbst, sobald Claude Code läuft.</p>`;
+  },
+});

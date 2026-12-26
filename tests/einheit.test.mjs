@@ -187,6 +187,55 @@ else console.log(JSON.stringify({ sha: 'x', content: fs.readFileSync(D + 'fern.j
   } finally { if (existsSync(d)) rmSync(d, { recursive: true }); }
 });
 
+test('melden.mjs: Hooks melden Projekt und Limits von selbst, kurze Fragen nicht', async () => {
+  const { spawnSync } = await import('node:child_process'), { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const { ausStrom, mitHooks, mitSitzung, projekt, EREIGNISSE } = await import('../werkzeuge/melden.mjs');
+  const cloud = JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { unifiedWindows: { five_hour: { utilization: .84, resetsAt: 1800000000 }, seven_day: { utilization: .61, resetsAt: 1800000000 } } } });
+  assert.deepEqual(ausStrom('Quatsch\n' + cloud), { sitzung: { prozent: 84, zurueck: '2027-01-15T08:00:00.000Z' }, woche: { prozent: 61, zurueck: '2027-01-15T08:00:00.000Z' } });
+  assert.deepEqual(ausStrom(JSON.stringify({ type: 'assistant', usage_report: { rate_limits: { limits: [{ kind: 'session', percent: 12, resets_at: '2027-01-15T08:00:00Z' }, { kind: 'weekly_scoped', percent: 99 }, { kind: 'weekly_all', percent: 40, resets_at: null }] } } })), { sitzung: { prozent: 12, zurueck: '2027-01-15T08:00:00.000Z' }, woche: { prozent: 40 } });
+  // Einrichten: Vorhandenes bleibt, zweimal einrichten verdoppelt nichts
+  const alt = { model: 'x', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'eigener' }] }] } }, e = mitHooks(mitHooks(alt, 'C:\\a b\\melden.mjs'), 'C:\\a b\\melden.mjs');
+  assert.deepEqual([e.model, e.hooks.Stop.length, e.hooks.Stop[0].hooks[0].command, e.hooks.Stop[1].hooks[0].command, Object.keys(e.hooks).length], ['x', 2, 'eigener', 'node "C:/a b/melden.mjs" hook', EREIGNISSE.length]);
+  const jetzt = Date.parse('2027-03-10T10:00:00Z'), z = min => new Date(jetzt - min * 6e4).toISOString();
+  const zwei = mitSitzung({ sitzungen: { a: { repo: 'eins', geaendert: z(5) }, tot: { repo: 'alt', geaendert: z(90) } } }, 'b', { repo: 'zwei', geaendert: z(0) }, jetzt);
+  assert.deepEqual([Object.keys(zwei.sitzungen), zwei.titel, mitSitzung(zwei, 'b', null, jetzt).titel, mitSitzung(zwei, 'x', null, jetzt)], [['a', 'b'], 'zwei', 'eins', null]);
+
+  const d = mkdtempSync(join(tmpdir(), 'hook-')), fern = n => { try { return JSON.parse(readFileSync(join(d, n + '.json'), 'utf8')); } catch { return null; } };
+  for (const n of ['eins', 'zentrale']) mkdirSync(join(d, 'start', n, '.git'), { recursive: true });
+  assert.equal(projekt({ cwd: join(d, 'start'), tool_input: { command: 'cd ' + join(d, 'start/eins') + ' && ls' } }), 'eins');
+  writeFileSync(join(d, 'gh'), `#!${process.execPath}
+const fs = require('fs'), a = process.argv.slice(2), n = ${JSON.stringify(d)} + '/' + /dashboard-daten\\/(\\w+)/.exec(a.join(' '))[1] + '.json';
+if (a.includes('PUT')) { fs.writeFileSync(n, Buffer.from(JSON.parse(fs.readFileSync(0, 'utf8')).content, 'base64')); console.log('{}'); }
+else if (!fs.existsSync(n)) { console.error('HTTP 404'); process.exit(1); } else console.log(JSON.stringify({ sha: 'x', content: fs.readFileSync(n).toString('base64') }));
+`, { mode: 0o755 });
+  // Nachgebautes Claude Code wie in der Cloud: /usage ohne Limits, eine Antwort bringt sie mit
+  writeFileSync(join(d, 'claude'), `#!${process.execPath}\nif (process.argv[3] !== '/usage') console.log(${JSON.stringify(cloud)});\n`, { mode: 0o755 });
+  const hook = (was, mehr = {}, ab = '1') => { const r = spawnSync(process.execPath, ['werkzeuge/melden.mjs', 'hook'], { input: JSON.stringify({ session_id: 's1', hook_event_name: was, cwd: join(d, 'start'), ...mehr }), encoding: 'utf8', cwd: new URL('..', import.meta.url), env: { ...process.env, GH_BEFEHL: join(d, 'gh'), CLAUDE_BEFEHL: join(d, 'claude'), MELDEN_ORDNER: join(d, 'merk'), MELDEN_AB: ab, CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_abc' } }); assert.deepEqual([r.status, r.stdout], [0, ''], r.stderr); };
+  try {
+    const arbeit = { tool_input: { file_path: join(d, 'start/eins/a.js') } };
+    hook('UserPromptSubmit'); hook('PostToolUse', arbeit, '60000'); hook('Stop'); assert.equal(fern('status'), null, 'kurze Frage meldet nichts');
+    hook('UserPromptSubmit'); hook('PostToolUse', arbeit);
+    assert.deepEqual([fern('status').laeuft, fern('status').sitzungen.s1.repo, fern('status').sitzungen.s1.link], [true, 'eins', 'https://claude.ai/code/session_abc']);
+    assert.deepEqual([fern('limits').sitzung.prozent, fern('limits').woche.prozent], [84, 61]);
+    hook('PostToolUse', { tool_input: { file_path: join(d, 'start/zentrale/x.md') } }); assert.equal(fern('status').sitzungen.s1.repo, 'eins');
+    hook('Stop'); assert.deepEqual([fern('status').laeuft, fern('status').sitzungen], [false, {}]);
+    assert.equal(existsSync(join(d, 'merk/fehler.txt')), false);
+    // Cloud-Sitzung: GitHub verbietet das Schreiben über die Schnittstelle, dann geht es per git push. Andere Dateien bleiben unberührt.
+    const git = (...a) => { const r = spawnSync('git', a, { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout; }, fernGit = join(d, 'fern.git'), klon = join(d, 'klon');
+    git('init', '-q', '--bare', '-b', 'main', fernGit); git('-C', fernGit, 'config', 'uploadpack.allowFilter', 'true'); git('clone', '-q', fernGit, klon);
+    mkdirSync(join(klon, 'dashboard-daten')); writeFileSync(join(klon, 'dashboard-daten/limits.json'), '{"woche":{"hinweis":"bleibt"}}'); writeFileSync(join(klon, 'anderes.md'), 'bleibt auch');
+    git('-C', klon, 'add', '.'); git('-C', klon, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'Anfang'); git('-C', klon, 'push', '-q', 'origin', 'HEAD:main');
+    writeFileSync(join(d, 'gh'), `#!${process.execPath}\nif (process.argv.includes('PUT')) { console.error('gh: To change files, commit and git push instead (HTTP 403)'); process.exit(1); }\nconsole.log(JSON.stringify({ sha: 'x', content: Buffer.from('{}').toString('base64') }));\n`, { mode: 0o755 });
+    process.env.ZENTRALE_URL = 'file://' + fernGit; rmSync(join(d, 'merk'), { recursive: true });
+    hook('UserPromptSubmit'); hook('PostToolUse', arbeit);
+    assert.equal(existsSync(join(d, 'merk/fehler.txt')) && readFileSync(join(d, 'merk/fehler.txt'), 'utf8'), false);
+    const zeig = f => git('-C', fernGit, 'show', 'main:' + f); assert.equal(JSON.parse(zeig('dashboard-daten/status.json')).titel, 'eins');
+    assert.deepEqual([JSON.parse(zeig('dashboard-daten/limits.json')).woche.prozent, JSON.parse(zeig('dashboard-daten/limits.json')).woche.hinweis, zeig('anderes.md')], [61, 'bleibt', 'bleibt auch']);
+    hook('Stop'); assert.equal(JSON.parse(zeig('dashboard-daten/status.json')).laeuft, false); assert.equal(git('-C', fernGit, 'rev-list', '--count', 'main').trim(), '4');
+  } finally { delete process.env.ZENTRALE_URL; rmSync(d, { recursive: true }); }
+});
+
 test('Hausaufgaben verstehen: mehrere Fächer, Fristen, Dauer', async () => {
   const { liesHausaufgaben, istHausaufgabe } = await import('../js/hausaufgabentext.js'), H = '2027-03-10';
   const kurz = t => liesHausaufgaben(t, H).map(a => [a.fach, a.aufgabe, a.bis, a.minuten].join('|'));
@@ -195,6 +244,7 @@ test('Hausaufgaben verstehen: mehrere Fächer, Fristen, Dauer', async () => {
   assert.deepEqual(kurz('Hausaufgaben für morgen: Physik Arbeitsblatt und in Deutsch einen Text auf Englisch übersetzen'), ['Physik|Arbeitsblatt|2027-03-11|20', 'Deutsch|Einen Text auf Englisch übersetzen|2027-03-11|20']);
   assert.deepEqual(kurz('Mathe S. 84, 85 bis Freitag und S. 90 bis 19.3.'), ['Mathe|S. 84, 85|2027-03-12|20', 'Mathe|S. 90|2027-03-19|20']);
   assert.deepEqual(kurz('Hausaufgabe Referat vorbereiten bis 24. März, eine Stunde'), ['|Referat vorbereiten|2027-03-24|60']);
+  assert.deepEqual(kurz('Hausaufgaben Englisch Vokabeln bis Dienstag, Referat vorbereiten bis Freitag'), ['Englisch|Vokabeln|2027-03-16|15', '|Referat vorbereiten|2027-03-12|45'], 'erbt kein Fach');
   assert.deepEqual(kurz('Hausaufgaben Mathe Seite 20 bis nächste Woche Montag'), ['Mathe|S. 20|2027-03-15|20']);
   for (const [t, ja] of [['Hausaufgaben nicht vergessen', false], ['Mathe S. 84 Nr. 3 bis Montag', true], ['Mathe Nachhilfe Montag 15 Uhr', false], ['Zahnarzt Montag 15 Uhr', false], ['Idee für das Dashboard', false]]) assert.equal(istHausaufgabe(t, H), ja, t);
 });

@@ -22,14 +22,14 @@ export function hausaufgabenBlatt({ text = '', inbox = '' } = {}) {
     titel: 'Hausaufgaben', abbruch: true, geaendert: () => !fertig && !inbox && !!text.trim(),
     rechts: html`<button class="fertigknopf" data-eintragen>Fertig</button>`,
     inhalt: () => html`<div data-diktat style="display:contents"><textarea class="eingabe" name="ha" rows="3" placeholder="Mathe S. 84 Nr. 3 bis Montag, Englisch Vokabeln bis Dienstag" autocomplete="off" enterkeyhint="done" aria-label="Hausaufgaben">${text}</textarea></div>
-      ${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich style="flex:none">Halten &amp; sprechen</button>` : ''}<div class="haliste"></div>`,
+      ${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich style="flex:none">Halten &amp; sprechen</button>` : ''}<div class="haliste" style="display:contents"></div>`,
   });
   const feld = $('textarea', b.el), box = $('.haliste', b.el);
   const male = () => {
     const L = gut(), V = plan && L.length ? vorschlag() : [];
     zeige(box, L.length ? html`<div class="gruppe">${L.map(a => {
       const v = V.filter(g => g.stueck.aufgabe.hausaufgabe === a.id);
-      return html`<button class="gzl" data-i="${a.id}"><span class="links text"><b>${a.fach || html`<em>Fach fehlt</em>`}</b>${a.aufgabe ? ' · ' + a.aufgabe : ''}<small>${a.bis ? `bis ${wannText(a.bis)}` : 'ohne Frist'} · ${dauerText(a.minuten)}${a.geschaetzt ? ' geschätzt' : ''}${plan ? (v.length ? ` · ${v.map(g => `${wannText(g.datum)} ${kurzZeit(g.start)}`).join(' und ')}` : ' · kein freier Platz') : ''}</small></span><span class="pfeil">›</span></button>`;
+      return html`<button class="gzl" data-i="${a.id}"><span class="links text"><b>${a.fach || html`<em>Fach fehlt</em>`}</b>${a.aufgabe ? ' · ' + a.aufgabe : ''}<small>${a.bis ? `bis ${wannText(a.bis)}` : 'ohne Frist'} · ${a.geschaetzt ? 'ca. ' : ''}${dauerText(a.minuten)}${plan ? (v.length ? ` · ${v.map(g => `${wannText(g.datum)},\u00a0${kurzZeit(g.start)}`).join(' und ')}` : ' · kein freier Platz') : ''}</small></span><span class="pfeil">›</span></button>`;
     })}</div><div class="gruppe"><label class="gzl"><span class="links">Gleich in den Tagesplan legen</span><input class="schalter" type="checkbox" role="switch" ${plan ? 'checked' : ''}></label></div>
       <div class="knoepfe"><button class="knopf blau voll" data-eintragen>${L.length === 1 ? 'Eintragen' : `Alle ${L.length} eintragen`}</button></div>${inbox ? html`<button class="leise" data-doch>Doch keine Hausaufgaben</button>` : ''}`
       : html`<p class="hinweis">Sag oder schreib alles auf einmal: Fach, was auf ist, bis wann. Die Dauer schätze ich.</p><button class="leise" data-einzeln>Einzeln eintragen</button>`);

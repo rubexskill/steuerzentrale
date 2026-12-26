@@ -78,18 +78,20 @@ export function liesHausaufgaben(text, heute = tag(), eigene = []) {
   stuecke.forEach((st, i) => {
     const F = fristen(st.s, heute), teile = [];
     let ab = 0, warte = '';
+    // „…, Referat vorbereiten“ nach einer Frist gehört nicht mehr zum Fach davor; „und S. 90“ schon
+    const fremd = (von, t) => von > 0 && /^\s*[,.]/.test(st.s.slice(von)) && !/^(?:S\.|Nr\.|Vokabel|\d)/i.test(t);
     for (const f of F) {
       const t = schoen(st.s.slice(ab, f.a));
-      if (t || (st.fach && !teile.length && f === F.at(-1))) teile.push({ roh: t, bis: f.tag }); else warte = f.tag;
+      if (t || (st.fach && !teile.length && f === F.at(-1))) teile.push({ roh: t, bis: f.tag, neu: fremd(ab, t) }); else warte = f.tag;
       ab = f.e;
     }
     const rest = schoen(st.s.slice(ab));
-    if (rest) teile.push({ roh: rest, bis: warte });
+    if (rest) teile.push({ roh: rest, bis: warte, neu: fremd(ab, rest) });
     if (!i) { if (!teile.length) { vorab = warte; return; } if (starts.length && !/\d/.test(teile[0].roh) && !F.length && teile[0].roh.split(' ').length < 4) return; }
     if (!teile.length && st.fach) teile.push({ roh: '', bis: warte });
     // „… bis Montag, 30 Minuten“: Die Dauer gehört noch zur Aufgabe davor
     for (let j = teile.length - 1; j > 0; j--) { const d = dauer(teile[j].roh); if (d && !schoen(d.ohne)) { teile[j - 1].roh += ' ' + teile[j].roh; teile.splice(j, 1); } }
-    for (const t of teile) { const d = dauer(t.roh), aufgabe = schoen(d ? d.ohne : t.roh); aus.push({ fach: st.fach, aufgabe, bis: t.bis, minuten: d?.min ?? schaetze(aufgabe), geschaetzt: !d }); }
+    for (const t of teile) { const d = dauer(t.roh), aufgabe = schoen(d ? d.ohne : t.roh); aus.push({ fach: t.neu ? '' : st.fach, aufgabe, bis: t.bis, minuten: d?.min ?? schaetze(aufgabe), geschaetzt: !d }); }
   });
   for (let i = aus.length - 1; i >= 0; i--) aus[i].bis ||= vorab || aus[i + 1]?.bis || '';
   return aus;

@@ -404,10 +404,10 @@ test('Inbox: antippen öffnet Textfeld, Etikett wechselt', async () => {
 test('Kopf: Begrüßung, Limits, Status', async () => {
   const p = await oeffne();
   assert.match(await p.locator('#gruss').textContent(), /Mittwoch, 10. März · SchultagGuten Morgen, Test/);
-  assert.match(await p.locator('#pille').textContent(), /Sitzung 30 %zurück um 15:20.*Woche 60 %So 15:00 · Beispiel.*Claude Code baut: Projekt Eins/s);
+  assert.match(await p.locator('#pille').textContent(), /Sitzungslimit 30 %neu ab 15:20.*Wochenlimit 60 %neu ab So 15:00 · Beispiel.*Claude Code baut: Projekt Eins/s);
   assert.equal(await p.locator('#pille a').getAttribute('href'), 'https://example.com/auftrag');
-  await p.click('[data-akt=limits]'); await p.fill('[name=sp]', '55'); await p.click('.blatt [data-fertig]');
-  assert.match(await p.locator('#pille').textContent(), /Sitzung 55 %/);
+  await p.locator('[data-akt=limits]').first().click();
+  assert.equal(await p.locator('.blatt input').count(), 0, 'Limits trägt niemand von Hand ein'); assert.match(await p.locator('.blatt').textContent(), /Sitzungslimit.*30 %.*Wochenlimit.*60 %/s);
   await p.clock.setFixedTime(new Date('2027-03-10T19:00:00+01:00')); await p.clock.runFor(31e3);
   return p;
 });
@@ -513,7 +513,7 @@ test('Hausaufgaben in einem Satz: Inbox → Vorschau → Schule und Tagesplan, H
   await p.locator('.blatt textarea').fill('Hausaufgaben: Mathe S. 84 Nr. 3 bis Montag, Englisch Vokabeln Unit 4 bis Dienstag'); await p.keyboard.press('Enter'); await p.clock.runFor(600);
   let e = (await datei(p, 'inbox')).eintraege.find(x => x.art === 'hausaufgabe'); assert.equal(e.status, 'neu', 'liegt sicher in der Inbox');
   const b = p.locator('.schleier').last().locator('.blatt'); assert.equal(await b.locator('h2').textContent(), 'Hausaufgaben');
-  assert.match((await b.locator('[data-i]').allTextContents()).join('#'), /Mathe · S\. 84 Nr\. 3bis Mo, 15\. März · 20 Min geschätzt · .*\d+:\d\d.*#Englisch · Vokabeln Unit 4bis Di/);
+  assert.match((await b.locator('[data-i]').allTextContents()).join('#'), /Mathe · S\. 84 Nr\. 3bis Mo, 15\. März · ca. 20 Min · .*\d+:\d\d.*#Englisch · Vokabeln Unit 4bis Di/);
   await b.locator('.knopf[data-eintragen]').tap(); await p.clock.runFor(600);
   const h = (await datei(p, 'schule')).hausaufgaben, bl = () => datei(p, 'plan').then(x => x.bloecke.filter(y => y.hausaufgabe)); assert.equal(h.length, alt + 2);
   assert.deepEqual((await bl()).map(x => [x.titel, x.art]).sort(), [['Englisch: Vokabeln Unit 4', 'lernen'], ['Mathe: S. 84 Nr. 3', 'lernen']]);
@@ -535,6 +535,17 @@ test('Hausaufgaben: „Nichts auf“ öffnet die Eingabe für alles, Rückgängi
   assert.equal((await datei(p, 'plan')).bloecke.length, vorher + 1);
   await p.locator('#meldung button').tap(); await p.clock.runFor(300);
   assert.deepEqual([(await datei(p, 'plan')).bloecke.length, (await datei(p, 'schule')).hausaufgaben.length], [vorher, 0]);
+  return p;
+});
+test('Kopfzeile: laufende Sitzungen mit Projektname, ohne Lebenszeichen „frei“, ohne Werte ein grauer Ring', async () => {
+  const d = daten(), vor = min => new Date(Date.parse('2027-03-10T11:50:00+01:00') - min * 6e4).toISOString();
+  d.projekte.projekte[0].repo = 'jemand/Repo-Eins';
+  d.status = { laeuft: true, titel: 'repo-eins', sitzungen: { a: { repo: 'repo-eins', link: 'https://claude.ai/code/x', seit: vor(30), geaendert: vor(2) }, tot: { repo: 'uralt', geaendert: vor(90) } } }; d.limits = { sitzung: {}, woche: {} };
+  const p = await oeffne({ daten: d }), pille = () => p.locator('#pille').textContent();
+  assert.match(await pille(), new RegExp('Claude Code baut: ' + d.projekte.projekte[0].name)); assert.equal(await p.locator('#pille a').getAttribute('href'), 'https://claude.ai/code/x');
+  assert.equal(await p.locator('#projekte .projekt').first().locator('.wann').textContent(), 'jetzt');
+  assert.match(await pille(), /Sitzungslimit –noch kein Wert/); assert.doesNotMatch(await pille(), /antippen/i); assert.deepEqual(await p.locator('#pille svg text').allTextContents(), ['–', '–']);
+  await p.clock.runFor(45 * 6e4); assert.match(await pille(), /Claude Code: frei/);
   return p;
 });
 test('Projekte: Name öffnet die App, ohne App den Auftrag, „…“ zeigt Auftrag und Repo', async () => {
@@ -1249,7 +1260,7 @@ test('iPhone: Reihenfolge, kompakter Kopf, Leiste springt', async () => {
   assert.ok(await p.evaluate(() => [...document.querySelectorAll('.karte')].every(e => { const r = e.getBoundingClientRect(); return r.left === 14 && r.right === 379; })), 'volle Breite');
   const kopf = await p.locator('#kopf').boundingBox(), schritt = await p.locator('#schritt').boundingBox();
   assert.ok(kopf.y >= 59 && kopf.height <= 66 && schritt.y < 142, 'Kopf unter der Notch und kompakt');
-  assert.deepEqual(await p.locator('#pille em').allTextContents(), ['Sitzung', 'Woche']);
+  assert.deepEqual((await p.locator('#pille em').allTextContents()).map(t => t.replace('\u00ad', '')), ['Sitzungslimit', 'Wochenlimit']);
   for (const s of ['#mikro', '#pille button >> nth=0', '#pille button >> nth=1', ...[0, 1, 2, 3].map(i => `#leiste button >> nth=${i}`)]) { const r = await p.locator(s).boundingBox(); assert.ok(r.width >= 44 && r.height >= 44 && r.y >= 59 && r.y + r.height <= 852 - 21, `${s} ${JSON.stringify(r)}`); }
   const an = () => p.locator('#leiste [aria-current] span').allTextContents(), oben = id => p.evaluate(id => document.querySelector(id).getBoundingClientRect().top - document.querySelector('#raster').getBoundingClientRect().top, id);
   const tippe = async t => { await p.locator(`[data-tab=${t}]`).tap(); await p.clock.runFor(400); for (let v = -1, n; (n = await oben('#schritt')) !== v; v = n) await p.waitForTimeout(150); await p.clock.runFor(50); };

@@ -77,7 +77,9 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 #pille svg{width:1.5rem;height:1.5rem;flex:none}
 #pille .baut{gap:.375rem}
 #pille i{width:.5rem;height:.5rem;border-radius:99px;background:#636366;flex:none}
-#pille i.an{background:var(--gruen);animation:puls 1.4s infinite alternate}
+#pille i.an,.punkt.an{background:var(--gruen);box-shadow:0 0 .5rem var(--gruen);animation:puls 1.4s infinite alternate}
+.punkt{width:.625rem;height:.625rem;border-radius:99px;background:#636366;flex:none}
+.limitzl svg{width:2.25rem;height:2.25rem;flex:none}
 #mikro{width:3.25rem;height:3.25rem;border-radius:999px;background:var(--blau);display:grid;place-items:center;box-shadow:0 .375rem 1.5rem rgba(10,132,255,.45);flex:none;color:#fff}
 #mikro svg{width:1.375rem;height:1.375rem}
 @keyframes puls{from{opacity:1}to{opacity:.45}}
@@ -579,10 +581,11 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   #gruss p{font-size:.8125rem;line-height:.9375rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #gruss h1{font-size:clamp(1rem,5.1vw,1.375rem);line-height:1.625rem;margin:0;overflow:hidden;text-overflow:ellipsis}
   #pille{order:0;width:auto;height:auto;flex:none;background:none;border:0;padding:0;gap:0;margin-right:.375rem}
-  #pille>*{flex-direction:column;justify-content:center;gap:.125rem;width:2.75rem;height:3rem;padding:0}
+  #pille>*{flex-direction:column;justify-content:center;gap:.0625rem;width:2.875rem;height:3.125rem;padding:0;position:relative}
+  #pille.laeuft>:first-child::after{content:"";position:absolute;top:.125rem;right:50%;margin-right:-1.125rem;width:.5rem;height:.5rem;border-radius:99px;background:var(--gruen);box-shadow:0 0 .375rem var(--gruen),0 0 0 .125rem #000}
   #pille>*+*::before,#pille .baut,#pille span{display:none}
-  #pille svg{width:1.875rem;height:1.875rem}#pille svg text{display:block}
-  #pille em{display:block;font-style:normal;font-size:.625rem;font-weight:600;line-height:.75rem;color:var(--grau)}
+  #pille svg{width:1.75rem;height:1.75rem}#pille svg text{display:block}
+  #pille em{display:block;font-style:normal;font-size:.5625rem;font-weight:600;line-height:.625rem;color:var(--grau);text-align:center;hyphens:manual}
   #mikro{width:3rem;height:3rem;box-shadow:0 .25rem 1rem rgba(10,132,255,.4)}
 
   #raster{grid-template-columns:minmax(0,1fr);gap:.75rem;flex:1;overflow:hidden auto;touch-action:pan-y;scrollbar-width:none;padding:.25rem var(--seite) .5rem;grid-auto-rows:max-content;align-content:start}
