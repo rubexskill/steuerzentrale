@@ -507,6 +507,36 @@ test('Zentrale: Netz, Neues, große Ansicht mit Notiz', async () => {
   assert.notEqual(await p.locator('.notiz header b').textContent(), vorher);
   return p;
 });
+test('Hausaufgaben in einem Satz: Inbox → Vorschau → Schule und Tagesplan, Haken und Löschen ziehen mit', async () => {
+  const p = await oeffne({ touch: true }), alt = (await datei(p, 'schule')).hausaufgaben.length;
+  await p.locator('#mikro').tap(); await p.clock.runFor(500);
+  await p.locator('.blatt textarea').fill('Hausaufgaben: Mathe S. 84 Nr. 3 bis Montag, Englisch Vokabeln Unit 4 bis Dienstag'); await p.keyboard.press('Enter'); await p.clock.runFor(600);
+  let e = (await datei(p, 'inbox')).eintraege.find(x => x.art === 'hausaufgabe'); assert.equal(e.status, 'neu', 'liegt sicher in der Inbox');
+  const b = p.locator('.schleier').last().locator('.blatt'); assert.equal(await b.locator('h2').textContent(), 'Hausaufgaben');
+  assert.match((await b.locator('[data-i]').allTextContents()).join('#'), /Mathe · S\. 84 Nr\. 3bis Mo, 15\. März · 20 Min geschätzt · .*\d+:\d\d.*#Englisch · Vokabeln Unit 4bis Di/);
+  await b.locator('.knopf[data-eintragen]').tap(); await p.clock.runFor(600);
+  const h = (await datei(p, 'schule')).hausaufgaben, bl = () => datei(p, 'plan').then(x => x.bloecke.filter(y => y.hausaufgabe)); assert.equal(h.length, alt + 2);
+  assert.deepEqual((await bl()).map(x => [x.titel, x.art]).sort(), [['Englisch: Vokabeln Unit 4', 'lernen'], ['Mathe: S. 84 Nr. 3', 'lernen']]);
+  assert.ok((await bl()).every(x => x.datum < '2027-03-16')); e = (await datei(p, 'inbox')).eintraege.find(x => x.id === e.id); assert.equal(e.status, 'erledigt');
+  // Haken an der Hausaufgabe hakt den Block ab – und umgekehrt
+  const m = h.find(x => x.fach === 'Mathe'), en = h.find(x => x.fach === 'Englisch'), zu = async (sel) => { for (let i = 0; i < 3 && await p.locator('.schleier').count(); i++) { await p.keyboard.press('Escape'); await p.clock.runFor(500); } await p.locator(sel).tap(); await p.clock.runFor(300); };
+  await zu(`[data-akt=aufgabeFertig][data-id="${m.id}"]`); assert.ok((await bl()).find(x => x.hausaufgabe === m.id).erledigt);
+  await p.clock.runFor(2000); await p.evaluate(async id => { const s = await import('./js/speicher.js'); s.aendere('plan', 'bloecke', id, { erledigt: new Date().toISOString() }); }, (await bl()).find(x => x.hausaufgabe === en.id).id);
+  assert.ok((await datei(p, 'schule')).hausaufgaben.find(x => x.id === en.id).erledigt, 'Block fertig = Hausaufgabe fertig');
+  return p;
+});
+test('Hausaufgaben: „Nichts auf“ öffnet die Eingabe für alles, Rückgängig nimmt alles zurück', async () => {
+  const d = daten(); d.schule.hausaufgaben = []; const p = await oeffne({ groesse: [393, 852], rand: IPHONE, touch: true, daten: d }), vorher = (await datei(p, 'plan')).bloecke.length;
+  await p.locator('#schule .leer').first().tap(); await p.clock.runFor(500);
+  await p.locator('.blatt textarea').fill('Bio Buch S. 3 bis übermorgen'); assert.equal(await p.locator('.blatt [data-i]').count(), 1);
+  await p.locator('.blatt [data-i]').tap(); await p.clock.runFor(500); await p.locator('[name=minuten]').fill('45'); await p.locator('[data-fertig]').tap(); await p.clock.runFor(500);
+  assert.match(await p.locator('.blatt [data-i]').textContent(), /45 Min · /);
+  await p.locator('.kopfrechts [data-eintragen]').tap(); await p.clock.runFor(500);
+  assert.equal((await datei(p, 'plan')).bloecke.length, vorher + 1);
+  await p.locator('#meldung button').tap(); await p.clock.runFor(300);
+  assert.deepEqual([(await datei(p, 'plan')).bloecke.length, (await datei(p, 'schule')).hausaufgaben.length], [vorher, 0]);
+  return p;
+});
 test('Projekte: Name öffnet die App, ohne App den Auftrag, „…“ zeigt Auftrag und Repo', async () => {
   const d = daten(); Object.assign(d.projekte.projekte[0], { app: 'https://example.com/app/', link: 'https://example.com/auftrag', repo: 'wer/was' }); Object.assign(d.projekte.projekte[1], { app: '', link: 'https://example.com/zwei' });
   const p = await oeffne({ daten: d, touch: true });

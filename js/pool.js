@@ -14,7 +14,7 @@ import { zustand } from './sync.js';
 const klausurVon = id => hole('schule').klausuren.find(k => k.id === id);
 export const stand = () => jetztStand(hole);
 const tagName = t => { const n = tageBis(t); return `${n === 0 ? 'Heute, ' : n === 1 ? 'Morgen, ' : ''}${TAGE[datumVon(t).getDay()]}, ${kurzesDatum(t)}`; };
-const mehrzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+export const mehrzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
 
 /** Für Kacheln und Klausur-Ansicht: offene Minuten und Blöcke, die mit etwas zusammenstoßen. */
 export function lage(klausur) {
@@ -184,7 +184,7 @@ arten.lernaufgabe = { datei: 'lernpool', feld: 'aufgaben', name: 'Lernaufgabe', 
   wieder: (alt, neu) => { for (const b of hole('plan').bloecke) if (b.pool === alt) aendere('plan', 'bloecke', b.id, { pool: neu }); } };
 
 /** Offene Aufgaben als Liste (Klausur-Ansicht und „Schule“) */
-export const poolListe = (L, mitFach = true) => html`<div class="gruppe">${L.aufgaben.map(a => html`<button class="gzl" data-pool="${a.id}" ${zeile('lernaufgabe', a.id)}><span class="links text">${mitFach ? blockTitel(a.fach, a.titel ?? '') : a.titel}${a.bis ? html`<small>bis ${kurzesDatum(a.bis)}</small>` : ''}</span><small>${dauerText(L.offen(a))}</small></button>`)}</div>`;
+export const poolListe = (L, mitFach = true) => html`<div class="gruppe">${L.aufgaben.map(a => html`<button class="gzl" ${a.hausaufgabe ? html`data-h="${a.hausaufgabe}" ${zeile('aufgabe', a.hausaufgabe)}` : html`data-pool="${a.id}" ${zeile('lernaufgabe', a.id)}`}><span class="links text">${mitFach ? blockTitel(a.fach, a.titel ?? '') : a.titel}${a.bis ? html`<small>bis ${kurzesDatum(a.bis)}</small>` : ''}</span><small>${dauerText(L.offen(a))}</small></button>`)}</div>`;
 
 aktionen.lernEinfuegen = () => einfuegeBlatt();
 aktionen.lernVerteilen = () => verteilBlatt();
@@ -202,7 +202,10 @@ export function raeumeAuf() {
   const spaet = P.filter(b => istLernen(b) && !b.erledigt && istTag(b.datum) && b.datum < heute && !(klausurVon(b.klausur)?.datum <= heute));
   const zurueck = [];
   for (const b of spaet) {
-    const da = A.some(a => a.id === b.pool), geschafft = anteil(b), rest = Math.round(laenge(b) * (1 - geschafft) / 5) * 5, offen = schritteVon(b).filter(s => !s.erledigt);
+    const h = b.hausaufgabe && hole('schule').hausaufgaben.find(x => x.id === b.hausaufgabe);
+    if (h?.erledigt) { aendere('plan', 'bloecke', b.id, { erledigt: h.erledigt }); continue; }
+    if (b.hausaufgabe && !h) { entferne('plan', 'bloecke', b.id); continue; }
+    const da = !!h || A.some(a => a.id === b.pool), geschafft = anteil(b), rest = Math.round(laenge(b) * (1 - geschafft) / 5) * 5, offen = schritteVon(b).filter(s => !s.erledigt);
     if (!da && rest >= 5) {
       const fach = b.fach || klausurVon(b.klausur)?.fach || '';
       const { id } = speichere('lernpool', 'aufgaben', { id: 'rest-' + b.id, fach, titel: b.titel, minuten: rest, ...(klausurVon(b.klausur) && { klausur: b.klausur }), folge: 0, ...(b.wiederholung && { wiederholung: true }), ...(offen.length && { schritte: offen }), ...(b.notiz && { notiz: b.notiz }), erledigt: null });

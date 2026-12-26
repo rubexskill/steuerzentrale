@@ -83,7 +83,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 @keyframes puls{from{opacity:1}to{opacity:.45}}
 
 /* ── Nächster Schritt ───────────────────────────────── */
-#schritt{background:linear-gradient(135deg,rgba(10,132,255,.22),rgba(255,255,255,.05));justify-content:space-between}
+#schritt{gap:.5rem;background:linear-gradient(135deg,rgba(10,132,255,.22),rgba(255,255,255,.05));justify-content:space-between}
 #schritt .titel{color:#9BC6FF;line-height:1.25rem;flex:none}
 #schritt h2{font-size:1.625rem;font-weight:700;letter-spacing:-.01em;line-height:1.21}
 #schritt .unter{margin-top:.375rem;font-size:.9375rem;color:var(--grau2);line-height:1.2}
@@ -293,6 +293,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .etikett.e-idee{color:var(--lila);background:rgba(191,90,242,.16)}
 .etikett.e-lernplan{color:#5FE3D0;background:rgba(95,227,208,.15)}
 .etikett.e-termin{color:var(--orange);background:rgba(255,159,10,.16)}
+.etikett.e-hausaufgabe{color:var(--hellblau);background:rgba(100,210,255,.16)}
 .etikett.e-todo{color:var(--gruen);background:rgba(48,209,88,.16)}
 
 /* ── Zentrale ───────────────────────────────────────── */

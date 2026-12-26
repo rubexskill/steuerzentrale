@@ -186,3 +186,15 @@ else console.log(JSON.stringify({ sha: 'x', content: fs.readFileSync(D + 'fern.j
     assert.deepEqual([s.laeuft, s.titel, s.link], [false, 'Test', 'https://example.com']);
   } finally { if (existsSync(d)) rmSync(d, { recursive: true }); }
 });
+
+test('Hausaufgaben verstehen: mehrere Fächer, Fristen, Dauer', async () => {
+  const { liesHausaufgaben, istHausaufgabe } = await import('../js/hausaufgabentext.js'), H = '2027-03-10';
+  const kurz = t => liesHausaufgaben(t, H).map(a => [a.fach, a.aufgabe, a.bis, a.minuten].join('|'));
+  assert.deepEqual(kurz('Hausaufgaben: Mathe S. 84 Nr. 3 bis Montag, Englisch Vokabeln Unit 4 bis Dienstag'), ['Mathe|S. 84 Nr. 3|2027-03-15|20', 'Englisch|Vokabeln Unit 4|2027-03-16|15']);
+  assert.deepEqual(kurz('Hausaufgaben Mathe Seite 84 Nummer 3 bis 5 bis Montag Englisch Vokabeln bis übermorgen'), ['Mathe|S. 84 Nr. 3 bis 5|2027-03-15|30', 'Englisch|Vokabeln|2027-03-12|15'], 'gesprochen, ohne Satzzeichen');
+  assert.deepEqual(kurz('Hausaufgaben für morgen: Physik Arbeitsblatt und in Deutsch einen Text auf Englisch übersetzen'), ['Physik|Arbeitsblatt|2027-03-11|20', 'Deutsch|Einen Text auf Englisch übersetzen|2027-03-11|20']);
+  assert.deepEqual(kurz('Mathe S. 84, 85 bis Freitag und S. 90 bis 19.3.'), ['Mathe|S. 84, 85|2027-03-12|20', 'Mathe|S. 90|2027-03-19|20']);
+  assert.deepEqual(kurz('Hausaufgabe Referat vorbereiten bis 24. März, eine Stunde'), ['|Referat vorbereiten|2027-03-24|60']);
+  assert.deepEqual(kurz('Hausaufgaben Mathe Seite 20 bis nächste Woche Montag'), ['Mathe|S. 20|2027-03-15|20']);
+  for (const [t, ja] of [['Hausaufgaben nicht vergessen', false], ['Mathe S. 84 Nr. 3 bis Montag', true], ['Mathe Nachhilfe Montag 15 Uhr', false], ['Zahnarzt Montag 15 Uhr', false], ['Idee für das Dashboard', false]]) assert.equal(istHausaufgabe(t, H), ja, t);
+});

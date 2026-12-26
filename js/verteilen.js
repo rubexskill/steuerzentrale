@@ -6,6 +6,7 @@ import { klemme, zahl } from './hilfe.js';
 import { istLernen, laenge } from './lernen.js';
 import { tagesTyp, vorlageFuer } from './vorlage.js';
 import { fachSchluessel } from './lernplantext.js';
+import { alsLernaufgabe } from './hausaufgabentext.js';
 
 export const BLOCK_MAX = 60, PAUSE = 10;
 const FEIN = 5, WEIT = 42;                 // Raster in Minuten; so viele Tage voraus ohne Frist
@@ -225,9 +226,11 @@ export function verteileNeu(s) {
 /** Aus einem gelegten Stück den fertigen Eintrag für plan.json machen. */
 export const alsBlock = ({ stueck: p, datum, start, ende }) => (p.block ? { ...p.block, datum, start, ende } : {
   datum, start, ende, titel: p.titel, art: 'lernen', fach: p.aufgabe.fach ?? '', ...(p.k && { klausur: p.k.id }), pool: p.aufgabe.id, poolMinuten: p.poolMinuten,
-  ...(p.wieder && { wiederholung: true }), ...(p.schritte && { schritte: p.schritte }), ...(p.aufgabe.notiz && { notiz: p.aufgabe.notiz }), erledigt: null,
+  ...(p.aufgabe.hausaufgabe && { hausaufgabe: p.aufgabe.hausaufgabe }), ...(p.wieder && { wiederholung: true }), ...(p.schritte && { schritte: p.schritte }), ...(p.aufgabe.notiz && { notiz: p.aufgabe.notiz }), erledigt: null,
 });
 export const jetztStand = (hole, d = new Date()) => ({
-  bloecke: hole('plan').bloecke, termine: hole('termine').termine, klausuren: hole('schule').klausuren, aufgaben: hole('lernpool').aufgaben,
+  bloecke: hole('plan').bloecke, termine: hole('termine').termine, klausuren: hole('schule').klausuren, 
+  // Hausaufgaben mit Minuten werden genauso verteilt wie Lernaufgaben
+  aufgaben: [...hole('lernpool').aufgaben, ...hole('schule').hausaufgaben.filter(h => !h.erledigt && zahl(h.minuten) >= FEIN).map(h => alsLernaufgabe(h, tag(d)))],
   einstellungen: hole('einstellungen'), heute: tag(d), jetzt: d.getHours() * 60 + d.getMinutes(),
 });

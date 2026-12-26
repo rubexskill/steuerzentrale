@@ -1,5 +1,5 @@
 // Schule: Hausaufgaben (antippen = Whiteboard), Klausuren mit Countdown und Lernstand, Lehrer-Link
-import { html, zeige, $, PFEIL, ICON, sichererLink, vibriere } from '../hilfe.js';
+import { html, zeige, $, PFEIL, ICON, sichererLink, vibriere, zahl } from '../hilfe.js';
 import { hole, aendere, speichere, setze } from '../speicher.js';
 import { tag, tageBis, frist, istTag, kurzesDatum, dauerText } from '../zeit.js';
 import { aktionen } from '../akt.js';
@@ -7,6 +7,8 @@ import { blatt, formular } from '../blatt.js';
 import { arten, loesche, zeile } from '../eintraege.js';
 import { lernstand } from '../lernen.js';
 import { klausurBlatt, klausurForm, haengeUm } from '../klausur.js';
+import { hausaufgabenBlatt, blockUmHausaufgabe, hausaufgabenBloecke } from '../hausaufgaben.js';
+import { schaetze } from '../hausaufgabentext.js';
 import { lage, poolListe, aufgabeForm as lernForm, einfuegeBlatt, verteilBlatt } from '../pool.js';
 
 export const dateien = ['schule', 'plan', 'lernpool', 'termine', 'einstellungen'];
@@ -41,29 +43,35 @@ aktionen.aufgabeFertig = el => {
   const h = hole('schule').hausaufgaben.find(x => x.id === el.dataset.id);
   if (!h) return;
   if (!h.erledigt) vibriere(10);
-  aendere('schule', 'hausaufgaben', h.id, { erledigt: h.erledigt ? null : new Date().toISOString() });
+  const erledigt = h.erledigt ? null : new Date().toISOString();
+  aendere('schule', 'hausaufgaben', h.id, { erledigt });
+  blockUmHausaufgabe(h.id, erledigt);
 };
 
-function aufgabeForm(h = {}) {
+export function aufgabeForm(h = {}) {
   const neu = !h.id;
   formular({
     titel: neu ? 'Neue Hausaufgabe' : 'Hausaufgabe',
-    felder: [[{ name: 'fach', text: 'Fach' }, { name: 'bis', text: 'Bis', art: 'date' }], { name: 'aufgabe', text: 'Was ist auf?', platz: 'z. B. Aufgaben S. 12' },
+    felder: [[{ name: 'fach', text: 'Fach' }, { name: 'bis', text: 'Bis', art: 'date' }], { name: 'aufgabe', text: 'Was ist auf?', platz: 'z. B. Aufgaben S. 12' }, { name: 'minuten', text: 'Dauer in Minuten', zahl: true, platz: '20' },
       { name: 'link', text: 'Whiteboard-Link (leer = Standard)', platz: 'https://… oder App-Link' }],
     werte: h,
     speichern(w) {
       if (!w.fach && !w.aufgabe) return 'Trag Fach oder Aufgabe ein.';
       if (w.link && !sichererLink(w.link)) return 'Der Link geht so nicht. Er muss mit https:// oder einem App-Namen (z. B. goodnotes://) anfangen.';
-      speichere('schule', 'hausaufgaben', { erledigt: null, ...h, ...w });
+      const m = w.minuten ? zahl(w.minuten) : schaetze(w.aufgabe);
+      if (m == null || m < 5 || m > 300) return 'Die Minuten gehen von 5 bis 300.';
+      speichere('schule', 'hausaufgaben', { erledigt: null, ...h, ...w, minuten: Math.round(m) });
     },
     loeschen: neu ? null : () => loesche([['aufgabe', h.id]]),
   });
 }
 const finde = (art, id) => hole('schule')[art].find(x => x.id === id);
-arten.aufgabe = { datei: 'schule', feld: 'hausaufgaben', name: 'Hausaufgabe', titel: text, bearbeite: aufgabeForm };
+arten.aufgabe = { datei: 'schule', feld: 'hausaufgaben', name: 'Hausaufgabe', titel: text, bearbeite: aufgabeForm,
+  mit: id => hausaufgabenBloecke(id).filter(b => !b.erledigt).map(b => ['block', b.id]),
+  wieder: (alt, neu) => { for (const b of hausaufgabenBloecke(alt)) aendere('plan', 'bloecke', b.id, { hausaufgabe: neu, pool: 'ha-' + neu }); } };
 arten.klausur = { datei: 'schule', feld: 'klausuren', name: 'Klausur', titel: k => k.fach, bearbeite: klausurForm, wieder: haengeUm };
 aktionen.aufgabe = el => aufgabeForm(finde('hausaufgaben', el.dataset.id));
-aktionen.aufgabeNeu = () => aufgabeForm();
+aktionen.aufgabeNeu = () => hausaufgabenBlatt();
 aktionen.klausurNeu = () => klausurForm();
 aktionen.klausur = el => klausurBlatt(el.dataset.id);
 aktionen.lehrer = () => formular({
@@ -85,7 +93,7 @@ aktionen.schuleListe = () => {
       <h3>Lern-Pool${G.minuten ? ` · ${dauerText(G.minuten)}` : ''}</h3>${G.aufgaben.length ? poolListe(G) : html`<p class="hinweis">Nichts offen. Hier warten Lernaufgaben, bis sie eine Uhrzeit bekommen.</p>`}
       <div class="knoepfe">${G.stoss.length ? html`<button class="knopf blau" data-stoss>Neu verteilen</button>` : ''}${G.aufgaben.length ? html`<button class="knopf ${G.stoss.length ? 'zweit' : 'blau'}" data-verteilen>Verteilen</button>` : ''}<button class="knopf zweit" data-einfuegen>Einfügen</button><button class="knopf zweit" data-pool="">Aufgabe</button></div>
       <h3>Neu eintragen</h3>
-      <div class="knoepfe"><button class="knopf blau" data-h="">Hausaufgabe</button><button class="knopf zweit" data-k="">Klausur</button><button class="knopf zweit" data-links>Links</button></div>`; },
+      <div class="knoepfe"><button class="knopf blau" data-h="">Hausaufgaben</button><button class="knopf zweit" data-k="">Klausur</button><button class="knopf zweit" data-links>Links</button></div>`; },
   });
   b.el.addEventListener('click', e => {
     const k = e.target.closest('[data-h],[data-k],[data-links],[data-pool],[data-stoss],[data-verteilen],[data-einfuegen]');
@@ -96,7 +104,7 @@ aktionen.schuleListe = () => {
     else if ('stoss' in k.dataset) verteilBlatt({ stoss: true });
     else if ('verteilen' in k.dataset) verteilBlatt();
     else if ('einfuegen' in k.dataset) einfuegeBlatt();
-    else if ('h' in k.dataset) aufgabeForm(k.dataset.h ? finde('hausaufgaben', k.dataset.h) : {});
+    else if ('h' in k.dataset) { if (k.dataset.h) aufgabeForm(finde('hausaufgaben', k.dataset.h)); else hausaufgabenBlatt(); }
     else if (k.dataset.k) klausurBlatt(k.dataset.k);
     else klausurForm();
   });

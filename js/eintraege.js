@@ -14,12 +14,14 @@ export const zeile = (art, id, wischen = true) => html`data-halten="eintrag" dat
 const FUENF = 5000;
 /** liste: [[art, id], …] – alles auf einmal weg, ein „Rückgängig“ holt alles zurück. */
 export function loesche(liste) {
+  const n = liste.length;
+  liste = liste.flatMap(([art, id]) => [...(arten[art].mit?.(id) ?? []), [art, id]]);   // was daran hängt, geht mit
   const zurueck = liste.map(([art, id]) => {
     const f = entferne(arten[art].datei, arten[art].feld, id);
     return f && (() => { const neu = f(); arten[art].wieder?.(id, neu.id); });
   }).filter(Boolean);
   if (!zurueck.length) return;
-  meldung(zurueck.length > 1 ? `${zurueck.length} gelöscht` : 'Gelöscht', { text: 'Rückgängig', tu: () => zurueck.reverse().forEach(f => f()) }, FUENF);
+  meldung(n > 1 ? `${n} gelöscht` : 'Gelöscht', { text: 'Rückgängig', tu: () => zurueck.reverse().forEach(f => f()) }, FUENF);
 }
 
 export function eintragMenue(art, id, x, y, beiZu) {

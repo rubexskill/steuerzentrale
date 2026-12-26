@@ -7,11 +7,13 @@ import { arten, loesche, zeile } from '../eintraege.js';
 import { klausurBlatt } from '../klausur.js';
 import { wannWar } from '../zeit.js';
 import { kannSprache, hoereZu } from '../sprache.js';
+import { istHausaufgabe } from '../hausaufgabentext.js';
+import { hausaufgabenBlatt, faecher } from '../hausaufgaben.js';
 
 export const dateien = ['inbox'];
 // „lernplan“ entsteht nur über den Knopf in der Klausur-Ansicht, dort steht auch die Klausur dabei.
-export const ETIKETTEN = { idee: 'IDEE', termin: 'TERMIN', todo: 'TO-DO', lernplan: 'LERNPLAN' };
-const WAHL = ['idee', 'termin', 'todo'], klasse = e => 'e-' + (e in ETIKETTEN ? e : 'idee');
+export const ETIKETTEN = { idee: 'IDEE', termin: 'TERMIN', todo: 'TO-DO', lernplan: 'LERNPLAN', hausaufgabe: 'HAUSAUFGABE' };
+const WAHL = ['idee', 'termin', 'todo', 'hausaufgabe'], klasse = e => 'e-' + (e in ETIKETTEN ? e : 'idee');
 
 const TAGNAMEN = '(?:mo|di|mi|do|fr|sa|so)(?:ntag|enstag|ttwoch|nnerstag|eitag|mstag|nntag)';
 const UHRZEIT = /\b\d{1,2}(?::\d{2}|\.\d{2})?\s*uhr\b|\b\d{1,2}:\d{2}\b|\bum (?:\d{1,2}|halb \S+|viertel (?:vor|nach) \S+|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)\b/i;
@@ -19,8 +21,9 @@ const WOCHENTAG = new RegExp(`\\b${TAGNAMEN}(?:s|abend|morgen|mittag|nachmittag|
 const TODO = /\b(?:muss|müssen|noch|nicht vergessen|denk dran|besorgen|kaufen|einkaufen|packen|abgeben|erledigen|anrufen|ausdrucken)\b/i;
 const BIS_TAG = new RegExp(`\\bbis (?:spätestens |zum |nächsten )*(?:${TAGNAMEN}|morgen|übermorgen)\\b`, 'i');
 
-/** Uhrzeit oder Wochentag → Termin; „muss“/„noch“ → To-do (auch „bis Freitag noch …“); sonst Idee. */
-export function etikett(text) {
+/** Hausaufgaben zuerst (Fach mit Frist); Uhrzeit oder Wochentag → Termin; „muss“/„noch“ → To-do (auch „bis Freitag noch …“); sonst Idee. */
+export function etikett(text, eigene = []) {
+  if (istHausaufgabe(text, undefined, eigene)) return 'hausaufgabe';
   if (UHRZEIT.test(text)) return 'termin';
   if (TODO.test(text) && BIS_TAG.test(text)) return 'todo';
   if (WOCHENTAG.test(text)) return 'termin';
@@ -34,7 +37,7 @@ const etikettKnopf = e => html`<button class="etikett ${klasse(e.art)}" data-akt
 export function zeichne() {
   const l = neueste();
   zeige($('#inbox'), html`<div class="kopfzeile"><button class="titel gross" data-akt="inboxListe">Ideen-Inbox</button>${l.length ? html`<button class="neuzahl gross" data-akt="inboxListe">${l.length} neu</button>` : ''}</div>
-    <button class="sprich" data-sprich aria-label="Gedanken reinsprechen"><span>${ICON.mikro}</span><span>${kannSprache() ? 'Halten & reinsprechen' : 'Antippen & diktieren'}<small>Idee, To-do oder Termin</small></span></button>
+    <button class="sprich" data-sprich aria-label="Gedanken reinsprechen"><span>${ICON.mikro}</span><span>${kannSprache() ? 'Halten & reinsprechen' : 'Antippen & diktieren'}<small>Idee, To-do, Termin, Hausaufgaben</small></span></button>
     ${l.length ? html`<div class="liste" data-passend>${l.slice(0, 8).map(e => html`<div class="eintrag" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<span class="eine" data-akt="inboxListe">${e.text}</span></div>`)}</div>` : html`<p class="leer"><b>Kopf frei</b>Was dir einfällt, sprichst du hier rein.</p>`}`);
   offen?.sanft();
 }
@@ -42,21 +45,23 @@ export function zeichne() {
 export function merke(text) {
   text = text.trim();
   if (!text) return;
-  const e = speichere('inbox', 'eintraege', { text, art: etikett(text), status: 'neu', erstellt: new Date().toISOString() });
+  const e = speichere('inbox', 'eintraege', { text, art: etikett(text, faecher()), status: 'neu', erstellt: new Date().toISOString() });
   vibriere(12);
+  if (e.art === 'hausaufgabe') return hausaufgabenBlatt({ text, inbox: e.id });   // liegt schon sicher in der Inbox, hier nur kurz bestätigen
   meldung(`${ETIKETTEN[e.art]} gemerkt`, { text: 'Rückgängig', tu: () => entferne('inbox', 'eintraege', e.id) });
 }
 
 aktionen.etikett = el => {
   const e = hole('inbox').eintraege.find(x => x.id === el.dataset.id);
   if (e?.art === 'lernplan') return klausurBlatt(e.klausur);
+  if (e?.art === 'hausaufgabe') return hausaufgabenBlatt({ text: e.text, inbox: e.id });
   if (e) aendere('inbox', 'eintraege', e.id, { art: WAHL[(WAHL.indexOf(e.art) + 1) % WAHL.length] });
 };
 arten.inbox = {
   datei: 'inbox', feld: 'eintraege', name: 'Inbox', titel: e => e.text,
-  bearbeite: e => (e.art === 'lernplan' ? klausurBlatt(e.klausur) : formular({
+  bearbeite: e => (e.art === 'lernplan' ? klausurBlatt(e.klausur) : e.art === 'hausaufgabe' && istNeu(e) ? hausaufgabenBlatt({ text: e.text, inbox: e.id }) : formular({
     titel: 'Eintrag',
-    felder: [{ name: 'text', text: 'Text', art: 'lang' }, { name: 'art', text: 'Etikett', art: 'wahl', optionen: [['idee', 'Idee'], ['termin', 'Termin'], ['todo', 'To-do']] }],
+    felder: [{ name: 'text', text: 'Text', art: 'lang' }, { name: 'art', text: 'Etikett', art: 'wahl', optionen: [['idee', 'Idee'], ['termin', 'Termin'], ['todo', 'To-do'], ['hausaufgabe', 'Hausaufgabe']] }],
     werte: { ...e, art: WAHL.includes(e.art) ? e.art : 'idee' },
     speichern: w => (w.text ? void speichere('inbox', 'eintraege', { ...e, ...w }) : 'Das Feld ist leer.'),
     loeschen: () => loesche([['inbox', e.id]]),
@@ -79,7 +84,7 @@ function eingabe(hinweis) {
         ${l.length ? html`<h3>Wartet auf Claude</h3><div class="gruppe">${l.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<span class="links text">${e.text}</span><small>${wannWar(e.erstellt)}</small></div>`)}</div>` : ''}
         ${alt.length ? html`<h3>Eingeplant</h3><div class="gruppe">${alt.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}><span class="links text">${e.text}<small>${e.ergebnis || 'erledigt'}</small></span></div>`)}</div>` : ''}`;
     },
-    beimZu: () => { offen = null; merke(text); text = ''; },   // Getipptes geht nie verloren
+    beimZu: () => { offen = null; const t = text; text = ''; merke(t); },   // Getipptes geht nie verloren
   });
   const el = offen.el, feld = () => $('textarea', el);
   const ab = () => { const t = text; text = ''; feld().value = ''; merke(t); feld()?.focus(); };
@@ -106,7 +111,7 @@ function aufnahme() {
       auf = null;
       box.remove();
       if (a?.verworfen) return;
-      if (text) return merke(text);
+      if (text) { const d = [...document.querySelectorAll('[data-diktat]')].at(-1); return d ? d.dispatchEvent(new CustomEvent('diktat', { detail: text })) : merke(text); }
       if (fehler) { eingabe(fehler === 'not-allowed' || fehler === 'service-not-allowed' ? 'Das Mikrofon ist hier nicht freigegeben. ' + DIKTAT : 'Die Spracherkennung geht hier gerade nicht. ' + DIKTAT); return; }
       meldung('Nichts verstanden – nochmal halten und sprechen.');
     },
@@ -137,5 +142,5 @@ document.addEventListener('touchmove', e => { if (auf && druck && e.cancelable) 
 document.addEventListener('click', e => {
   const k = e.target.closest('[data-sprich],#mikro');
   if (!k) return;
-  if (offen) meldung('Gedrückt halten und sprechen'); else eingabe(kannSprache() ? '' : DIKTAT);
+  if (offen || k.closest('.blatt')) meldung('Gedrückt halten und sprechen'); else eingabe(kannSprache() ? '' : DIKTAT);
 });
