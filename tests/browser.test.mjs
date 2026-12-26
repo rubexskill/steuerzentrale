@@ -224,16 +224,15 @@ test('Plan: überschneidende Blöcke teilen sich die Höhe', async () => {
 });
 
 // ── Nächster Schritt ─────────────────────────────────────
-test('Schritt: los, Timer, fertig, nächster rückt nach', async () => {
-  const p = await oeffne(), h = () => p.locator('#schritt h2').textContent();
-  assert.equal(await h(), 'Erster Beispielschritt');
-  assert.match(await p.locator('#schritt .unter').textContent(), /Schritt 1 von 2 · ca. 10 Min · hier steht/);
-  await p.click('[data-akt=schrittLos]'); await p.clock.runFor(65e3);
-  assert.match(await p.locator('#schritt .uhr').textContent(), /^1:0\d/);
-  await p.click('[data-akt=schrittFertig]');
-  assert.equal(await h(), 'Zweiter Beispielschritt');
-  await p.click('[data-akt=schrittLos]'); await p.click('[data-akt=schrittFertig]');
-  assert.equal(await h(), 'Block Drei');
+test('Schritt: läuft laut Plan, Restzeit live, fertig, nächster, kein Start-Knopf', async () => {
+  const p = await oeffne(), h = () => p.locator('#schritt h2').textContent(), T = q => p.locator('#schritt ' + q).textContent();
+  assert.match(await T('.titel'), /^Läuft gerade · Block Zwei/); assert.equal(await h(), 'Erster Beispielschritt'); assert.ok(!/Los geht/.test(await T('')));
+  assert.match(await T('.unter'), /^bis 13:00 · Schritt 1 von 2 · danach Block Drei$/);
+  assert.equal(await T('.uhr'), 'noch 1 Std 10 Min');
+  const w = () => p.locator('#schritt .lauf i').evaluate(e => Number(e.style.transform.match(/[\d.]+/)[0])), w0 = await w(); assert.ok(Math.abs(w0 - 50 / 120) < .01, 'Balken ' + w0);
+  await p.clock.runFor(125e3); assert.equal(await T('.uhr'), 'noch 1 Std 8 Min'); assert.ok(await w() > w0);
+  await p.click('[data-akt=schrittFertig]'); assert.equal(await h(), 'Zweiter Beispielschritt');
+  await p.click('[data-akt=schrittFertig]'); assert.equal(await h(), 'Block Drei'); assert.equal(await T('.titel'), 'Nächster Schritt'); assert.match(await T('.uhr'), /^in 1 Std \d+ Min$/); assert.equal(await p.locator('#schritt .lauf').isVisible(), false);
   assert.ok(await p.locator('[data-block=b2].erledigt').count());
   return p;
 });
@@ -241,7 +240,7 @@ test('Schritt: Was Kleineres aus Plan und To-dos', async () => {
   const p = await oeffne();
   await p.click('[data-akt=kleiner]'); assert.equal(await p.locator('#schritt h2').textContent(), 'Kleiner Ersatz');
   await p.click('[data-akt=kleiner]'); assert.equal(await p.locator('#schritt h2').textContent(), 'Beispielaufgabe 1');
-  await p.click('[data-akt=kleinLos]'); await p.click('[data-akt=kleinFertig]');
+  await p.click('[data-akt=kleinFertig]');
   assert.ok((await datei(p, 'todos')).todos.find(t => t.id === 'd1').erledigt);
   assert.equal(await p.locator('#schritt h2').textContent(), 'Erster Beispielschritt');
   return p;
@@ -834,7 +833,7 @@ test('Fenster: Inhalt rollt, daneben und am Rand bewegt sich nichts', async () =
   const p = await oeffne({ touch: true, groesse: [1366, 1024], rand: IPAD, daten: d }), f = await finger(p);
   await p.locator('#todos .titel').tap(); await p.clock.runFor(500); await steht(p);
   const o = () => p.evaluate(() => [document.querySelector('.blattinhalt').scrollTop, Math.round(document.querySelector('.blatt').getBoundingClientRect().top), document.querySelector('#app').scrollTop, scrollY]), a = await o();
-  await zuegig(p, async () => { await f.ab(683, 300); await f.zu(683, 380, [683, 300]); await p.waitForTimeout(120); await f.zu(683, 381, [683, 380], 1); await p.waitForTimeout(120); await f.auf(); }); await steht(p); assert.deepEqual(await o(), a, 'kurz herunterziehen: federt zurück');
+  await f.ab(683, 300); await f.zu(683, 380, [683, 300]); await p.clock.runFor(200); await f.zu(683, 381, [683, 380], 1); await p.clock.runFor(200); await f.auf(); await p.waitForTimeout(500); await steht(p); assert.deepEqual(await o(), a, 'kurz herunterziehen: federt zurück');
   await zuegig(p, async () => { await f.ab(100, 600); await f.zu(100, 300, [100, 600]); await f.auf(); }); assert.deepEqual(await o(), a, 'neben dem Fenster');
   await zuegig(p, async () => { await f.ab(683, 700); await f.zu(683, 400, [683, 700], 10); await f.auf(); }); await p.waitForTimeout(100);
   assert.ok((await o())[0] > 150, 'Liste rollt'); assert.deepEqual((await o()).slice(1), a.slice(1));
@@ -967,8 +966,8 @@ test('Lernblock im Tagesplan: eigene Farbe, verschieben, Menü, Formular behält
 test('Nächster Schritt zeigt Aufgabe und Thema eines Lernblocks', async () => {
   const d = daten(); d.plan.bloecke = [{ ...d.plan.bloecke.find(b => b.id === 'l1'), datum: HEUTE, start: '11:30', ende: '12:30' }];
   const p = await oeffne({ daten: d });
-  assert.match(await p.locator('#schritt').textContent(), /Beispielaufgabe A lösen.*Schritt 1 von 2 · ca\. 20 Min · Thema Zwei/s);
-  await p.click('[data-akt=schrittLos]'); await p.click('[data-akt=schrittFertig]');
+  assert.match(await p.locator('#schritt').textContent(), /Fach C: Thema Zwei.*Beispielaufgabe A lösen.*bis 12:30 · Schritt 1 von 2/s);
+  await p.click('[data-akt=schrittFertig]');
   assert.match(await p.locator('.klausur').first().textContent(), /%/); assert.equal((await block(p, 'l1')).schritte[0].erledigt, true);
   return p;
 });

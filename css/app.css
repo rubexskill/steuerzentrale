@@ -96,9 +96,10 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .gzl.weg .kreis{border-color:var(--rot)}.gzl.weg .kreis svg{transform:scale(1);color:var(--rot)}
 .knopf.breit{width:100%}
 .knopf:disabled{opacity:.45}
-#schritt .uhr{margin-left:auto;font-size:1.875rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-#schritt .uhr small{font-size:var(--t12);font-weight:500;color:var(--grau);letter-spacing:0;margin-left:.375rem}
-#schritt .lauf{position:absolute;left:0;bottom:0;height:.1875rem;background:var(--blau);transition:width 1s linear}
+#schritt .uhr{margin-left:auto;white-space:nowrap;font-size:1.875rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#schritt .uhr small{font-size:var(--t12);font-weight:500;color:var(--grau);letter-spacing:0;margin-right:.125rem}
+#schritt .lauf{position:absolute;left:0;right:0;bottom:0;height:.3125rem;background:rgba(255,255,255,.08);overflow:hidden}
+#schritt .lauf i{display:block;height:100%;background:var(--blau);transform:scaleX(0);transform-origin:0 0;transition:transform .6s var(--weich)}
 
 /* ── Termine / To-dos ───────────────────────────────── */
 #termine{gap:.625rem}#termine .liste{gap:.25rem}

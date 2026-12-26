@@ -1,19 +1,26 @@
-// Nächster Schritt: aktueller oder nächster Block aus dem Tagesplan, mit Timer
-import { html, zeige, $, vibriere, zahl } from '../hilfe.js';
+// Nächster Schritt: Was läuft gerade laut Plan (mit Restzeit), sonst was als Nächstes kommt. Nichts zu starten.
+import { html, zeige, $, vibriere, klemme } from '../hilfe.js';
 import { hole, aendere, geraet } from '../speicher.js';
-import { tag, plusTage, inMinuten, jetztMinuten, kurzZeit, dauerText } from '../zeit.js';
+import { tag, plusTage, inMinuten, alsZeit, jetztMinuten, kurzZeit, dauerText } from '../zeit.js';
 import { aktionen } from '../akt.js';
 import { meldung } from '../blatt.js';
 import { schrittInfo } from '../lernen.js';
+import { vorlageFuer } from '../vorlage.js';
+import { laeuft } from '../geste.js';
 
-export const dateien = ['plan', 'todos'];
+export const dateien = ['plan', 'todos', 'termine', 'einstellungen'];
 
-/** Was ist dran? Begonnene Blöcke zuerst, dann der laufende, dann der nächste von heute. */
-export function dran(bloecke, heute, min) {
-  const offen = bloecke
-    .filter(b => b.datum === heute && !b.erledigt && inMinuten(b.start) != null && inMinuten(b.ende) != null)
-    .sort((a, b) => inMinuten(a.start) - inMinuten(b.start));
-  return offen.find(b => b.begonnen) ?? offen.find(b => inMinuten(b.ende) > min) ?? null;
+/**
+ * Was läuft gerade, was kommt danach? Blöcke gehen vor, dann Termine, dann die Tagesvorlage.
+ * Einträge: { titel, a, e, block? }. Zählt allein nach der Uhr, niemand muss etwas starten.
+ */
+export function jetztUndDann({ bloecke, termine = [], vorlage = [] }, heute, min) {
+  const B = bloecke.filter(b => b.datum === heute).map(b => ({ titel: b.titel || 'Ohne Titel', a: inMinuten(b.start), e: inMinuten(b.ende), block: b, fertig: !!b.erledigt })).filter(x => x.a != null && x.e != null);
+  const T = termine.filter(t => t.datum === heute && inMinuten(t.zeit) != null).map(t => ({ titel: t.titel, a: inMinuten(t.zeit), e: inMinuten(t.ende) })).filter(x => !B.some(b => b.a === x.a));
+  const V = vorlage.filter(x => x.titel && !B.some(b => b.a < x.e && b.e > x.a));   // vom eigenen Plan verdeckt
+  const alle = [...B.filter(x => !x.fertig), ...T, ...V], laeuft = l => l.filter(x => x.e != null && x.a <= min && x.e > min).sort((x, y) => y.a - x.a)[0];
+  const jetzt = laeuft(B.filter(x => !x.fertig)) ?? laeuft(T) ?? laeuft(V) ?? null;
+  return { jetzt, dann: alle.filter(x => x.a > min).sort((x, y) => x.a - y.a)[0] ?? null };
 }
 
 /** Aktueller Teilschritt eines Blocks. */
@@ -36,79 +43,65 @@ export function kleinere(block, todos) {
 function lage() {
   const heute = tag(), min = jetztMinuten(), { bloecke } = hole('plan'), { todos } = hole('todos');
   if (klein && (klein.tag !== heute || (klein.todo && !todos.some(t => t.id === klein.todo && !t.erledigt)))) { klein = null; geraet.setze('klein', null); }
-  const block = dran(bloecke, heute, min);
-  return { heute, min, block, todos, bloecke };
+  const vorlage = vorlageFuer(heute, hole('einstellungen')), L = jetztUndDann({ bloecke, termine: hole('termine').termine, vorlage }, heute, min);
+  return { heute, min, ...L, block: (L.jetzt ?? L.dann)?.block, todos, bloecke, vorlage };
 }
-
-const uhrText = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600); return (h ? h + ':' : '') + String(Math.floor(s / 60) % 60).padStart(h ? 2 : 1, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const um = m => kurzZeit(alsZeit(m));
+/** Restzeit zum schnellen Lesen. Angefangene Minuten zählen mit. */
+const rest = min => (min < 1 ? 'gleich' : dauerText(Math.ceil(min)));
 
 export function zeichne() {
-  const el = $('#schritt'), { min, block, bloecke, heute } = lage();
-  let titel, unter, knoepfe, lauf = null, ueber = 'Nächster Schritt';
+  const el = $('#schritt'), { min, jetzt, dann, bloecke, heute, vorlage } = lage();
+  let titel, unter, knoepfe = '', ueber = 'Nächster Schritt', gross = '', anteil = null;
+  const kleineres = html`<button class="knopf zweit" data-akt="kleiner">Was Kleineres</button>`;
 
   if (klein) {
     ueber = 'Was Kleineres';
     titel = klein.titel;
     unter = [klein.minuten ? `ca. ${klein.minuten} Min` : 'nur ein paar Minuten', klein.aus].join(' · ');
-    lauf = klein.begonnen && { seit: klein.begonnen, minuten: zahl(klein.minuten) };
-    knoepfe = klein.begonnen
-      ? html`<button class="knopf gruen" data-akt="kleinFertig">Fertig ✓</button><button class="knopf zweit" data-akt="kleinZu">Abbrechen</button>`
-      : html`<button class="knopf" data-akt="kleinLos">Los geht’s</button><button class="knopf zweit" data-akt="kleiner">Noch was anderes</button><button class="knopf zweit" data-akt="kleinZu">Zurück</button>`;
-  } else if (block) {
-    const t = teil(block), start = inMinuten(block.start), ende = inMinuten(block.ende);
-    titel = t?.titel || block.titel || 'Ohne Titel';
-    const wann = start > min ? `um ${kurzZeit(block.start)}` + (start - min <= 60 ? ` · in ${dauerText(Math.ceil(start - min))}` : '')
-      : ende > min ? `bis ${kurzZeit(block.ende)}` : `war bis ${kurzZeit(block.ende)}`;
-    unter = t
-      ? [t.von > 1 && `Schritt ${t.nr} von ${t.von}`, t.minuten && `ca. ${t.minuten} Min`, t.hinweis || block.notiz || (t.titel !== block.titel ? block.titel : wann)].filter(Boolean).join(' · ')
-      : [wann, dauerText(ende - start), block.notiz].filter(Boolean).join(' · ');
-    lauf = block.begonnen && { seit: block.begonnen, minuten: zahl(t?.minuten) ?? ende - start };
-    knoepfe = html`${block.begonnen
-      ? html`<button class="knopf gruen" data-akt="schrittFertig" data-id="${block.id}">Fertig ✓</button>`
-      : html`<button class="knopf" data-akt="schrittLos" data-id="${block.id}">Los geht’s</button>`}
-      <button class="knopf zweit" data-akt="kleiner">Was Kleineres</button>`;
+    knoepfe = html`<button class="knopf gruen" data-akt="kleinFertig">Fertig ✓</button><button class="knopf zweit" data-akt="kleiner">Was anderes</button><button class="knopf zweit" data-akt="kleinZu">Zurück</button>`;
+  } else if (jetzt || dann) {
+    const x = jetzt ?? dann, t = x.block && teil(x.block);
+    titel = t?.titel || x.titel;
+    const mitte = t ? [t.von > 1 && `Schritt ${t.nr} von ${t.von}`] : [x.block?.notiz];
+    if (jetzt) {
+      ueber = 'Läuft gerade';
+      gross = html`<small>noch</small> ${rest(x.e - min)}`;
+      anteil = klemme((Math.floor(min) - x.a) / (x.e - x.a), 0, 1);
+      unter = [`bis ${um(x.e)}`, ...mitte, dann && `danach ${dann.titel}`];
+      knoepfe = html`${x.block ? html`<button class="knopf zweit" data-akt="schrittFertig" data-id="${x.block.id}">Fertig ✓</button>` : ''}${kleineres}`;
+    } else {
+      gross = x.a - min < 1 ? 'gleich' : html`<small>in</small> ${rest(x.a - min)}`;
+      unter = [x.e ? `${um(x.a)}–${um(x.e)}` : `um ${um(x.a)}`, ...mitte];
+      knoepfe = kleineres;
+    }
+    unter = unter.filter(Boolean).join(' · ');
+    if (t && t.titel !== x.titel) ueber = html`${ueber} · ${x.titel}`;
   } else {
-    const heuteWas = bloecke.some(b => b.datum === heute);
+    const heuteWas = bloecke.some(b => b.datum === heute) || vorlage.length;
     const morgen = bloecke.filter(b => b.datum === plusTage(heute, 1)).sort((a, b) => (inMinuten(a.start) ?? 0) - (inMinuten(b.start) ?? 0))[0];
     titel = heuteWas ? 'Für heute alles geschafft' : 'Noch nichts geplant';
     unter = morgen ? `Morgen zuerst: ${kurzZeit(morgen.start)} ${morgen.titel}` : heuteWas ? 'Genieß den Rest vom Tag.' : 'Sag Claude „plan meinen Tag“ oder tipp unten in den Tagesplan.';
-    knoepfe = html`<button class="knopf" data-akt="blockNeu">Block anlegen</button><button class="knopf zweit" data-akt="kleiner">Was Kleineres</button>`;
+    knoepfe = html`${heuteWas ? '' : html`<button class="knopf" data-akt="blockNeu">Block anlegen</button>`}${kleineres}`;
   }
 
-  zeige(el, html`<p class="titel">${ueber}</p>
+  zeige(el, html`<p class="titel eine">${ueber}</p>
     <div><h2 class="eine">${titel}</h2><p class="unter eine">${unter}</p></div>
-    <div class="reihe">${knoepfe}${lauf ? html`<span class="uhr" data-seit="${lauf.seit}" data-min="${lauf.minuten ?? ''}"></span>` : ''}</div>
-    ${lauf ? html`<span class="lauf"></span>` : ''}`);
-  tick();
+    <div class="reihe">${knoepfe}<span class="uhr" ${gross ? '' : 'hidden'}></span></div><span class="lauf" ${anteil == null ? 'hidden' : ''}><i></i></span>`);
+  // Restzeit und Balken laufen mit, ohne dass die Kachel neu gebaut wird
+  zeige($('.uhr', el), gross);
+  if (anteil != null) $('.lauf i', el).style.transform = `scaleX(${anteil.toFixed(4)})`;
 }
+setInterval(() => { if (!document.hidden && !laeuft()) zeichne(); }, 1000);
 
-function tick() {
-  const u = $('#schritt .uhr');
-  if (!u) return;
-  const s = (Date.now() - Date.parse(u.dataset.seit)) / 1000, soll = Number(u.dataset.min) * 60;
-  zeige(u, html`${uhrText(s)}${soll ? html`<small>von ${dauerText(soll / 60)}</small>` : ''}`);
-  const l = $('#schritt .lauf');
-  l.style.width = (soll ? Math.min(100, s / soll * 100) : 100) + '%';
-  l.style.background = soll && s > soll ? 'var(--orange)' : '';
-}
-setInterval(() => { if (!document.hidden) tick(); }, 1000);
-
-aktionen.schrittLos = el => { vibriere(10); aendere('plan', 'bloecke', el.dataset.id, { begonnen: new Date().toISOString() }); };
 aktionen.schrittFertig = el => {
   const vorher = hole('plan').bloecke.find(b => b.id === el.dataset.id);
   if (!vorher) return;
   vibriere(15);
   const jetzt = new Date().toISOString(), t = teil(vorher);
-  if (t) {
-    const schritte = vorher.schritte.map((s, i) => (i === t.nr - 1 ? { ...s, erledigt: true } : s));
-    const letzter = schritte.every(s => s.erledigt);
-    // Der nächste Teilschritt startet wieder mit "Los geht's" und eigener Uhr.
-    aendere('plan', 'bloecke', vorher.id, { schritte, begonnen: null, erledigt: letzter ? jetzt : null });
-    meldung(letzter ? 'Stark, Block geschafft!' : 'Weiter mit dem nächsten Schritt', { text: 'Rückgängig', tu: () => aendere('plan', 'bloecke', vorher.id, vorher) });
-  } else {
-    aendere('plan', 'bloecke', vorher.id, { erledigt: jetzt, begonnen: null });
-    meldung('Stark, erledigt!', { text: 'Rückgängig', tu: () => aendere('plan', 'bloecke', vorher.id, vorher) });
-  }
+  const schritte = t && vorher.schritte.map((s, i) => (i === t.nr - 1 ? { ...s, erledigt: true } : s)), letzter = !t || schritte.every(s => s.erledigt);
+  aendere('plan', 'bloecke', vorher.id, { ...(t && { schritte }), erledigt: letzter ? jetzt : null, begonnen: null });
+  meldung(!letzter ? 'Weiter mit dem nächsten Schritt' : t ? 'Stark, Block geschafft!' : 'Stark, erledigt!', { text: 'Rückgängig', tu: () => aendere('plan', 'bloecke', vorher.id, vorher) });
 };
 aktionen.kleiner = () => {
   const { heute, block, todos } = lage(), liste = kleinere(block, todos);
@@ -117,7 +110,6 @@ aktionen.kleiner = () => {
   if (klein && liste.length === 1) return meldung('Das ist gerade das einzige Kleine.');
   setzeKlein({ ...liste[(i + 1) % liste.length], tag: heute });
 };
-aktionen.kleinLos = () => { vibriere(10); setzeKlein({ ...klein, begonnen: new Date().toISOString() }); };
 aktionen.kleinZu = () => setzeKlein(null);
 aktionen.kleinFertig = () => {
   const todo = klein.todo;
