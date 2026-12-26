@@ -74,6 +74,8 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .knopf.gruen{background:var(--gruen);color:#06260F}
 .knopf.blau{background:var(--blau);color:#fff}
 .knopf.rot{background:rgba(255,69,58,.16);color:#FF6961}
+.knopf.rot.voll{background:var(--rot);color:#fff}
+.gzl.weg .kreis{border-color:var(--rot)}.gzl.weg .kreis svg{transform:scale(1);color:var(--rot)}
 .knopf.breit{width:100%}
 .knopf:disabled{opacity:.45}
 #schritt .uhr{margin-left:auto;font-size:1.875rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -138,6 +140,18 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .jetzt{position:absolute;top:.75rem;height:2.875rem;width:.125rem;margin-left:-1px;background:var(--rot);border-radius:.125rem;pointer-events:none;z-index:4}
 .jetzt::before{content:"";position:absolute;top:-.1875rem;left:-.1875rem;width:.5rem;height:.5rem;border-radius:.5625rem;background:var(--rot)}
 .pblase{position:absolute;z-index:9;transform:translate(-50%,-100%);background:#fff;color:#000;font-weight:700;font-size:1.0625rem;padding:.3125rem .75rem;border-radius:.75rem;white-space:nowrap;pointer-events:none;box-shadow:0 .5rem 1.5rem rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+
+/* ── Nach links wischen = löschen ───────────────────── */
+[data-wisch],.block{touch-action:pan-y}
+[data-halten]{-webkit-touch-callout:none}
+.gewischt{position:relative;z-index:1;will-change:transform}
+.block.gewischt{position:absolute;z-index:6;box-shadow:0 .375rem 1rem rgba(0,0,0,.4)}
+.gleitet{transition:transform .24s var(--weich),clip-path .24s var(--weich),width .24s var(--weich),opacity .18s!important}
+.wischweg{position:absolute;z-index:2;width:0;background:var(--rot);color:#fff;font-size:max(12px,var(--t12));font-weight:600;border-radius:.5rem;display:grid;place-items:center;white-space:nowrap;touch-action:none}
+.wischweg::after{content:"";position:absolute;inset:-.625rem 0}
+.gzl~.wischweg{border-radius:0;font-size:15px}
+.pspur .wischweg{z-index:6;border-radius:.5625rem}
+.wischweg.voll{justify-items:start;padding-left:1rem}
 
 /* ── Projekte ───────────────────────────────────────── */
 #projekte{gap:.125rem}#projekte .kopfzeile{height:1.25rem}
@@ -271,7 +285,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .gzl .kreis svg{width:14px;height:14px}
 .gzl .hakfeld{min-width:44px;min-height:44px;display:grid;place-items:center;margin-left:-10px;flex:none}
 .gzl .etikett{font-size:11px;padding:5px 8px}
-.gzl .text{-webkit-user-select:text;user-select:text;line-height:1.35;overflow-wrap:anywhere}
+.gzl .text{line-height:1.35;overflow-wrap:anywhere}
 .feld{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
 .feld>span{font-size:13px;color:var(--grau);font-weight:500}
 .feld input,.feld textarea,.feld select,.eingabe{width:100%;min-height:46px;border-radius:13px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);padding:10px 13px;font-size:16px;-webkit-user-select:text;user-select:text;-webkit-appearance:none;appearance:none;min-width:0}
@@ -304,6 +318,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 #meldung{position:fixed;left:50%;bottom:calc(1.625rem + env(safe-area-inset-bottom));transform:translate(-50%,160%);background:rgba(44,44,46,.97);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:4px 6px 4px 20px;min-height:48px;font-size:15px;font-weight:500;display:flex;align-items:center;gap:12px;z-index:80;transition:transform .4s var(--weich),visibility .4s;box-shadow:0 .75rem 2.5rem rgba(0,0,0,.5);max-width:calc(100vw - 1.5rem);visibility:hidden}
 #meldung.da{transform:translate(-50%,0);visibility:visible}
 #meldung span{padding-right:14px}
+#meldung span:has(+button){padding-right:0}#meldung span:has(+button)::after{content:"·";color:var(--grau);margin-left:12px}
 #meldung button{color:#5EB0FF;font-weight:600;min-height:40px;padding:0 14px;white-space:nowrap}
 
 /* Aufnahme */

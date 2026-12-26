@@ -1,9 +1,10 @@
 // Schule: Hausaufgaben (antippen = Whiteboard), Klausuren mit Countdown, Lehrer-Link
 import { html, zeige, $, PFEIL, ICON, sichererLink, vibriere } from '../hilfe.js';
-import { hole, aendere, speichere, entferne, setze } from '../speicher.js';
+import { hole, aendere, speichere, setze } from '../speicher.js';
 import { tag, tageBis, frist, istTag, kurzesDatum } from '../zeit.js';
-import { aktionen, gehalten } from '../akt.js';
-import { blatt, formular, meldung } from '../blatt.js';
+import { aktionen } from '../akt.js';
+import { blatt, formular } from '../blatt.js';
+import { arten, loesche, zeile } from '../eintraege.js';
 
 export const dateien = ['schule'];
 
@@ -22,14 +23,14 @@ export function zeichne() {
     <p class="ueber eine">Hausaufgaben · antippen = Whiteboard</p>
     <div class="liste" data-passend>${H.length ? H.map(h => {
       const w = sichererLink(h.link) || sichererLink(lehrer.whiteboard), auf = html`<span class="eine">${text(h)}</span> ${PFEIL}`;
-      return html`<div class="aufgabe ${h.erledigt ? 'fertig' : ''}" data-halten="aufgabe" data-id="${h.id}" ${h.erledigt ? 'data-weg' : ''}>
+      return html`<div class="aufgabe ${h.erledigt ? 'fertig' : ''}" ${zeile('aufgabe', h.id)} ${h.erledigt ? 'data-weg' : ''}>
         <button data-akt="aufgabeFertig" data-id="${h.id}" aria-pressed="${h.erledigt ? 'true' : 'false'}" aria-label="${text(h)} abhaken"><span class="kreis">${ICON.haken}</span></button>
         ${w ? html`<a class="auf" href="${w}" target="_blank" rel="noopener">${auf}</a>` : html`<button class="auf" data-akt="aufgabe" data-id="${h.id}">${auf}</button>`}
         <span class="bis ${h.bis < heute && !h.erledigt ? 'spaet' : ''}">${frist(h.bis, heute)}</span></div>`;
     }) : html`<button class="aufgabe leer" data-akt="aufgabeNeu">Nichts auf. Antippen zum Eintragen.</button>`}
     ${K.length ? html`<p class="ueber k">Klausuren</p>` : ''}${K.map(k => {
       const n = tageBis(k.datum, heute);
-      return html`<button class="klausur" data-akt="klausur" data-id="${k.id}"><span class="chip ${n < 10 ? 'bald' : ''}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} T.`}</span><span class="eine" style="flex:1">${k.fach}</span><span class="bis">${k.lernplan ? 'Lernplan läuft' : kurzesDatum(k.datum)}</span></button>`;
+      return html`<button class="klausur" data-akt="klausur" ${zeile('klausur', k.id)}><span class="chip ${n < 10 ? 'bald' : ''}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} T.`}</span><span class="eine" style="flex:1">${k.fach}</span><span class="bis">${k.lernplan ? 'Lernplan läuft' : kurzesDatum(k.datum)}</span></button>`;
     })}</div>`);
 }
 
@@ -52,7 +53,7 @@ function aufgabeForm(h = {}) {
       if (w.link && !sichererLink(w.link)) return 'Der Link geht so nicht. Er muss mit https:// oder einem App-Namen (z. B. goodnotes://) anfangen.';
       speichere('schule', 'hausaufgaben', { erledigt: null, ...h, ...w });
     },
-    loeschen: neu ? null : () => { const alt = entferne('schule', 'hausaufgaben', h.id); meldung('Hausaufgabe gelöscht', { text: 'Rückgängig', tu: () => speichere('schule', 'hausaufgaben', alt) }); },
+    loeschen: neu ? null : () => loesche([['aufgabe', h.id]]),
   });
 }
 function klausurForm(k = {}) {
@@ -65,11 +66,13 @@ function klausurForm(k = {}) {
       if (!w.fach || !istTag(w.datum)) return 'Fach und Datum fehlen noch.';
       speichere('schule', 'klausuren', { ...k, ...w, lernplan: w.lernplan === 'ja' });
     },
-    loeschen: neu ? null : () => { const alt = entferne('schule', 'klausuren', k.id); meldung('Klausur gelöscht', { text: 'Rückgängig', tu: () => speichere('schule', 'klausuren', alt) }); },
+    loeschen: neu ? null : () => loesche([['klausur', k.id]]),
   });
 }
 const finde = (art, id) => hole('schule')[art].find(x => x.id === id);
-aktionen.aufgabe = gehalten.aufgabe = el => aufgabeForm(finde('hausaufgaben', el.dataset.id));
+arten.aufgabe = { datei: 'schule', feld: 'hausaufgaben', name: 'Hausaufgabe', titel: text, bearbeite: aufgabeForm };
+arten.klausur = { datei: 'schule', feld: 'klausuren', name: 'Klausur', titel: k => k.fach, bearbeite: klausurForm };
+aktionen.aufgabe = el => aufgabeForm(finde('hausaufgaben', el.dataset.id));
 aktionen.aufgabeNeu = () => aufgabeForm();
 aktionen.klausur = el => klausurForm(finde('klausuren', el.dataset.id));
 aktionen.lehrer = () => formular({
@@ -84,12 +87,11 @@ aktionen.lehrer = () => formular({
 });
 
 aktionen.schuleListe = () => {
-  const heute = tag();
   const b = blatt({
-    titel: 'Schule',
-    inhalt: html`<h3>Hausaufgaben</h3>${offene(heute).length ? html`<div class="gruppe">${offene(heute).map(h => html`<button class="gzl" data-h="${h.id}"><span class="links">${text(h)}</span><small>${frist(h.bis, heute)}</small></button>`)}</div>` : html`<p class="hinweis">Nichts auf.</p>`}
-      <h3>Klausuren</h3>${kommende(heute).length ? html`<div class="gruppe">${kommende(heute).map(k => html`<button class="gzl" data-k="${k.id}"><span class="links">${k.fach}<small>${k.notiz}</small></span><small>${kurzesDatum(k.datum)}</small></button>`)}</div>` : html`<p class="hinweis">Keine eingetragen.</p>`}
-      <div class="knoepfe"><button class="knopf blau" data-h="">Hausaufgabe</button><button class="knopf zweit" data-k="">Klausur</button><button class="knopf zweit" data-links>Links</button></div>`,
+    titel: 'Schule', dateien: ['schule'],
+    inhalt: () => { const heute = tag(); return html`<h3>Hausaufgaben</h3>${offene(heute).length ? html`<div class="gruppe">${offene(heute).map(h => html`<button class="gzl" data-h="${h.id}" ${zeile('aufgabe', h.id)}><span class="links">${text(h)}</span><small>${frist(h.bis, heute)}</small></button>`)}</div>` : html`<p class="hinweis">Nichts auf.</p>`}
+      <h3>Klausuren</h3>${kommende(heute).length ? html`<div class="gruppe">${kommende(heute).map(k => html`<button class="gzl" data-k="${k.id}" ${zeile('klausur', k.id)}><span class="links">${k.fach}<small>${k.notiz}</small></span><small>${kurzesDatum(k.datum)}</small></button>`)}</div>` : html`<p class="hinweis">Keine eingetragen.</p>`}
+      <div class="knoepfe"><button class="knopf blau" data-h="">Hausaufgabe</button><button class="knopf zweit" data-k="">Klausur</button><button class="knopf zweit" data-links>Links</button></div>`; },
   });
   b.el.addEventListener('click', e => {
     const k = e.target.closest('[data-h],[data-k],[data-links]');

@@ -1,6 +1,6 @@
 // Alle Daten des Dashboards. Liegen im Gerät (localStorage) und werden von sync.js abgeglichen.
 import { neueId } from './hilfe.js';
-import { gleich, mische } from './mischen.js';
+import { gleich, mische, istGeloescht } from './mischen.js';
 
 /** Aufbau jeder Datei – dokumentiert in zentrale/dashboard-daten/README.md */
 export const LEER = {
@@ -45,6 +45,7 @@ export function pruefe(name, roh) {
         });
     } else if (!aus[k] || typeof aus[k] !== 'object' || Array.isArray(aus[k])) aus[k] = kopie(leer);
   }
+  if ('geloescht' in aus) aus.geloescht = (Array.isArray(aus.geloescht) ? aus.geloescht : []).filter(g => g && typeof g === 'object' && g.id);
   return aus;
 }
 
@@ -70,7 +71,9 @@ const jetzt = () => new Date().toISOString();
 
 /** Eintrag anlegen oder ersetzen (nach id). */
 export function speichere(name, feld, eintrag) {
-  const neu = { ...eintrag, id: eintrag.id || neueId(), geaendert: jetzt() };
+  // Eine gelöschte Kennung wird nie wieder benutzt, sonst würde der Abgleich den Eintrag wieder entfernen.
+  const id = eintrag.id && !istGeloescht(stand[name].geloescht, feld, eintrag.id) ? eintrag.id : neueId();
+  const neu = { ...eintrag, id, geaendert: jetzt() };
   const l = stand[name][feld];
   const i = l.findIndex(e => e.id === neu.id);
   stand[name] = { ...stand[name], [feld]: i < 0 ? [...l, neu] : l.map((e, j) => (j === i ? neu : e)) };
@@ -82,11 +85,24 @@ export function aendere(name, feld, id, teil) {
   const alt = stand[name][feld].find(e => e.id === id);
   return alt && speichere(name, feld, { ...alt, ...teil });
 }
+/**
+ * Löschen: Eintrag weg und mit Zeitstempel in `geloescht` vermerkt, damit ihn kein Abgleich zurückholt.
+ * Rückgabe: zurueck() legt ihn an der alten Stelle wieder an (mit neuer Kennung), oder null.
+ */
 export function entferne(name, feld, id) {
-  const alt = stand[name][feld].find(e => e.id === id);
-  stand[name] = { ...stand[name], [feld]: stand[name][feld].filter(e => e.id !== id) };
+  const l = stand[name][feld], stelle = l.findIndex(e => e.id === id);
+  if (stelle < 0) return null;
+  const alt = l[stelle], davor = l[stelle - 1]?.id;
+  stand[name] = { ...stand[name], [feld]: l.filter(e => e.id !== id), geloescht: [...(stand[name].geloescht ?? []), { id, liste: feld, geaendert: jetzt() }] };
   gemeldet(name);
-  return alt;
+  return () => {
+    const da = [...stand[name][feld]], i = davor === undefined ? 0 : da.findIndex(e => e.id === davor) + 1 || Math.min(stelle, da.length);
+    const neu = { ...alt, id: neueId(), geaendert: jetzt() };
+    da.splice(i, 0, neu);
+    stand[name] = { ...stand[name], [feld]: da };
+    gemeldet(name);
+    return neu;
+  };
 }
 /** Einzelnes Objekt setzen, z. B. gym.werte */
 export function setze(name, feld, wert) {

@@ -75,7 +75,7 @@ export function falschesWetter({ tag, temp = 6, gefuehlt = 3, regenAb = null, co
  * Seite mit fester Uhrzeit und vorbereiteten Daten.
  * daten = { plan: {...}, … }, wetter = Antwort von Open-Meteo, github = FalschesGitHub
  */
-export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, zeit, daten = {}, wetter, github, touch = false, token, sw = false, vorher } = {}) {
+export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, zeit, daten = {}, wetter, github, touch = false, token, sw = false, vorher, blur = true } = {}) {
   const k = await browser.newContext({ viewport: { width: groesse[0], height: groesse[1] }, deviceScaleFactor: dichte, hasTouch: touch, isMobile: touch, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: sw ? 'allow' : 'block' });
   const s = await k.newPage();
   s.fehler = []; s.setDefaultTimeout(8000);
@@ -96,6 +96,8 @@ export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, 
   }, { daten, token });
   if (vorher) await vorher(s);
   await s.goto(url);
+  // Ohne Grafikchip kostet Weichzeichnen bis zu 1 s pro Bild und verfälscht alle Gesten
+  if (!blur) await s.addStyleTag({ content: '*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' });
   await s.evaluate(() => document.fonts.ready);
   if (zeit) await s.clock.runFor(600);
   await s.waitForTimeout(250);

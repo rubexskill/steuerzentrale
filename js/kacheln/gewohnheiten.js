@@ -1,10 +1,11 @@
 // Gewohnheiten: Haken-Kreis, Serie, 7 Wochenpunkte
 import { html, zeige, $, ICON, vibriere, zahl } from '../hilfe.js';
-import { hole, aendere, speichere, entferne } from '../speicher.js';
+import { hole, aendere, speichere } from '../speicher.js';
 import { tag, plusTage, wochentage, tageBis, TAGE_LANG, datumVon } from '../zeit.js';
 import { punkt } from '../farben.js';
-import { aktionen, gehalten } from '../akt.js';
-import { blatt, formular, menue, meldung } from '../blatt.js';
+import { aktionen } from '../akt.js';
+import { blatt, formular } from '../blatt.js';
+import { arten, loesche, zeile } from '../eintraege.js';
 
 export const dateien = ['gewohnheiten'];
 
@@ -29,7 +30,7 @@ export function zeichne() {
     <div class="liste" data-passend>${G.map(g => {
       const an = g.erledigt?.includes(heute), n = serie(g, heute);
       const unter = an || !g.ziel ? (n ? html`<small class="serie eine">🔥 ${n} ${n === 1 ? 'Tag' : 'Tage'}</small>` : html`<small>heute offen</small>`) : html`<small class="eine">${g.ziel} offen</small>`;
-      return html`<div class="gzeile" data-halten="gewohnheit" data-id="${g.id}">
+      return html`<div class="gzeile" ${zeile('gewohnheit', g.id)}>
         <button class="gkreis" data-akt="gewohnheit" data-id="${g.id}" aria-pressed="${an ? 'true' : 'false'}" aria-label="${g.name}"><span>${ICON.haken}</span></button>
         <span class="gname"><b class="eine">${g.name}</b>${unter}</span>
         ${woche.map(t => html`<i class="gpunkt" style="${g.erledigt?.includes(t) ? `background:${punkt(g.farbe)}` : ''}"></i>`)}</div>`;
@@ -46,12 +47,9 @@ aktionen.gewohnheit = el => {
   const id = el.dataset.id, g = finde(id);
   if (g && schalte(g, tag())) { vibriere(12); $(`.gkreis[data-id="${CSS.escape(id)}"]`)?.classList.add('plopp'); }
 };
-gehalten.gewohnheit = (el, x, y) => {
-  const g = finde(el.dataset.id), gestern = plusTage(tag(), -1);
-  menue(x, y, g.name, [
-    { text: g.erledigt?.includes(gestern) ? 'Gestern doch nicht' : 'Gestern nachtragen', tu: () => schalte(finde(g.id), gestern) },
-    { text: 'Bearbeiten', tu: () => form(g) },
-  ]);
+arten.gewohnheit = {
+  datei: 'gewohnheiten', feld: 'gewohnheiten', name: 'Gewohnheit', titel: g => g.name, bearbeite: form,
+  mehr: g => { const gestern = plusTage(tag(), -1); return [{ text: g.erledigt?.includes(gestern) ? 'Gestern doch nicht' : 'Gestern nachtragen', tu: () => schalte(finde(g.id), gestern) }]; },
 };
 
 function form(g = {}) {
@@ -67,15 +65,15 @@ function form(g = {}) {
       const bisher = g.id ? serie({ ...g, erledigt: (g.erledigt ?? []).filter(t => t < tag()) }) : 0;
       speichere('gewohnheiten', 'gewohnheiten', { erledigt: [], ...g, ...rest, ...(n !== bisher && { serienstart: { bis, tage: Math.round(n) } }) });
     },
-    loeschen: neu ? null : () => { const alt = entferne('gewohnheiten', 'gewohnheiten', g.id); meldung('Gewohnheit gelöscht', { text: 'Rückgängig', tu: () => speichere('gewohnheiten', 'gewohnheiten', alt) }); },
+    loeschen: neu ? null : () => loesche([['gewohnheit', g.id]]),
   });
 }
 aktionen.gewohnheitListe = () => {
   const b = blatt({
-    titel: 'Gewohnheiten',
+    titel: 'Gewohnheiten', dateien: ['gewohnheiten'],
     kopf: html`<button class="rund" data-neu aria-label="Neue Gewohnheit">${ICON.plus}</button>`,
-    inhalt: html`<div class="gruppe">${hole('gewohnheiten').gewohnheiten.map(g => html`<button class="gzl" data-g="${g.id}"><i class="punkt" style="background:${punkt(g.farbe)}"></i><span class="links">${g.name}<small>${g.ziel}</small></span><small>🔥 ${serie(g)}</small></button>`)}</div>
-      <p class="hinweis">Antippen zum Bearbeiten. Auf der Kachel lange drücken, um gestern nachzutragen.</p>`,
+    inhalt: () => html`<div class="gruppe">${hole('gewohnheiten').gewohnheiten.map(g => html`<button class="gzl" data-g="${g.id}" ${zeile('gewohnheit', g.id)}><i class="punkt" style="background:${punkt(g.farbe)}"></i><span class="links">${g.name}<small>${g.ziel}</small></span><small>🔥 ${serie(g)}</small></button>`)}</div>
+      <p class="hinweis">Antippen zum Bearbeiten, nach links wischen zum Löschen. Lange drücken, um gestern nachzutragen.</p>`,
   });
   b.el.addEventListener('click', e => { const k = e.target.closest('[data-g],[data-neu]'); if (k) { b.zu(); form(k.dataset.g ? finde(k.dataset.g) : undefined); } });
 };

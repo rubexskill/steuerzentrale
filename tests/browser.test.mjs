@@ -8,7 +8,7 @@ const s = await server(), b = await chromium.launch({ args: ['--use-fake-ui-for-
 const wetter = falschesWetter({ tag: HEUTE, temp: 3, gefuehlt: 0, regenAb: 16 });
 const tests = [];
 const test = (name, f) => tests.push([name, f]);
-const oeffne = (o = {}) => seite(b, s.url, { zeit: ZEIT, daten: daten(), wetter, ...o });
+const oeffne = (o = {}) => seite(b, s.url, { zeit: ZEIT, daten: daten(), wetter, blur: false, ...o });
 const datei = (p, n) => p.evaluate(n => JSON.parse(localStorage.getItem('sz.daten.' + n)), n);
 const block = async (p, id) => (await datei(p, 'plan')).bloecke.find(x => x.id === id);
 const mitte = async (p, sel) => { const r = await p.locator(sel).first().boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2, r]; };
@@ -126,7 +126,7 @@ test('Plan: antippen öffnet Details, ändern, löschen, rückgängig', async ()
   await p.locator('.blatt [data-weg]').tap(); await p.clock.runFor(400);
   assert.equal(await block(p, 'b4'), undefined);
   await p.locator('#meldung button').tap();
-  assert.equal((await block(p, 'b4')).titel, 'Neu benannt');
+  assert.equal((await datei(p, 'plan')).bloecke[3].titel, 'Neu benannt', 'an alter Stelle wieder da');
   return p;
 });
 test('Plan: freie Stelle antippen legt neuen Block an (bis zum nächsten Block)', async () => {
@@ -402,6 +402,217 @@ test('Bösartige Inhalte werden nur als Text gezeigt', async () => {
   return p;
 });
 
+// ── Löschen ──────────────────────────────────────────────
+// Fenster, die noch hereinfahren, und Listen, die noch nachrollen, erst zur Ruhe kommen lassen
+const steht = p => p.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity));
+// Zügige Bewegung: Die Uhr der Seite steht so lange, sonst wird auf einem langsamen Rechner ein langes Drücken daraus
+const zuegig = async (p, tu) => {
+  await p.clock.pauseAt(await p.evaluate(() => Date.now()) + 100);
+  await tu();
+  await p.clock.resume();
+};
+const wische = async (p, f, sel, weg, n = 0) => {
+  await steht(p);
+  const l = p.locator(sel).nth(n);
+  await l.scrollIntoViewIfNeeded();
+  const q = await l.boundingBox(), x = q.x + q.width * (sel.includes('block') ? .5 : .8), y = q.y + q.height / 2;
+  await zuegig(p, async () => { await f.ab(x, y); await f.zu(x - weg, y, [x, y], 10); await f.auf(x - weg, y); });
+  await p.clock.runFor(300);
+  // CSS-Übergänge laufen in echter Zeit: warten, bis der Knopf ganz da oder wieder weg ist
+  await p.waitForFunction(() => { const k = document.querySelector('.wischweg'); return !k || (!document.getAnimations().some(a => a.effect.target === k || a.effect.target?.classList.contains('gewischt')) && k.offsetWidth > 60); });
+  return q;
+};
+const ARTEN = [
+  // Art, Datei, Liste, Kennung, Zeile in der Kachel, Fenster mit Liste, Zeile darin
+  ['todo', 'todos', 'todos', 'd2', '#todos .todo[data-id=d2]', '#todos .titel', '.blatt .gzl[data-id=d2]'],
+  ['inbox', 'inbox', 'eintraege', 'e1', '#inbox .eintrag[data-id=e1]', '#inbox .titel', '.blatt .gzl[data-id=e1]'],
+  ['termin', 'termine', 'termine', 't2', '#termine .termin[data-id=t2]'],
+  ['block', 'plan', 'bloecke', 'b4', '[data-block=b4]'],
+  ['aufgabe', 'schule', 'hausaufgaben', 'h1', '#schule .aufgabe[data-id=h1]', '#schule .titel', '.blatt .gzl[data-id=h1]'],
+  ['klausur', 'schule', 'klausuren', 'k1', '#schule .klausur[data-id=k1]', '#schule .titel', '.blatt .gzl[data-id=k1]'],
+  ['gewohnheit', 'gewohnheiten', 'gewohnheiten', 'klavier', '#gewohnheiten .gzeile[data-id=klavier]', '#gewohnheiten .titel', '.blatt .gzl[data-id=klavier]'],
+  ['projekt', 'projekte', 'projekte', 'p1', '#projekte .projekt[data-id=p1]', '#projekte .titel', '.blatt .gzl[data-id=p1]'],
+];
+for (const [art, name, feld, id, zeile, fenster, inListe] of ARTEN) for (const [geraet, groesse] of [['iPad', [1366, 1024]], ['iPhone', [393, 793]]]) for (const sel of [zeile, inListe].filter(Boolean)) {
+  test(`Löschen ${art} (${geraet}, ${sel === zeile ? 'Kachel' : 'Liste'}): wischen, durchwischen, Menü, rückgängig`, async () => {
+    const p = await oeffne({ touch: true, groesse }), f = await finger(p), l = async () => (await datei(p, name))[feld], vorher = await l(), platz = vorher.findIndex(e => e.id === id);
+    const da = async () => (await l()).some(e => e.id === id), ohne = ({ id, geaendert, ...x }) => x;
+    if (sel === inListe) { await p.locator(fenster).first().tap(); await p.clock.runFor(400); }
+    const ein = async () => { const alt = (await l())[platz].id; return sel.replace(/=[\w-]+\]/, `="${alt}"]`); };   // nach „Rückgängig“ neue Kennung
+    // kurz wischen: Knopf bleibt stehen, Tipp daneben schließt nur
+    await wische(p, f, await ein(), 60);
+    assert.equal(await p.locator('.wischweg').textContent(), 'Löschen');
+    const k = await p.locator('.wischweg').boundingBox();
+    assert.ok(k.width > 70 && k.width < 90, 'Knopfbreite ' + k.width);
+    const fe = await p.locator('.schleier').count();
+    await p.touchscreen.tap(...(sel === zeile ? [k.x - 30, k.y + k.height / 2] : [k.x - 60, k.y + k.height / 2])); await p.clock.runFor(400);
+    assert.equal(await p.locator('.wischweg').count(), 0, 'Knopf wieder zu');
+    assert.equal(await p.locator('.schleier').count(), fe, 'Tipp hat nichts geöffnet');
+    assert.deepEqual((await l()).map(ohne), vorher.map(ohne), 'nichts verändert');
+    // Knopf antippen löscht
+    await wische(p, f, await ein(), 60); await p.locator('.wischweg').tap(); await p.clock.runFor(400);
+    assert.equal((await l()).length, vorher.length - 1);
+    assert.match(await p.locator('#meldung.da').textContent(), /^Gelöscht\s*Rückgängig$/);
+    await p.locator('#meldung button').tap(); await p.clock.runFor(300);
+    assert.deepEqual((await l()).map(ohne), vorher.map(ohne), 'an alter Stelle wieder da');
+    // ganz durchwischen löscht direkt
+    const breite = (await p.locator(await ein()).first().boundingBox()).width;
+    await wische(p, f, await ein(), art === 'block' ? 215 : breite * .75); await p.clock.runFor(400);
+    assert.equal((await l()).length, vorher.length - 1, 'durchgewischt');
+    assert.equal(await p.locator('.wischweg').count(), 0);
+    await p.locator('#meldung button').tap(); await p.clock.runFor(300);
+    // lange drücken
+    await steht(p);
+    const [x, y] = await mitte(p, await ein());
+    await f.ab(x, y); await p.clock.runFor(2000);   // sehr lange
+    const punkte = await p.locator('.menue button').allTextContents();
+    assert.equal(punkte[0], 'Bearbeiten'); assert.equal(punkte.at(-1), 'Löschen');
+    await f.auf(); await p.clock.runFor(300);
+    assert.equal(await p.locator('.menue').count(), 1, 'Menü bleibt nach dem Loslassen');
+    await p.locator('.menue button', { hasText: 'Bearbeiten' }).tap(); await p.clock.runFor(400);
+    assert.equal(await p.locator('.blatt form [data-weg]').count(), 1, 'Formular mit Löschen');
+    await p.locator('.blatt [data-zu]').last().tap(); await p.clock.runFor(400);
+    await steht(p);
+    const [x2, y2] = await mitte(p, await ein());
+    await f.ab(x2, y2); await p.clock.runFor(900); await f.auf(); await p.clock.runFor(300);
+    await p.locator('.menue button.rot').tap(); await p.clock.runFor(400);
+    assert.equal((await l()).length, vorher.length - 1, 'über das Menü gelöscht');
+    await p.locator('#meldung button').tap(); await p.clock.runFor(300);
+    assert.ok(!(await da()), 'alte Kennung bleibt gelöscht');
+    const w = (await datei(p, name)).geloescht;
+    assert.ok(w.some(g => g.id === id && g.liste === feld && !Number.isNaN(Date.parse(g.geaendert))));
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    return p;
+  });
+}
+test('Löschen: Meldung bleibt genau 5 Sekunden', async () => {
+  const p = await oeffne({ touch: true }), f = await finger(p);
+  await p.evaluate(() => { window.zeiten = []; new MutationObserver(() => { const da = !!document.querySelector('#meldung.da'); if (da === !(zeiten.length % 2)) zeiten.push(Date.now()); }).observe(document.body, { subtree: true, childList: true, attributes: true }); });
+  await wische(p, f, '#todos .todo[data-id=d1]', 250);
+  await p.clock.runFor(6000);
+  const [an, aus] = await p.evaluate(() => zeiten);
+  assert.ok(Math.abs(aus - an - 5000) < 250, `Meldung stand ${aus - an} ms`);
+  return p;
+});
+test('Löschen: nach rechts, senkrecht und halb zurück löscht nichts', async () => {
+  const p = await oeffne({ touch: true, groesse: [393, 793] }), f = await finger(p), n = async () => (await datei(p, 'todos')).todos.length, vorher = await n();
+  const [x, y] = await mitte(p, '#todos .todo[data-id=d2]');
+  await f.ab(x, y); await f.zu(x + 150, y, [x, y]); await f.auf(); await p.clock.runFor(300);
+  assert.equal(await p.locator('.wischweg').count(), 0);
+  const y0 = await p.evaluate(() => scrollY);
+  await f.ab(x, y); await f.zu(x - 8, y - 200, [x, y], 12); await f.auf(); await p.clock.runFor(300); await p.waitForTimeout(150);
+  assert.ok(await p.evaluate(() => scrollY) > y0 + 50, 'Seite rollt senkrecht');
+  await p.locator('#todos .todo[data-id=d2]').scrollIntoViewIfNeeded();
+  const [a, c] = await mitte(p, '#todos .todo[data-id=d2]');
+  await f.ab(a + 100, c); await f.zu(a - 150, c, [a + 100, c]); await f.zu(a + 90, c, [a - 150, c]); await f.auf(); await p.clock.runFor(400);
+  assert.equal(await n(), vorher); assert.equal(await p.locator('.wischweg').count(), 0);
+  assert.ok(!(await datei(p, 'todos')).todos.find(t => t.id === 'd2').erledigt, 'nicht aus Versehen abgehakt');
+  return p;
+});
+test('Löschen im Plan: Menü beim Stillhalten, losziehen verschiebt trotzdem', async () => {
+  const p = await oeffne({ touch: true }), f = await finger(p), std = await proStunde(p), [x, y] = await mitte(p, '[data-block=b4]');
+  await f.ab(x, y); await p.clock.runFor(900);
+  assert.equal(await p.locator('.menue').count(), 1);
+  await f.zu(x + std, y, [x, y]); assert.equal(await p.locator('.menue').count(), 0, 'Menü geht beim Ziehen zu');
+  await f.auf(); assert.equal((await block(p, 'b4')).start, '15:00');
+  // kurz halten und loslassen öffnet es auch
+  const [x2, y2] = await mitte(p, '[data-block=b4]');
+  await f.ab(x2, y2); await p.clock.runFor(350); await f.auf(); await p.clock.runFor(300);
+  assert.deepEqual(await p.locator('.menue button').allTextContents(), ['Bearbeiten', 'Löschen']);
+  await p.touchscreen.tap(20, 20); await p.clock.runFor(100);
+  assert.equal(await p.locator('.menue').count(), 0); assert.equal((await block(p, 'b4')).start, '15:00');
+  return p;
+});
+test('Löschen im Plan (iPhone): wischen auf Block löscht, daneben rollt der Plan', async () => {
+  const p = await oeffne({ touch: true, groesse: [393, 793] }), f = await finger(p), roll = () => p.evaluate(() => document.querySelector('.prollen').scrollLeft);
+  await p.locator('#plan').scrollIntoViewIfNeeded();
+  const s = await p.locator('.pstunden').boundingBox(), r0 = await roll();
+  await f.ab(300, s.y + 6); await f.zu(150, s.y + 6, [300, s.y + 6], 12); await f.auf(); await p.waitForTimeout(200);
+  assert.ok(await roll() > r0 + 60, 'Plan rollt über die Stundenleiste');
+  for (let v = -1, n; (n = await roll()) !== v; v = n) await p.waitForTimeout(120);   // Schwung ausrollen lassen
+  const r1 = await roll(), [x, y] = await mitte(p, '[data-block=b4]');
+  await zuegig(p, async () => { await f.ab(x, y); await f.zu(x + 80, y, [x, y], 10); await f.auf(); }); await p.waitForTimeout(100);
+  assert.ok(await roll() < r1 - 40, 'nach rechts rollt auch auf einem Block');
+  return p;
+});
+test('Löschen mit der Maus: ziehen, Rechtsklick, Woche', async () => {
+  const p = await oeffne(), [x, y] = await mitte(p, '#projekte .projekt[data-id=p1]');
+  await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x - 60, y, { steps: 6 }); await p.mouse.up(); await p.clock.runFor(300);
+  await p.click('.wischweg'); await p.clock.runFor(400);
+  assert.equal(await p.locator('.projekt[data-id=p1]').count(), 0);
+  await p.click('[data-block=b4]', { button: 'right' }); await p.clock.runFor(300);
+  await p.click('.menue button.rot'); assert.equal(await block(p, 'b4'), undefined);
+  await p.click('#termine [data-akt=woche]'); await p.clock.runFor(400);
+  await p.click('[data-wb=b5]', { button: 'right' }); await p.clock.runFor(300); await p.click('.menue button.rot'); await p.clock.runFor(100);
+  assert.equal(await p.locator('[data-wb=b5]').count(), 0); assert.equal(await block(p, 'b5'), undefined);
+  return p;
+});
+test('Beispiel- und Testdaten: Frage, abwählen, löschen, rückgängig, Echtes bleibt', async () => {
+  const d = { todos: { todos: [{ id: '1', titel: 'Test' }, { id: '2', titel: 'Mathe-Test lernen' }, { id: '3', titel: 'Testaufgabe 5' }, { id: '4', titel: 'Müll raus', beispiel: true }] },
+    inbox: { eintraege: [{ id: '5', text: 'Treffen Sonntag 14 Uhr', art: 'termin' }, { id: '6', text: 'Hallo test 123', art: 'idee' }, { id: '7', text: 'Test in Physik am Freitag', art: 'termin' }] },
+    schule: { hausaufgaben: [{ id: '8', fach: 'Englisch', aufgabe: 'Test' }], klausuren: [{ id: '9', fach: 'Beispielklausur', datum: MORGEN }] } };
+  const p = await oeffne({ daten: d, touch: true }), titel = () => p.locator('.blatt:has([data-los]) .gzl .links').allTextContents();
+  const offen = async () => { await p.locator('#fuss button').tap(); await p.clock.runFor(400); await p.locator('[data-beispiele]').tap(); await p.clock.runFor(400); };
+  await offen();
+  assert.deepEqual((await titel()).sort(), ['Beispielklausur', 'Hallo test 123', 'Müll raus', 'Test', 'Testaufgabe 5', 'Treffen Sonntag 14 Uhr']);
+  await p.locator('.blatt .knopf', { hasText: 'Abbrechen' }).tap(); await p.clock.runFor(400);
+  assert.equal((await datei(p, 'todos')).todos.length, 4, 'Abbrechen löscht nichts');
+  await p.locator('[data-beispiele]').tap(); await p.clock.runFor(400);
+  await p.locator('.blatt .gzl', { hasText: 'Müll raus' }).tap();
+  assert.equal(await p.locator('[data-los]').textContent(), '5 Einträge löschen');
+  await p.locator('[data-los]').tap(); await p.clock.runFor(400);
+  assert.deepEqual((await datei(p, 'todos')).todos.map(t => t.titel), ['Mathe-Test lernen', 'Müll raus']);
+  assert.deepEqual((await datei(p, 'inbox')).eintraege.map(t => t.id), ['7']);
+  assert.equal((await datei(p, 'schule')).klausuren.length, 0);
+  assert.match(await p.locator('#meldung').textContent(), /^5 gelöscht/);
+  await p.locator('#meldung button').tap();
+  assert.deepEqual((await datei(p, 'todos')).todos.map(t => t.titel), ['Test', 'Mathe-Test lernen', 'Testaufgabe 5', 'Müll raus']);
+  return p;
+});
+test('Löschen + Abgleich: zwei Geräte, altes Gerät holt nichts zurück', async () => {
+  const start = { todos: ['a', 'b', 'c'].map(id => ({ id, titel: id.toUpperCase(), wann: 'heute', geaendert: '2027-03-01T10:00:00Z' })) };
+  const g = new FalschesGitHub(json('todos', start)), o = { daten: {}, github: g, token: 'github_pat_test', touch: true };
+  const [p1, p2] = [await oeffne(o), await oeffne(o)], titel = p => p.locator('#todos .todo').allTextContents();
+  await ruhe(p1); await ruhe(p2);
+  assert.deepEqual(await titel(p2), ['A', 'B', 'C']);
+  const f = await finger(p1);
+  await wische(p1, f, '#todos .todo[data-id=b]', 250); await ruhe(p1, 1500);
+  assert.deepEqual(g.json('todos').todos.map(t => t.id), ['a', 'c']);
+  assert.deepEqual(g.json('todos').geloescht.map(t => [t.id, t.liste]), [['b', 'todos']]);
+  // Gerät 2 weiß noch nichts und ändert den Eintrag SPÄTER: bleibt trotzdem gelöscht
+  await p2.locator('#todos .todo[data-id=b]').tap(); await ruhe(p2, 1500);
+  assert.deepEqual(await titel(p2), ['A', 'C']);
+  assert.deepEqual(g.json('todos').todos.map(t => t.id), ['a', 'c']);
+  // Jemand schreibt den alten Stand samt neuerem Zeitstempel zurück ins Repo
+  Object.assign(g.dateien, json('todos', { todos: [...start.todos, { id: 'b2', titel: 'B neu', wann: 'heute' }].map(t => ({ ...t, geaendert: '2027-04-01T10:00:00Z' })) }));
+  await p1.clock.fastForward(5 * 60e3 + 1000); await ruhe(p1);
+  assert.deepEqual(await titel(p1), ['A', 'C', 'B neu']);
+  assert.ok(!g.json('todos').todos.some(t => t.id === 'b'), 'auch im Repo wieder entfernt');
+  // Rückgängig, nachdem das Löschen schon in der Zentrale ist: gilt überall
+  await wische(p1, f, '#todos .todo[data-id=a]', 250); await p1.evaluate(() => dispatchEvent(new Event('online')));
+  for (let i = 0; i < 30 && g.json('todos').todos.some(t => t.id === 'a'); i++) await p1.waitForTimeout(50);
+  assert.ok(!g.json('todos').todos.some(t => t.id === 'a'), 'schon abgeglichen');
+  await p1.locator('#meldung button').tap(); await ruhe(p1, 1500);
+  assert.deepEqual(await titel(p1), ['A', 'C', 'B neu']);
+  assert.deepEqual(g.json('todos').todos.map(t => t.titel).sort(), ['A', 'B neu', 'C']);
+  await p2.clock.fastForward(6 * 60e3); await ruhe(p2);
+  assert.deepEqual((await titel(p2)).sort(), ['A', 'B neu', 'C']);
+  assert.deepEqual(p2.fehler, []); await p2.context().close();
+  return p1;
+});
+test('Löschen offline: kommt nach, Vorgaben (Gewohnheiten) bleiben auf neuem Gerät weg', async () => {
+  const g = new FalschesGitHub(json('todos', { todos: [{ id: 'a', titel: 'A', wann: 'heute' }] })), o = { daten: {}, github: g, token: 'github_pat_test', touch: true };
+  const p = await oeffne(o), f = await finger(p);
+  await ruhe(p); g.aus = true;
+  await wische(p, f, '#todos .todo', 250); await wische(p, f, '.gzeile[data-id=lesen]', 250); await ruhe(p, 1500);
+  g.aus = false; await p.evaluate(() => dispatchEvent(new Event('online'))); await ruhe(p, 1500);
+  assert.deepEqual(g.json('todos').todos, []);
+  const p2 = await oeffne(o); await ruhe(p2, 1000);
+  assert.deepEqual(await p2.locator('.gzeile b').allTextContents(), ['Duolingo', 'Klavier']);
+  await p2.context().close();
+  return p;
+});
+
 // ── Installierte App ─────────────────────────────────────
 test('Startet offline', async () => {
   const p = await seite(b, s.url, { daten: daten(), sw: true });
@@ -438,7 +649,9 @@ test('Wetter: eigenes Foto pro Outfit bleibt auf dem Gerät', async () => {
 });
 
 // Vier Tests laufen gleichzeitig, jeder in seinem eigenen Browser-Profil
-const filter = process.argv[2], reihe = tests.filter(([n]) => !filter || new RegExp(filter).test(n));
+// Aufteilen: node tests/browser.test.mjs '' 1/2  und  '' 2/2  nebeneinander
+const filter = process.argv[2], [teil, teile] = (process.argv[3] ?? '1/1').split('/').map(Number);
+const reihe = tests.filter(([n]) => !filter || new RegExp(filter).test(n)).filter((_, i) => i % teile === teil - 1);
 let schlecht = 0;
 const grenze = f => { let uhr; return Promise.race([f(), new Promise((_, nein) => { uhr = setTimeout(() => nein(new Error('dauert über 40 s')), 40e3); })]).finally(() => clearTimeout(uhr)); };
 await Promise.all(Array.from({ length: 4 }, async () => {

@@ -12,6 +12,7 @@ Web-App ohne Build-Schritt: reines HTML, CSS und JavaScript. Startet offline und
 ```
 node --test tests/einheit.test.mjs      # Logik
 node tests/browser.test.mjs             # Bedienung und Aussehen (braucht Playwright)
+node tests/browser.test.mjs '' 1/2      # nur die erste Hälfte (2/2 daneben starten = schneller)
 node tests/screenshots.mjs              # Bilder in screenshots/ neu machen
 ```
 

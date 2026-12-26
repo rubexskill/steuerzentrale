@@ -2,15 +2,11 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (geht, sobald GitHub Pages eingeschaltet ist)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 2, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
-**1. Seite einschalten** (im Browser, bei GitHub angemeldet)
-1. https://github.com/rubexskill/steuerzentrale/settings/pages öffnen.
-2. Bei „Source“ **Deploy from a branch** wählen.
-3. Bei „Branch“ **main** und **/ (root)** wählen, dann **Save**.
-4. Zwei Minuten warten, dann den App-Link oben öffnen.
+**1. Seite einschalten:** erledigt.
 
 **2. App aufs iPad**
 1. App-Link in Safari öffnen.
@@ -38,17 +34,26 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
+- **Neu in Version 2 – Löschen überall** (Inbox, To-dos, Termine, Tagesplan, Hausaufgaben, Klausuren, Gewohnheiten, Projekte), auf den Kacheln und in den Listen dahinter:
+  - Nach links wischen zeigt „Löschen“, ganz durchwischen löscht direkt.
+  - Lange drücken öffnet „Bearbeiten“ und „Löschen“ (am PC: Rechtsklick).
+  - Danach steht 5 Sekunden „Gelöscht · Rückgängig“ unten.
+  - Einstellungen → „Beispiel- und Testdaten löschen“: zeigt vorher, was wegkommt. Einzelnes lässt sich abwählen.
+  - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 - `werkzeuge/melden.mjs`: Claude Code trägt Limits und „baut gerade“ selbst ein (Anleitung in `werkzeuge/README.md`)
 
 ## Als Erstes testen (auf dem echten iPad)
 1. Tagesplan: Block halten, verschieben, in die Zeile „Morgen“ ziehen, am Rand länger machen.
 2. Mikro oben rechts halten, „Treffen Sonntag 14 Uhr“ sagen, loslassen. Steht es in der Inbox?
 3. Ein To-do abhaken, 10 Sekunden warten. Ist unten der Punkt grün?
-4. Flugmodus an, App ganz schließen, neu öffnen.
-5. Einem Claude-Chat sagen: „Lies `dashboard-daten/README.md` in der Zentrale und plan meinen Tag.“
+4. Ein To-do nach links wischen, löschen, „Rückgängig“ tippen. Dann einen Block im Tagesplan lange drücken.
+5. Flugmodus an, App ganz schließen, neu öffnen.
+6. Einem Claude-Chat sagen: „Lies `dashboard-daten/README.md` in der Zentrale und plan meinen Tag.“
 
 ## Fehlt / noch nicht sicher
 - **Nur im Emulator getestet** (Chromium, alle Größen, Finger und Stift nachgestellt). Safari auf dem echten iPad noch nicht.
+- **Tagesplan, Wischen:** in der Mitte des Blocks ansetzen. Am Rand ändert Ziehen weiter die Länge. Auf dem iPhone rollt der Plan neben den Blöcken oder über die Stundenleiste.
+- **Beispieldaten** erkennt die App an eindeutigen Titeln wie „Test“, „Beispielaufgabe 2“ oder dem Testsatz „Treffen Sonntag 14 Uhr“. „Mathe-Test lernen“ bleibt stehen.
 - **Sprache in der Home-Bildschirm-App:** Apple schaltet das je nach iPadOS ab. Dann öffnet sich das Textfeld und das Mikro auf der Tastatur geht immer.
 - **Wetter:** mit nachgestellten Antworten getestet, der echte Dienst (Open-Meteo, kostenlos) war von hier aus gesperrt.
 - **Abgleich:** gegen ein nachgebautes GitHub getestet, noch nicht mit einem echten Schlüssel.

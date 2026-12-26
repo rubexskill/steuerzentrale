@@ -4,9 +4,11 @@ import { hole, setze, speichere, entferne } from '../speicher.js';
 import { tag, wochentage, tageBis, datumVon, TAGE, istTag } from '../zeit.js';
 import { aktionen } from '../akt.js';
 import { blatt, formular, meldung } from '../blatt.js';
+import { arten, loesche } from '../eintraege.js';
 import { koerper, belastet, fehlend, TRAININGS } from '../koerper.js';
 
 export const dateien = ['gym'];
+arten.training = { datei: 'gym', feld: 'trainings', name: 'Training', titel: t => t.art || 'Training' };
 
 const stufe = (n, liste) => (n == null ? '' : liste.find(([bis]) => n < bis)[1]);
 const komma = n => n.toFixed(1).replace('.', ',');
@@ -57,7 +59,7 @@ aktionen.gym = () => {
     const k = e.target.closest('[data-art],[data-weg],[data-werte]');
     if (!k) return;
     if (k.dataset.art) { const t = speichere('gym', 'trainings', { datum: tag(), art: k.dataset.art }); meldung(`${k.dataset.art} eingetragen`, { text: 'Rückgängig', tu: () => entferne('gym', 'trainings', t.id) }); }
-    else if (k.dataset.weg) { const alt = entferne('gym', 'trainings', k.dataset.weg); meldung('Training gelöscht', { text: 'Rückgängig', tu: () => speichere('gym', 'trainings', alt) }); }
+    else if (k.dataset.weg) loesche([['training', k.dataset.weg]]);
     else { b.zu(); werteForm(); }
   });
 };

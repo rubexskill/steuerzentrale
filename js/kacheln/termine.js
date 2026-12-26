@@ -1,10 +1,11 @@
 // Termine heute (bis zu 5) – "Kalender ›" öffnet die Wochenansicht
 import { html, zeige, $, PFEIL } from '../hilfe.js';
-import { hole, speichere, entferne } from '../speicher.js';
+import { hole, speichere } from '../speicher.js';
 import { tag, inMinuten, jetztMinuten, kurzZeit, istTag } from '../zeit.js';
 import { punkt } from '../farben.js';
 import { aktionen } from '../akt.js';
-import { formular, meldung } from '../blatt.js';
+import { formular } from '../blatt.js';
+import { arten, loesche, zeile } from '../eintraege.js';
 
 export const dateien = ['termine'];
 
@@ -23,7 +24,7 @@ export function wichtigste(termine, t, min, n = 5) {
 export function zeichne() {
   const liste = wichtigste(hole('termine').termine, tag(), jetztMinuten());
   zeige($('#termine'), html`<div class="kopfzeile"><p class="titel">Termine heute</p><button class="neben gross" data-akt="woche">Kalender ${PFEIL}</button></div>
-    ${liste.length ? html`<div class="liste" data-passend>${liste.map(t => html`<button class="termin" data-akt="termin" data-id="${t.id}" ${t.vorbei ? 'data-weg' : ''}>
+    ${liste.length ? html`<div class="liste" data-passend>${liste.map(t => html`<button class="termin" data-akt="termin" ${zeile('termin', t.id)} ${t.vorbei ? 'data-weg' : ''}>
       <time>${t.zeit ? kurzZeit(t.zeit) : 'ganzt.'}</time><i style="background:${punkt(t.farbe ?? 'grau')}"></i><span class="eine">${t.titel}</span></button>`)}</div>`
     : html`<p class="leer"><b>Heute nichts</b>Sag Claude deine Termine oder sprich sie in die Inbox.</p>`}`);
 }
@@ -47,11 +48,9 @@ export function terminForm(t = {}) {
       if (w.zeit && w.ende && inMinuten(w.ende) <= inMinuten(w.zeit)) return 'Das Ende liegt vor dem Anfang.';
       speichere('termine', 'termine', { ...t, ...w, wichtig: w.wichtig === 'ja' });
     },
-    loeschen: neu ? null : () => {
-      const alt = entferne('termine', 'termine', t.id);
-      meldung('Termin gelöscht', { text: 'Rückgängig', tu: () => speichere('termine', 'termine', alt) });
-    },
+    loeschen: neu ? null : () => loesche([['termin', t.id]]),
   });
 }
+arten.termin = { datei: 'termine', feld: 'termine', name: 'Termin', titel: t => t.titel, bearbeite: terminForm };
 aktionen.termin = el => { const t = hole('termine').termine.find(x => x.id === el.dataset.id); if (t) terminForm(t); };
 aktionen.terminNeu = el => terminForm({ datum: el.dataset.tag || tag() });

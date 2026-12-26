@@ -1,10 +1,11 @@
 // Projekte: Name antippen öffnet Auftrag/Chat/Repo, "zuletzt" kommt bei verknüpften Repos von GitHub
 import { html, zeige, $, PFEIL, ICON, sichererLink } from '../hilfe.js';
-import { hole, speichere, entferne, geraet } from '../speicher.js';
+import { hole, speichere, geraet } from '../speicher.js';
 import { wannWar } from '../zeit.js';
 import { punkt } from '../farben.js';
-import { aktionen, gehalten } from '../akt.js';
-import { blatt, formular, meldung } from '../blatt.js';
+import { aktionen } from '../akt.js';
+import { blatt, formular } from '../blatt.js';
+import { arten, loesche, zeile } from '../eintraege.js';
 import { frage } from '../github.js';
 
 export const dateien = ['projekte'];
@@ -22,7 +23,7 @@ export function zeichne() {
   zeige($('#projekte'), html`<div class="kopfzeile"><button class="titel gross" data-akt="projektListe">Projekte</button><button class="neben gross" data-akt="projektListe" style="font-size:var(--t13)">${liste.length ? `${liste.length} aktiv` : ''}</button></div>
     ${liste.length ? html`<div class="liste" data-passend>${liste.map(p => {
       const l = ziel(p), name = html`<span class="eine">${p.name}</span>${l ? PFEIL : ''}`;
-      return html`<div class="projekt" data-halten="projekt" data-id="${p.id}"><i style="background:${punkt(p.farbe)}"></i>
+      return html`<div class="projekt" ${zeile('projekt', p.id)}><i style="background:${punkt(p.farbe)}"></i>
         ${l ? html`<a class="name" href="${l}" target="_blank" rel="noopener">${name}</a>` : html`<button class="name" data-akt="projekt" data-id="${p.id}">${name}</button>`}
         <button class="was eine" data-akt="projekt" data-id="${p.id}">${p.naechster || 'Nächster Schritt fehlt'}</button>
         <span class="wann">${jetzt(p) ? 'jetzt' : wannWar(zuletzt(p))}</span></div>`;
@@ -64,18 +65,18 @@ function form(p = {}) {
       speichere('projekte', 'projekte', { ...p, ...w, aktiv: w.aktiv !== 'nein', zuletzt: w.naechster !== p.naechster ? new Date().toISOString() : p.zuletzt });
       lade();
     },
-    loeschen: neu ? null : () => { const alt = entferne('projekte', 'projekte', p.id); meldung('Projekt gelöscht', { text: 'Rückgängig', tu: () => speichere('projekte', 'projekte', alt) }); },
+    loeschen: neu ? null : () => loesche([['projekt', p.id]]),
   });
 }
 const finde = id => hole('projekte').projekte.find(p => p.id === id);
 aktionen.projekt = el => form(finde(el.dataset.id));
-gehalten.projekt = el => form(finde(el.dataset.id));
+arten.projekt = { datei: 'projekte', feld: 'projekte', name: 'Projekt', titel: p => p.name, bearbeite: form };
 aktionen.projektNeu = () => form();
 aktionen.projektListe = () => {
   const b = blatt({
-    titel: 'Projekte',
+    titel: 'Projekte', dateien: ['projekte'],
     kopf: html`<button class="rund" data-neu aria-label="Neues Projekt">${ICON.plus}</button>`,
-    inhalt: () => { const l = hole('projekte').projekte; return l.length ? html`<div class="gruppe">${l.map(p => html`<button class="gzl" data-p="${p.id}" style="${p.aktiv === false ? 'opacity:.5' : ''}"><i class="punkt" style="background:${punkt(p.farbe)}"></i><span class="links">${p.name}<small>${p.naechster}</small></span><small>${p.aktiv === false ? 'pausiert' : wannWar(zuletzt(p))}</small></button>`)}</div>` : html`<p class="hinweis">Noch keine Projekte.</p>`; },
+    inhalt: () => { const l = hole('projekte').projekte; return l.length ? html`<div class="gruppe">${l.map(p => html`<button class="gzl" data-p="${p.id}" ${zeile('projekt', p.id)} style="${p.aktiv === false ? 'opacity:.5' : ''}"><i class="punkt" style="background:${punkt(p.farbe)}"></i><span class="links">${p.name}<small>${p.naechster}</small></span><small>${p.aktiv === false ? 'pausiert' : wannWar(zuletzt(p))}</small></button>`)}</div>` : html`<p class="hinweis">Noch keine Projekte.</p>`; },
   });
   b.el.addEventListener('click', e => {
     const k = e.target.closest('[data-p],[data-neu]');

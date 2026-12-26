@@ -1,15 +1,16 @@
 // Fenster ("Blätter"), Kontextmenü, Meldungen und einfache Formulare.
 import { $, $$, html, roh, ICON } from './hilfe.js';
 import { FARBEN, punkt } from './farben.js';
+import { beiAenderung } from './speicher.js';
 
 const offen = [];
 export const istOffen = () => offen.length > 0;
 
 /**
  * Öffnet ein Fenster. `inhalt` ist HTML (aus html`…`) oder eine Funktion, die es liefert;
- * mit blatt.neu() wird sie neu gezeichnet.
+ * mit blatt.neu() wird sie neu gezeichnet. `dateien`: bei Änderungen daran passiert das von selbst.
  */
-export function blatt({ titel, inhalt, art = '', kopf = '', beimZu }) {
+export function blatt({ titel, inhalt, art = '', kopf = '', dateien = [], beimZu }) {
   const vorher = document.activeElement;
   const s = document.createElement('div');
   s.className = 'schleier';
@@ -28,10 +29,12 @@ export function blatt({ titel, inhalt, art = '', kopf = '', beimZu }) {
       offen.splice(i, 1);
       s.classList.add('geht');
       setTimeout(() => s.remove(), 220);
+      ab();
       beimZu?.();
       if (vorher?.isConnected) vorher.focus?.({ preventScroll: true });
     },
   };
+  const ab = beiAenderung(n => { if (dateien.includes(n)) b.sanft(); });
   let unten = null;
   s.addEventListener('pointerdown', e => { unten = e.target; });
   s.addEventListener('click', e => { if (e.target.closest('[data-zu]') || (e.target === s && unten === s)) b.zu(); });
@@ -47,8 +50,8 @@ addEventListener('keydown', e => {
   offen.at(-1)?.zu();
 });
 
-/** Kontextmenü an einer Stelle. punkte: [{ text, rot, tu }] */
-export function menue(x, y, titel, punkte) {
+/** Kontextmenü an einer Stelle. punkte: [{ text, rot, tu }]. Rückgabe: schließen() */
+export function menue(x, y, titel, punkte, beiZu) {
   $('.menuefang')?.click();
   const fang = Object.assign(document.createElement('div'), { className: 'menuefang' });
   const m = Object.assign(document.createElement('div'), { className: 'menue' });
@@ -58,23 +61,24 @@ export function menue(x, y, titel, punkte) {
   const r = m.getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
   m.style.top = Math.max(8, y + r.height + 8 > innerHeight ? y - r.height : y) + 'px';
-  const weg = () => { fang.remove(); m.remove(); };
+  const weg = () => { if (!m.isConnected) return; fang.remove(); m.remove(); beiZu?.(); };
   // Der Finger liegt nach langem Drücken noch auf – erst danach reagieren.
   let bereit = false;
   setTimeout(() => { bereit = true; }, 250);
   fang.addEventListener('click', () => { if (bereit) weg(); });
   m.addEventListener('click', e => { const k = e.target.closest('[data-i]'); if (k && bereit) { weg(); punkte[k.dataset.i].tu(); } });
+  return weg;
 }
 
 let mUhr;
 /** Kurze Meldung unten, optional mit Knopf: { text: 'Rückgängig', tu() } */
-export function meldung(text, knopf) {
+export function meldung(text, knopf, dauer = knopf ? 6000 : 2600) {
   const m = $('#meldung');
   m.innerHTML = String(html`<span>${text}</span>${knopf ? html`<button>${knopf.text}</button>` : ''}`);
   if (knopf) $('button', m).onclick = () => { m.classList.remove('da'); knopf.tu(); };
   m.classList.add('da');
   clearTimeout(mUhr);
-  mUhr = setTimeout(() => m.classList.remove('da'), knopf ? 6000 : 2600);
+  mUhr = setTimeout(() => m.classList.remove('da'), dauer);
 }
 
 const feldHtml = (f, w) => {

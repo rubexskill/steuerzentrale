@@ -5,6 +5,7 @@ import { tag, plusTage, wochentage, inMinuten, alsZeit, kurzZeit, datumVon, TAGE
 import { flaeche, punkt } from './farben.js';
 import { aktionen } from './akt.js';
 import { blatt } from './blatt.js';
+import { zeile } from './eintraege.js';
 import { VON, BIS, anordnen, blockForm } from './kacheln/plan.js';
 import { amTag, terminForm } from './kacheln/termine.js';
 
@@ -30,7 +31,7 @@ aktionen.woche = () => {
         <div class="wspur" data-tag="${t}">
         ${anordnen([...bloecke, ...alsBloecke(termine, bloecke, t)], t).map(({ b, a, e, spur, spuren }) => {
           const f = flaeche(b.farbe), termin = !!b.termin;
-          return html`<button class="${termin ? 'wt' : ''}" data-${termin ? 'wt' : 'wb'}="${b.id}" style="top:${pct(a)};height:calc((${pct(e)} - ${pct(a)}) - 2px);${termin ? `border-left-color:${punkt(b.farbe ?? 'grau')}` : `background:${f.f};color:${f.t}`};${spuren > 1 ? `left:calc(${spur / spuren * 100}% + 2px);right:calc(${100 - (spur + 1) / spuren * 100}% + 1px)` : ''};${b.erledigt ? 'opacity:.45' : ''}"><b>${b.titel}</b>${e - a >= 60 ? html`<small>${kurzZeit(b.start)}${spuren > 1 ? '' : '–' + kurzZeit(b.ende)}</small>` : ''}</button>`;
+          return html`<button class="${termin ? 'wt' : ''}" data-${termin ? 'wt' : 'wb'}="${b.id}" ${zeile(termin ? 'termin' : 'block', b.id, false)} style="top:${pct(a)};height:calc((${pct(e)} - ${pct(a)}) - 2px);${termin ? `border-left-color:${punkt(b.farbe ?? 'grau')}` : `background:${f.f};color:${f.t}`};${spuren > 1 ? `left:calc(${spur / spuren * 100}% + 2px);right:calc(${100 - (spur + 1) / spuren * 100}% + 1px)` : ''};${b.erledigt ? 'opacity:.45' : ''}"><b>${b.titel}</b>${e - a >= 60 ? html`<small>${kurzZeit(b.start)}${spuren > 1 ? '' : '–' + kurzZeit(b.ende)}</small>` : ''}</button>`;
         })}
         ${t === tag() ? html`<span class="wjetzt" style="top:${pct(jetztMinuten())}"></span>` : ''}
         </div></div>`)}</div>`;

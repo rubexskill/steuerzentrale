@@ -84,6 +84,29 @@ test('Version in sw.js und version.js gleich, alle Dateien im Cache', () => {
   const sw = lies('sw.js');
   for (const ordner of ['js', 'js/kacheln']) for (const f of fs.readdirSync(new URL('../' + ordner, import.meta.url))) if (f.endsWith('.js')) assert.ok(sw.includes(`'${f.slice(0, -3)}'`), f + ' fehlt in sw.js');
 });
+test('Mischen: gelöscht bleibt gelöscht', () => {
+  const T = (l, g) => ({ l, ...(g && { geloescht: g }) }), weg = { id: 'a', liste: 'l', geaendert: '2027-01-02T00:00:00Z' }, jetzt = Date.parse('2027-01-10');
+  const a = e('a', 1, '2027-01-01T00:00:00Z'), spaeter = e('a', 2, '2027-01-09T00:00:00Z'), b = e('b', 1);
+  // ohne Basis, mit späterer Änderung, von beiden Seiten
+  for (const basis of [null, T([a, b])]) {
+    assert.deepEqual(mische(basis, T([b], [weg]), T([spaeter, b]), jetzt), T([b], [weg]));
+    assert.deepEqual(mische(basis, T([spaeter, b]), T([b], [weg]), jetzt), T([b], [weg]));
+  }
+  // gleiche Kennung in anderer Liste derselben Datei bleibt
+  assert.equal(mische(null, { l: [], m: [a], geloescht: [weg] }, { l: [a], m: [a] }, jetzt).m.length, 1);
+  // Vermerke beider Seiten bleiben, in fester Reihenfolge, nach 180 Tagen weg
+  const w2 = { id: 'c', liste: 'l', geaendert: '2027-01-03T00:00:00Z' };
+  assert.deepEqual(mische(null, T([], [w2]), T([], [weg]), jetzt).geloescht, [weg, w2]);
+  assert.deepEqual(mische(null, T([], [w2, weg]), T([]), Date.parse('2027-07-02')).geloescht.map(x => x.id), ['c']);
+  assert.equal('geloescht' in mische(null, T([a]), T([b]), jetzt), false);
+});
+test('Mischen: Reihenfolge bleibt beim Wiederherstellen', () => {
+  assert.deepEqual(mische(null, L(e('neu', 1), e('b', 1), e('neu2', 1), e('c', 1)), L(e('b', 1), e('c', 1), e('d', 1))).l.map(x => x.id), ['neu', 'b', 'neu2', 'c', 'd']);
+});
+test('Kaputte Lösch-Vermerke legen nichts lahm', () => {
+  assert.deepEqual(pruefe('todos', { todos: [], geloescht: 'x' }).geloescht, []);
+  assert.deepEqual(pruefe('todos', { todos: [], geloescht: [null, 1, {}, { id: 'a' }] }).geloescht, [{ id: 'a' }]);
+});
 test('Netz', { skip: !baueNetz && 'braucht Browser' }, () => {
   const n = ordne(baueNetz({ 'a.md': '[[b]] [[c|x]] [[fehlt]]', 'o/b.md': '[[a#x]]', 'c.md': '[[a]]', 'd.md': '[[A]]' }));
   assert.equal(n.kanten.length, 3);

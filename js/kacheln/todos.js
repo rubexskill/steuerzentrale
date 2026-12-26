@@ -1,9 +1,10 @@
-// To-dos: Heute / Irgendwann, antippen = abhaken, lange drücken = verschieben oder löschen
+// To-dos: Heute / Irgendwann, antippen = abhaken, wischen = löschen, lange drücken = Menü
 import { html, zeige, $, ICON, vibriere } from '../hilfe.js';
-import { hole, aendere, speichere, entferne } from '../speicher.js';
+import { hole, aendere, speichere } from '../speicher.js';
 import { tag } from '../zeit.js';
-import { aktionen, gehalten } from '../akt.js';
-import { blatt, menue, meldung, formular } from '../blatt.js';
+import { aktionen } from '../akt.js';
+import { blatt, formular } from '../blatt.js';
+import { arten, loesche, zeile as eintrag } from '../eintraege.js';
 
 export const dateien = ['todos'];
 let reiter = 'heute';
@@ -13,7 +14,7 @@ export const wannTodo = t => (t.wann === 'irgendwann' ? 'irgendwann' : 'heute');
 export const sichtbar = (todos, wann, heute = tag()) =>
   todos.filter(t => wannTodo(t) === wann && (!t.erledigt || tag(new Date(t.erledigt)) === heute));
 
-const zeile = t => html`<button class="todo ${t.erledigt ? 'fertig' : ''}" data-akt="todo" data-halten="todo" data-id="${t.id}" aria-pressed="${t.erledigt ? 'true' : 'false'}"><span class="kreis">${ICON.haken}</span><span class="eine">${t.titel}</span></button>`;
+const zeile = t => html`<button class="todo ${t.erledigt ? 'fertig' : ''}" data-akt="todo" ${eintrag('todo', t.id)} aria-pressed="${t.erledigt ? 'true' : 'false'}"><span class="kreis">${ICON.haken}</span><span class="eine">${t.titel}</span></button>`;
 
 export function zeichne() {
   const { todos } = hole('todos');
@@ -34,30 +35,30 @@ aktionen.todo = el => {
   aendere('todos', 'todos', t.id, { erledigt: an ? new Date().toISOString() : null });
   if (an) { vibriere(10); document.querySelectorAll(`[data-akt="todo"][data-id="${CSS.escape(t.id)}"]`).forEach(x => x.classList.add('plopp')); }
 };
-const loesche = t => { const alt = entferne('todos', 'todos', t.id); meldung('To-do gelöscht', { text: 'Rückgängig', tu: () => speichere('todos', 'todos', alt) }); };
-gehalten.todo = (el, x, y) => {
-  const t = hole('todos').todos.find(z => z.id === el.dataset.id);
-  if (!t) return;
-  const ziel = wannTodo(t) === 'heute' ? 'irgendwann' : 'heute';
-  menue(x, y, t.titel, [
-    { text: ziel === 'heute' ? 'Nach „Heute“' : 'Nach „Irgendwann“', tu: () => aendere('todos', 'todos', t.id, { wann: ziel }) },
-    { text: 'Umbenennen', tu: () => formular({ titel: 'To-do', felder: [{ name: 'titel', text: 'Was?' }], werte: t, speichern: w => (w.titel ? void aendere('todos', 'todos', t.id, w) : 'Das Feld ist leer.') }) },
-    { text: 'Löschen', rot: true, tu: () => loesche(t) },
-  ]);
+arten.todo = {
+  datei: 'todos', feld: 'todos', name: 'To-do', titel: t => t.titel,
+  bearbeite: t => formular({
+    titel: 'To-do',
+    felder: [{ name: 'titel', text: 'Was?' }, { name: 'wann', text: 'Wann?', art: 'wahl', optionen: [['heute', 'Heute'], ['irgendwann', 'Irgendwann']] }],
+    werte: { ...t, wann: wannTodo(t) },
+    speichern: w => (w.titel ? void speichere('todos', 'todos', { ...t, ...w }) : 'Das Feld ist leer.'),
+    loeschen: () => loesche([['todo', t.id]]),
+  }),
+  mehr: t => { const ziel = wannTodo(t) === 'heute' ? 'irgendwann' : 'heute'; return [{ text: ziel === 'heute' ? 'Nach „Heute“' : 'Nach „Irgendwann“', tu: () => aendere('todos', 'todos', t.id, { wann: ziel }) }]; },
 };
 
 let offen = null;
 aktionen.todoListe = () => {
   const teil = wann => {
     const l = sichtbar(hole('todos').todos, wann);
-    return html`<h3>${wann === 'heute' ? 'Heute' : 'Irgendwann'}</h3>${l.length ? html`<div class="gruppe">${l.map(t => html`<button class="gzl ${t.erledigt ? 'fertig' : ''}" data-akt="todo" data-halten="todo" data-id="${t.id}"><span class="kreis">${ICON.haken}</span><span class="links eine">${t.titel}</span></button>`)}</div>` : html`<p class="hinweis">Nichts offen.</p>`}`;
+    return html`<h3>${wann === 'heute' ? 'Heute' : 'Irgendwann'}</h3>${l.length ? html`<div class="gruppe">${l.map(t => html`<button class="gzl ${t.erledigt ? 'fertig' : ''}" data-akt="todo" ${eintrag('todo', t.id)}><span class="kreis">${ICON.haken}</span><span class="links eine">${t.titel}</span></button>`)}</div>` : html`<p class="hinweis">Nichts offen.</p>`}`;
   };
   let text = '', ziel = reiter;
   offen = blatt({
     titel: 'To-dos',
     inhalt: () => html`<form class="anlegen"><input class="eingabe" name="titel" placeholder="Neues To-do" autocomplete="off" enterkeyhint="done" value="${text}"><button class="rund" aria-label="Hinzufügen">${ICON.plus}</button></form>
       <div class="auswahl">${[['heute', 'Für heute'], ['irgendwann', 'Irgendwann']].map(([k, n]) => html`<button type="button" data-ziel="${k}" aria-pressed="${String(ziel === k)}">${n}</button>`)}</div>
-      ${teil('heute')}${teil('irgendwann')}<p class="hinweis">Lange drücken: verschieben, umbenennen oder löschen.</p>`,
+      ${teil('heute')}${teil('irgendwann')}<p class="hinweis">Nach links wischen löscht. Lange drücken: bearbeiten, verschieben, löschen.</p>`,
     beimZu: () => { offen = null; },
   });
   const el = offen.el;

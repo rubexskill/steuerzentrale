@@ -1,11 +1,12 @@
 // Einstellungen: Zugangsschlüssel, Name, Version – und der Statuspunkt ganz unten
-import { html, zeige, $ } from './hilfe.js';
+import { html, zeige, $, ICON } from './hilfe.js';
 import { hole, setze, geraet } from './speicher.js';
 import { schluessel, zentrale } from './github.js';
 import { zustand, beiZustand, gleicheAlles, pruefeSchluessel, fehlerText } from './sync.js';
 import { wannWar, uhr } from './zeit.js';
 import { aktionen } from './akt.js';
 import { blatt, meldung } from './blatt.js';
+import { beispiele, loesche } from './eintraege.js';
 import { VERSION } from './version.js';
 import * as zentraleKachel from './kacheln/zentrale.js';
 
@@ -47,12 +48,14 @@ aktionen.einstellungen = () => {
             <button class="knopf blau" style="flex:none">Verbinden</button>
             <p class="hinweis">Er wird nur auf diesem Gerät gespeichert und geht nur an GitHub. Nie in einen Chat schicken.</p></form>`}
         <h3>Name</h3><form class="anlegen" data-name><input class="eingabe" name="name" value="${hole('einstellungen').profil.name || 'Ruben'}" autocomplete="off" aria-label="Name"><button class="knopf zweit kurz">Sichern</button></form>
+        <h3>Daten</h3><div class="gruppe"><button class="gzl" data-beispiele><span class="links" style="color:#FF6961">Beispiel- und Testdaten löschen</span></button></div>
         <p class="hinweis" style="text-align:center">Steuerzentrale · Version ${VERSION}</p>`;
     },
   });
   const b = offen;
   b.el.addEventListener('click', e => {
     if (e.target.closest('[data-jetzt]')) { gleicheAlles(); zentraleKachel.lade(); }
+    if (e.target.closest('[data-beispiele]')) frageBeispiele();
     if (e.target.closest('[data-raus]')) {
       geraet.setze('token', null);
       zentraleKachel.vergiss();
@@ -81,3 +84,25 @@ aktionen.einstellungen = () => {
     knopf.disabled = false;
   });
 };
+
+/** Sicherheitsfrage: zeigt genau, was wegkommt. Einzelnes lässt sich abwählen. */
+function frageBeispiele() {
+  const l = beispiele();
+  if (!l.length) return meldung('Keine Beispiel- oder Testdaten gefunden');
+  const bleibt = new Set();
+  const b = blatt({
+    titel: 'Wirklich löschen?',
+    inhalt: () => {
+      const n = l.length - bleibt.size;
+      return html`<p class="hinweis">${l.length === 1 ? 'Dieser Eintrag sieht' : 'Diese Einträge sehen'} nach Beispiel oder Test aus. Tipp an, was bleiben soll.</p>
+        <div class="gruppe">${l.map((e, i) => html`<button class="gzl ${bleibt.has(i) ? '' : 'weg'}" data-i="${i}" aria-pressed="${bleibt.has(i) ? 'false' : 'true'}"><span class="kreis">${ICON.haken}</span><span class="links eine">${e.titel}</span><small>${e.name}</small></button>`)}</div>
+        <p class="hinweis">Sie verschwinden auch in der Zentrale und auf deinen anderen Geräten.</p>
+        <div class="knoepfe"><button class="knopf zweit" data-zu>Abbrechen</button><button class="knopf rot voll" data-los ${n ? '' : 'disabled'}>${n === 1 ? '1 Eintrag' : n + ' Einträge'} löschen</button></div>`;
+    },
+  });
+  b.el.addEventListener('click', e => {
+    const z = e.target.closest('[data-i]');
+    if (z) { const i = Number(z.dataset.i); if (!bleibt.delete(i)) bleibt.add(i); b.neu(); }
+    if (e.target.closest('[data-los]')) { b.zu(); loesche(l.filter((_, i) => !bleibt.has(i)).map(x => [x.art, x.id])); }
+  });
+}

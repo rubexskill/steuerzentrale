@@ -14,18 +14,20 @@ document.addEventListener('click', e => {
   if (f) { if (el.tagName !== 'A') e.preventDefault(); f(el, e); }
 }, true);
 
-let uhr = null, start = null;
+let uhr = null, start = null, lang = false;
 const ab = () => { clearTimeout(uhr); uhr = null; };
 document.addEventListener('pointerdown', e => {
   sperre = 0;
+  lang = false;
   const el = e.target.closest?.('[data-halten]');
   if (!el || !e.isPrimary || e.button) return;
   start = [e.clientX, e.clientY];
   ab();
-  uhr = setTimeout(() => { uhr = null; schluckeKlick(); vibriere(12); gehalten[el.dataset.halten]?.(el, ...start); }, 480);
+  uhr = setTimeout(() => { uhr = null; lang = true; schluckeKlick(); vibriere(12); gehalten[el.dataset.halten]?.(el, ...start); }, 480);
 });
 document.addEventListener('pointermove', e => { if (uhr && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 9) ab(); });
-document.addEventListener('pointerup', ab);
+// Auch wer sehr lange drückt: Das Loslassen darf das Menü nicht gleich wieder schließen.
+document.addEventListener('pointerup', () => { ab(); if (lang) { lang = false; schluckeKlick(); } });
 document.addEventListener('pointercancel', ab);
 document.addEventListener('contextmenu', e => {
   if (e.target.closest?.('input,textarea,.md')) return;

@@ -1,15 +1,17 @@
 // Tagesplan: zwei Zeilen, Blöcke per Halten & Ziehen verschieben, an den Rändern Länge ändern
 import { html, roh, zeige, $, $$, klemme, vibriere } from '../hilfe.js';
-import { hole, speichere, aendere, entferne } from '../speicher.js';
+import { hole, speichere, aendere } from '../speicher.js';
 import { tag, plusTage, inMinuten, alsZeit, kurzZeit, jetztMinuten, istTag, TAGE_LANG, datumVon } from '../zeit.js';
 import { flaeche } from '../farben.js';
 import { aktionen, schluckeKlick } from '../akt.js';
-import { formular, meldung } from '../blatt.js';
+import { formular } from '../blatt.js';
+import { arten, loesche, eintragMenue } from '../eintraege.js';
+import { blockWischen, schliesstNur } from '../wischen.js';
 
 export const dateien = ['plan'];
 export const VON = 8 * 60, BIS = 23 * 60, RASTER = 15;
 const SPANNE = BIS - VON;
-const HALTEN_MS = 300;
+const HALTEN_MS = 300, MENUE_MS = 450;   // halten hebt an; weiter stillhalten öffnet das Menü
 
 let versatz = 0;        // 0 = Heute + Morgen, 1 = Morgen + Übermorgen
 let gewaehlt = null;    // id des Blocks mit sichtbaren Griffen
@@ -101,7 +103,7 @@ function waehle(id) {
 }
 
 feld.addEventListener('pointerdown', e => {
-  if (!e.isPrimary || e.button || zug) return;
+  if (!e.isPrimary || e.button || zug || schliesstNur() || e.target.closest('.wischweg')) return;
   const b = e.target.closest('[data-block]'), spur = e.target.closest('.pspur');
   if (!b && !spur) { if (gewaehlt && !e.target.closest('button')) waehle(null); return; }
   if (!b) { zug = { art: 'tippen', x: e.clientX, y: e.clientY, spur, pid: e.pointerId }; return; }
@@ -122,6 +124,7 @@ feld.addEventListener('pointerdown', e => {
 
 function hebeAn() {
   if (!zug?.el) return;
+  zug.menueUhr = setTimeout(zeigeMenue, MENUE_MS);
   clearTimeout(zug.uhr);
   gezogen = true;
   zug.aktiv = zug.art === 'griff' ? 'laenge' : 'ziehen';
@@ -135,6 +138,12 @@ function hebeAn() {
   $('.pfeld', feld).append(zug.blase);
   zeigeZug();
   requestAnimationFrame(randRollen);
+}
+
+/** Stillgehalten: Menü an der Stelle des Fingers. Zieht er doch noch los, geht es wieder zu. */
+function zeigeMenue() {
+  if (!zug?.aktiv || zug.bewegt || zug.menue) return;
+  zug.menue = eintragMenue('block', zug.b.id, zug.lx ?? zug.x, zug.ly ?? zug.y);
 }
 
 function zeigeZug() {
@@ -151,6 +160,10 @@ function zeigeZug() {
 }
 
 function bewege(x, y) {
+  if (!zug.bewegt && Math.hypot(x - zug.x, y - zug.y) < 6) return;
+  zug.bewegt = true;
+  clearTimeout(zug.menueUhr);
+  zug.menue?.();
   const rollen = $('.prollen', feld);
   const dx = x - zug.x + (rollen.scrollLeft - zug.roll0), dm = dx * zug.proPixel;
   let { a0, e0, a, e } = zug;
@@ -190,17 +203,34 @@ addEventListener('pointermove', e => {
   if (!zug || e.pointerId !== zug.pid) return;
   const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
   if (zug.aktiv) { zug.lx = e.clientX; zug.ly = e.clientY; bewege(e.clientX, e.clientY); return; }
+  if (zug.wisch) return blockWischen.ziehe(zug.wisch, dx + 9);
+  if (zug.rollt) { $('.prollen', feld).scrollLeft = zug.roll0 - dx; return; }
   const weit = Math.hypot(dx, dy);
   if (zug.art === 'griff' && Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy)) { hebeAn(); bewege(e.clientX, e.clientY); } // Griff: sofort
   else if (zug.art === 'warten' && zug.maus && weit > 5) { hebeAn(); bewege(e.clientX, e.clientY); }     // Maus: sofort
-  else if (weit > 9) { clearTimeout(zug.uhr); zug = null; }                                                // war ein Wischen
+  else if (weit > 9) {
+    clearTimeout(zug.uhr);
+    if (zug.art !== 'warten' || Math.abs(dx) < Math.abs(dy) * 1.2) { zug = null; return; }
+    gezogen = true;
+    waehle(null);
+    if (dx < 0) zug.wisch = blockWischen.beginne(zug.el, zug.b.id);                                          // nach links: Löschen
+    else zug.rollt = true;                                                                                   // nach rechts: Plan rollen (iPhone)
+    try { feld.setPointerCapture(zug.pid); } catch { /* Zeiger schon weg */ }
+  }
 });
 
 function ende(e, abbruch) {
   if (!zug || (e && e.pointerId !== zug.pid)) return;
   const z = zug;
   clearTimeout(z.uhr);
+  clearTimeout(z.menueUhr);
   zug = null;
+  if (z.wisch || z.rollt) {
+    gezogen = false;
+    schluckeKlick();
+    if (z.wisch) { if (abbruch) blockWischen.abbruch(z.wisch); else blockWischen.lasseLos(z.wisch); }
+    return;
+  }
   if (!z.aktiv) {
     if (abbruch) return;
     if (z.art === 'tippen') return neuAn(z);
@@ -220,14 +250,20 @@ function ende(e, abbruch) {
   if (neu) aendere('plan', 'bloecke', z.b.id, { datum, start: alsZeit(z.a), ende: alsZeit(z.e) });
   zeichne();
   $('.prollen', feld).scrollLeft = rollen;
+  if (!z.bewegt && !abbruch && !z.menue) eintragMenue('block', z.b.id, z.x, z.y);
+  if (abbruch) z.menue?.();
 }
+feld.addEventListener('contextmenu', e => {
+  const b = e.target.closest('[data-block]');
+  if (b && e.pointerType === 'mouse') eintragMenue('block', b.dataset.block, e.clientX, e.clientY);
+});
 addEventListener('pointerup', e => ende(e, false));
 addEventListener('pointercancel', e => ende(e, true));
 addEventListener('blur', () => zug && ende(null, true));
 addEventListener('keydown', e => { if (e.key === 'Escape' && zug?.aktiv) ende(null, true); });
 // Während des Ziehens darf iOS nicht scrollen. Muss nicht-passiv sein.
-document.addEventListener('touchmove', e => { if (zug?.aktiv) e.preventDefault(); }, { passive: false });
-document.addEventListener('pointerdown', e => { if (gewaehlt && !e.target.closest('#plan')) waehle(null); });
+document.addEventListener('touchmove', e => { if ((zug?.aktiv || zug?.wisch || zug?.rollt) && e.cancelable) e.preventDefault(); }, { passive: false });
+document.addEventListener('pointerdown', e => { if (gewaehlt && !e.target.closest('#plan,.menue,.menuefang')) waehle(null); });
 
 // Tastatur: Enter öffnet, Pfeile verschieben, Umschalt+Pfeile ändern die Länge
 feld.addEventListener('keydown', e => {
@@ -276,6 +312,7 @@ export function schritteAus(text, alt = []) {
   });
 }
 
+arten.block = { datei: 'plan', feld: 'bloecke', name: 'Block', titel: b => b.titel, bearbeite: blockForm };
 export function blockForm(b) {
   const neu = !b.id;
   formular({
@@ -299,9 +336,6 @@ export function blockForm(b) {
       const schritte = schritteAus(w.schritte, b.schritte);
       speichere('plan', 'bloecke', { ...rest, ...w, schritte });
     },
-    loeschen: neu ? null : () => {
-      const alt = entferne('plan', 'bloecke', b.id);
-      meldung('Block gelöscht', { text: 'Rückgängig', tu: () => speichere('plan', 'bloecke', alt) });
-    },
+    loeschen: neu ? null : () => loesche([['block', b.id]]),
   });
 }

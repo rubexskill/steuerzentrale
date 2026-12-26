@@ -1,8 +1,9 @@
 // Ideen-Inbox: halten & reinsprechen oder antippen & schreiben. Claude holt die Einträge ab und plant sie ein.
 import { html, zeige, $, ICON, vibriere } from '../hilfe.js';
 import { hole, speichere, aendere, entferne } from '../speicher.js';
-import { aktionen, gehalten, schluckeKlick } from '../akt.js';
-import { blatt, menue, meldung } from '../blatt.js';
+import { aktionen, schluckeKlick } from '../akt.js';
+import { blatt, formular, meldung } from '../blatt.js';
+import { arten, loesche, zeile } from '../eintraege.js';
 import { wannWar } from '../zeit.js';
 import { kannSprache, hoereZu } from '../sprache.js';
 
@@ -32,7 +33,7 @@ export function zeichne() {
   const l = neueste();
   zeige($('#inbox'), html`<div class="kopfzeile"><button class="titel gross" data-akt="inboxListe">Ideen-Inbox</button>${l.length ? html`<button class="neuzahl gross" data-akt="inboxListe">${l.length} neu</button>` : ''}</div>
     <button class="sprich" data-sprich aria-label="Gedanken reinsprechen"><span>${ICON.mikro}</span><span>${kannSprache() ? 'Halten & reinsprechen' : 'Antippen & diktieren'}<small>Idee, To-do oder Termin</small></span></button>
-    ${l.length ? html`<div class="liste" data-passend>${l.slice(0, 8).map(e => html`<div class="eintrag" data-halten="inbox" data-id="${e.id}">${etikettKnopf(e)}<span class="eine" data-akt="inboxListe">${e.text}</span></div>`)}</div>` : html`<p class="leer">Raus aus dem Kopf damit. Claude plant es später ein.</p>`}`);
+    ${l.length ? html`<div class="liste" data-passend>${l.slice(0, 8).map(e => html`<div class="eintrag" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<span class="eine" data-akt="inboxListe">${e.text}</span></div>`)}</div>` : html`<p class="leer">Raus aus dem Kopf damit. Claude plant es später ein.</p>`}`);
   offen?.sanft();
 }
 
@@ -48,13 +49,16 @@ aktionen.etikett = el => {
   const e = hole('inbox').eintraege.find(x => x.id === el.dataset.id), k = Object.keys(ETIKETTEN);
   if (e) aendere('inbox', 'eintraege', e.id, { art: k[(k.indexOf(e.art) + 1) % k.length] });
 };
-gehalten.inbox = (el, x, y) => {
-  const e = hole('inbox').eintraege.find(z => z.id === el.dataset.id);
-  if (!e) return;
-  menue(x, y, e.text, [
-    { text: 'Direkt zu den To-dos (heute)', tu: () => { speichere('todos', 'todos', { titel: e.text, wann: 'heute', erledigt: null }); aendere('inbox', 'eintraege', e.id, { status: 'erledigt' }); meldung('Steht jetzt bei den To-dos'); } },
-    { text: 'Löschen', rot: true, tu: () => { const alt = entferne('inbox', 'eintraege', e.id); meldung('Gelöscht', { text: 'Rückgängig', tu: () => speichere('inbox', 'eintraege', alt) }); } },
-  ]);
+arten.inbox = {
+  datei: 'inbox', feld: 'eintraege', name: 'Inbox', titel: e => e.text,
+  bearbeite: e => formular({
+    titel: 'Eintrag',
+    felder: [{ name: 'text', text: 'Text', art: 'lang' }, { name: 'art', text: 'Etikett', art: 'wahl', optionen: [['idee', 'Idee'], ['termin', 'Termin'], ['todo', 'To-do']] }],
+    werte: { ...e, art: e.art in ETIKETTEN ? e.art : 'idee' },
+    speichern: w => (w.text ? void speichere('inbox', 'eintraege', { ...e, ...w }) : 'Das Feld ist leer.'),
+    loeschen: () => loesche([['inbox', e.id]]),
+  }),
+  mehr: e => (istNeu(e) ? [{ text: 'Direkt zu den To-dos (heute)', tu: () => { speichere('todos', 'todos', { titel: e.text, wann: 'heute', erledigt: null }); aendere('inbox', 'eintraege', e.id, { status: 'erledigt' }); meldung('Steht jetzt bei den To-dos'); } }] : []),
 };
 
 // ── Schnell-Eingabe zum Tippen/Diktieren ─────────────────
@@ -69,8 +73,8 @@ function eingabe(hinweis) {
       return html`${hinweis ? html`<p class="hinweis">${hinweis}</p>` : ''}
         <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do oder Termin …" enterkeyhint="done">${text}</textarea>
         <div class="knoepfe" style="margin:0">${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich>Halten &amp; sprechen</button>` : ''}<button class="knopf blau">Merken</button></div></form>
-        ${l.length ? html`<h3>Wartet auf Claude</h3><div class="gruppe">${l.map(e => html`<div class="gzl" data-halten="inbox" data-id="${e.id}">${etikettKnopf(e)}<span class="links text">${e.text}</span><small>${wannWar(e.erstellt)}</small></div>`)}</div>` : ''}
-        ${alt.length ? html`<h3>Eingeplant</h3><div class="gruppe">${alt.map(e => html`<div class="gzl"><span class="links text">${e.text}<small>${e.ergebnis || 'erledigt'}</small></span></div>`)}</div>` : ''}`;
+        ${l.length ? html`<h3>Wartet auf Claude</h3><div class="gruppe">${l.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<span class="links text">${e.text}</span><small>${wannWar(e.erstellt)}</small></div>`)}</div>` : ''}
+        ${alt.length ? html`<h3>Eingeplant</h3><div class="gruppe">${alt.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}><span class="links text">${e.text}<small>${e.ergebnis || 'erledigt'}</small></span></div>`)}</div>` : ''}`;
     },
     beimZu: () => { offen = null; },
   });
