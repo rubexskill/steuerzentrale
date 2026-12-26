@@ -62,7 +62,7 @@ export function zeige(el, inhalt) {
 const ganz = new WeakMap();
 function ganzeWoerter(wurzel) {
   const zuLang = [];
-  for (const e of $$('.eine,.block>b:not(.zwei),.wspur>button>b:not(.zwei)', wurzel)) {
+  for (const e of $$('.eine,.block.hoch>b,.wspur>button>b:not(.zwei)', wurzel)) {
     const t = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim()).sort((a, b) => b.data.length - a.data.length)[0];
     if (!t) continue;
     if (ganz.has(t)) t.data = ganz.get(t); else ganz.set(t, t.data);

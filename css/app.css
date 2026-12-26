@@ -84,7 +84,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 
 /* ── Nächster Schritt ───────────────────────────────── */
 #schritt{background:linear-gradient(135deg,rgba(10,132,255,.22),rgba(255,255,255,.05));justify-content:space-between}
-#schritt .titel{color:#9BC6FF;line-height:1.25rem}
+#schritt .titel{color:#9BC6FF;line-height:1.25rem;flex:none}
 #schritt h2{font-size:1.625rem;font-weight:700;letter-spacing:-.01em;line-height:1.21}
 #schritt .unter{margin-top:.375rem;font-size:.9375rem;color:var(--grau2);line-height:1.2}
 .knopf{height:2.75rem;padding:0 1.375rem;border-radius:999px;background:#fff;color:#000;font-weight:600;font-size:.9375rem;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;flex:none}
@@ -102,10 +102,19 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 #schritt .lauf i{display:block;height:100%;background:var(--blau);transform:scaleX(0);transform-origin:0 0;transition:transform .6s var(--weich)}
 
 /* ── Termine / To-dos ───────────────────────────────── */
-#termine{gap:.625rem}#termine .liste{gap:.25rem}
-.termin{display:flex;align-items:center;gap:.75rem;font-size:var(--t14);width:100%;height:1.1875rem;flex:none}
-.termin time{width:2.75rem;color:var(--grau);font-variant-numeric:tabular-nums;flex:none}
-.termin i{width:.1875rem;height:1.125rem;border-radius:.125rem;flex:none}
+#termine{gap:.5rem}#termine .liste{gap:.1875rem}
+.termin{display:flex;align-items:center;gap:.5625rem;font-size:var(--t14);width:100%;height:1.1875rem;flex:none;text-align:left;padding:0 .5rem 0 .1875rem}
+.termin>i{width:.1875rem;height:1rem;border-radius:9px;flex:none;background:var(--f)}
+.termin>.eine{flex:1;min-width:0}
+.termin time{color:var(--grau);font-variant-numeric:tabular-nums;flex:none;font-size:var(--t13)}
+.termin.vorbei{opacity:.45}
+/* Was gerade dran ist: getönte Fläche in der Farbe des Termins */
+.termin.dran{height:2.5rem;border-radius:.625rem;background:color-mix(in srgb,var(--f) 20%,transparent);padding:0 .625rem 0 .1875rem}
+.termin.dran>i{height:auto;align-self:stretch;margin:.1875rem 0}
+.termin.dran .tt{flex:1;min-width:0;display:flex;flex-direction:column}.termin.dran b{font-weight:650;line-height:1.2}
+.termin.dran small{font-size:var(--t12);line-height:1.2;color:color-mix(in srgb,var(--f) 45%,#fff);font-variant-numeric:tabular-nums}
+.termin.dran em{font-style:normal;font-size:var(--t12);font-weight:600;color:color-mix(in srgb,var(--f) 55%,#fff);font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.tbald{font-size:var(--t12);color:var(--grau);line-height:1.5}
 #todos{gap:.4375rem}#todos .liste{gap:1px;flex:0 1 auto}.todoteil{display:contents}
 .reiter{display:flex;gap:.25rem;font-size:var(--t12)}
 .reiter button{padding:.25rem .625rem;border-radius:999px;color:var(--grau);position:relative;white-space:nowrap;line-height:1.3}
@@ -126,43 +135,48 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 #plan .tipps{font-size:var(--t11);color:var(--grau3)}
 #plan .reiter{gap:.375rem;font-size:var(--t13)}#plan .reiter button{padding:.3438rem .75rem}
 .prollen{flex:1;min-height:0}
-.pfeld{position:relative;display:flex;flex-direction:column;gap:.375rem;--links:3.625rem;touch-action:none}
+.pfeld{position:relative;display:flex;flex-direction:column;gap:.375rem;--links:3.875rem;touch-action:none}
 .pstunden{height:.875rem;margin-left:var(--links);position:relative;font-size:var(--t10);color:var(--grau3)}
 .pstunden span{position:absolute;top:0;transform:translateX(-50%);line-height:.75rem;font-variant-numeric:tabular-nums}
 .plinien{position:absolute;left:var(--links);right:0;top:.875rem;bottom:0;pointer-events:none}
 .plinien i{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.085)}
 .plinien i.halb{background:rgba(255,255,255,.035)}
-.pzeile{display:grid;grid-template-columns:var(--links) 1fr;height:2.5rem}
+.pzeile{display:grid;grid-template-columns:var(--links) 1fr;height:2.625rem}
 .pzeile>b{font-size:var(--t12);align-self:center;line-height:1.15}
 .pspur{position:relative;border-radius:.625rem;background:rgba(255,255,255,.03);transition:background .2s}
 .pspur.ziel{background:rgba(10,132,255,.12)}
 /* Tagesvorlage: feste Zeiten, nur angedeutet */
-.vorlage{display:flex;align-items:center;position:absolute;top:0;bottom:0;border-radius:.5rem;background:repeating-linear-gradient(135deg,rgba(255,255,255,.055) 0 .25rem,rgba(255,255,255,.02) .25rem .5rem);font-size:var(--t10);font-weight:500;color:#77777E;padding:.25rem .375rem;line-height:1.2;overflow:hidden;hyphens:auto;-webkit-hyphens:auto;pointer-events:none}
-.vorlage:has(b){overflow:visible}
-/* Name neben einem kurzen Feld */
-.pspur .neben-rechts,.pspur .neben-links{position:absolute;top:50%;transform:translateY(-50%);width:max-content;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--t11);line-height:1.2;pointer-events:none}
-.pspur .reihe1{top:calc(50% - .4375rem)}.pspur .reihe2{top:calc(50% + .4375rem)}
-.pspur .neben-rechts{left:100%;padding-left:.3125rem}.pspur .neben-links{right:100%;padding-right:.3125rem}
-.block>.neben-rechts,.block>.neben-links{color:#D8D8DD;font-weight:600}.vorlage>b{font-size:var(--t10);font-weight:500}
-.block{position:absolute;top:.1875rem;bottom:.1875rem;border-radius:.5625rem;padding:.1875rem .4375rem;cursor:grab;transition:transform .2s var(--weich),box-shadow .2s;outline-offset:.1875rem}
-.block.lane{padding:0 .375rem;border-radius:.3125rem;display:flex;align-items:center;gap:.3125rem}
-.block b,.block small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.block b{font-size:var(--t11);font-weight:700;line-height:max(13px,.8125rem)}
-.block small{font-size:max(8.5px,.5938rem);opacity:.8;line-height:.75rem;font-variant-numeric:tabular-nums}
-.block b.zwei{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.vorlage{display:flex;flex-direction:column;justify-content:center;position:absolute;top:0;bottom:0;border-radius:.5rem;background:repeating-linear-gradient(135deg,rgba(255,255,255,.055) 0 .25rem,rgba(255,255,255,.02) .25rem .5rem);font-weight:500;color:#9A9AA2;padding:0 .4375rem;pointer-events:none;white-space:nowrap}
+.vorlage>b{font-size:var(--t11);line-height:1.14;font-weight:600;overflow:hidden}
+.vorlage small,.pspur small{font-size:max(9.5px,.625rem);line-height:1.14;opacity:.85;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vtermin{background:color-mix(in srgb,var(--f) 16%,transparent);color:#C7C7CC}
+.vtermin::before{content:"";position:absolute;left:0;top:.1875rem;bottom:.1875rem;width:.1875rem;border-radius:9px;background:var(--f)}
+/* Leere Zeit */
+.freizeit{position:absolute;top:0;bottom:0;border-radius:.5rem;background:rgba(48,209,88,.075);pointer-events:none}
+.freizeit b{position:absolute;top:50%;transform:translateY(-50%);padding-left:.4375rem;font-size:var(--t11);line-height:1.15;font-weight:500;color:#79B388;white-space:nowrap}
+/* Kurzer Eintrag: Das Schild mit Name und Uhrzeit ist breiter als seine Zeit, der kräftige Teil zeigt die echte Länge */
+.mitschild{z-index:2}
+.schild{position:absolute;top:0;bottom:0;left:0;border-radius:inherit;padding:0 .4375rem;display:flex;flex-direction:column;justify-content:center;color:inherit;background:color-mix(in srgb,var(--f) 74%,#000);pointer-events:none;text-align:left}
+.schild.links{left:auto;right:0}
+.block.mitschild::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;background:var(--f)}
+.schild>*{position:relative;z-index:2;white-space:nowrap}
+.schild b{font-size:var(--t11);line-height:1.14;font-weight:700}
+.vorlage>.schild{background:#232327;color:#A9A9B1;box-shadow:0 0 0 1px rgba(255,255,255,.07)}.vorlage>.schild b{font-weight:600}
+.vtermin>.schild{background:color-mix(in srgb,var(--f) 24%,#1B1B1E);color:#E5E5EA}
+.vorlage.lane{border-radius:.3125rem;flex-direction:row;align-items:center;justify-content:flex-start;gap:.3125rem}
+.block{position:absolute;top:.125rem;bottom:.125rem;border-radius:.5rem;padding:0 .4375rem;display:flex;flex-direction:column;justify-content:center;cursor:grab;transition:transform .2s var(--weich),box-shadow .2s;outline-offset:.1875rem}
+.block.lane{padding:0 .4375rem;border-radius:.3125rem;flex-direction:row;align-items:center;justify-content:flex-start;gap:.3125rem}
+.block>b,.block>small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.block>b{font-size:var(--t11);font-weight:700;line-height:1.14}
+.block>small{line-height:1.14}
 .block.lane b,.block.lane small{line-height:1.25}
-.block.eng{padding:.1875rem .25rem}.block.eng small,.block.mini small{letter-spacing:-.03em}
-.block.mini{padding:.1875rem 0 .1875rem .1875rem}.block.mini>b:not([class*=neben]){font-size:max(10px,.6563rem);letter-spacing:-.02em}
-/* 15 Minuten: ein farbiger Strich, der Name steht daneben. Antippen und ziehen geht auf der ganzen Breite. */
-.block.strich{background:none!important;padding:0}
-.block.strich::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:.3125rem;margin-left:-.15625rem;border-radius:.1875rem;background:var(--f)}
-.block.strich.gewaehlt,.block.strich.zieht{background:rgba(44,44,46,.9)!important}
+.block.mini{padding:0 .1875rem}
 .block.erledigt{opacity:.45}
 /* Ausgewählt: leuchtet in der eigenen Farbe, Griffe an den Rändern */
-.block.gewaehlt{z-index:5;touch-action:none;box-shadow:0 0 0 .125rem color-mix(in srgb,var(--f) 45%,#fff),0 0 1.25rem .25rem color-mix(in srgb,var(--f) 75%,transparent)}
+.block.gewaehlt{z-index:5;touch-action:none;box-shadow:0 0 0 .125rem color-mix(in srgb,var(--p) 45%,#fff),0 0 1.25rem .25rem color-mix(in srgb,var(--p) 75%,transparent)}
 .block.zieht{z-index:7;cursor:grabbing;transition:none;will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .block.laenge{background:none!important;box-shadow:none}.block.laenge::before{display:none}
-.block>b,.block>small{position:relative}.block.ohne>b:not([class*=neben]),.block.ohne>small{opacity:0}
+.block>b,.block>small{position:relative}.block.ohne>b,.block.ohne>small{opacity:0}
 .dehn,.dehn i{position:absolute;top:0;bottom:0}.dehn{left:0;right:0}
 .dehn i{background:var(--v);width:var(--e);will-change:transform}
 .dehn i:nth-child(1){left:0;border-radius:var(--e) 0 0 var(--e)}.dehn i:nth-child(2){left:calc(var(--e) - .5px);width:100px;transform-origin:0 0}.dehn i:nth-child(3){right:0;border-radius:0 var(--e) var(--e) 0}
@@ -435,21 +449,43 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 .aufnahme p{margin-top:8px;font-size:17px;line-height:1.4;color:var(--grau2);min-height:48px}
 
 /* Wochenansicht */
-.woche{display:grid;grid-template-columns:44px repeat(7,minmax(0,1fr));flex:1;min-height:560px;gap:0 6px}
-.wtag{display:flex;flex-direction:column;min-width:0}
-.wtagkopf{height:44px;text-align:center;font-size:12px;color:var(--grau);display:flex;flex-direction:column;justify-content:center;flex:none}
-.wtagkopf b{font-size:17px;color:var(--text)}
-.wtag.heute .wtagkopf b{color:var(--blau)}
-.wspur{position:relative;flex:1;border-radius:12px;background:rgba(255,255,255,.035);overflow:hidden}
-.wtag.heute .wspur{background:rgba(10,132,255,.09)}
-.wspur>button{position:absolute;left:3px;right:3px;border-radius:8px;padding:3px 6px;overflow:hidden;font-size:12px;line-height:1.25;text-align:left}
-.wspur>button b.zwei{white-space:normal!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.wspur>button b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wspur>button small{font-size:10.5px;opacity:.85;display:block;white-space:nowrap}
-.wspur>button.wt{background:#2C2C2E;border-left:3px solid}
-.wjetzt{position:absolute;left:0;right:0;height:2px;background:var(--rot);z-index:3;pointer-events:none}
-.wstunden{position:relative;margin-top:44px;font-size:11px;color:var(--grau3)}
-.wstunden span{position:absolute;right:4px;transform:translateY(-50%)}
+.wfest{position:sticky;top:0;z-index:5;background:var(--wgrund,#1C1C1E);flex:none;box-shadow:0 1px 0 rgba(255,255,255,.09)}
+.wkopf{display:flex;align-items:center;gap:8px;flex:none}.wkopf>b{font-size:22px;font-weight:700;letter-spacing:-.01em;flex:1;font-variant-numeric:tabular-nums}
+.wheute{color:#5EB0FF;font-size:16px;padding:12px 8px;margin-right:4px}
+.wtage,.wganz{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;padding-left:52px;flex:none}
+.wtagkopf{height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--text)}
+.wtagkopf small{font-size:12px;color:var(--grau);line-height:15px}
+.wtagkopf b{font-size:18px;font-weight:600;line-height:30px;min-width:30px;border-radius:15px;text-align:center;font-variant-numeric:tabular-nums}
+.wtagkopf.heute b{background:var(--rot);color:#fff}
+.wganz>div{display:flex;flex-direction:column;gap:2px;padding:0 2px 4px;min-width:0}.wganz button{border-radius:6px;padding:3px 7px;font-size:12px;text-align:left}
+.woche{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));flex:1 0 auto;min-height:900px;position:relative;margin:10px 0 12px}
+.wtag{position:relative;min-width:0;border-left:1px solid rgba(255,255,255,.07)}.wtag.heute{background:rgba(255,255,255,.035)}
+.wspur{position:absolute;inset:0}
+.wlinien{position:absolute;inset:0 0 0 52px;pointer-events:none}.wlinien i{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.075)}
+.wstunden{position:relative;font-size:11px;color:var(--grau2);font-variant-numeric:tabular-nums}
+.wstunden span{position:absolute;right:9px;transform:translateY(-50%)}
+.wspur>button,.wspur>span:not(.wjetzt){position:absolute;left:2px;right:3px;border-radius:7px;padding:3px 7px;overflow:hidden;font-size:12.5px;line-height:15px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
+.wspur b,.wganz b{display:block;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wspur b.zwei{white-space:normal!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;flex:none}
+.wspur small{font-size:11px;line-height:14px;opacity:.85;white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}
+.wspur>.eine-zeile{line-height:13px!important;flex-direction:row!important;align-items:center!important;gap:5px;padding-top:0!important;padding-bottom:0!important;font-size:11.5px!important}.wspur>.eine-zeile b{min-width:0;flex:0 1 auto;line-height:16px}
+.wspur>.schmal{padding-left:4px!important;padding-right:2px!important;font-size:11px!important}.wspur>.schmal small{font-size:10px}
+.wspur>.schmal.eine-zeile small{display:none}
+.wt{background:color-mix(in srgb,var(--f) 26%,#1C1C1E);color:color-mix(in srgb,var(--f) 40%,#fff);box-shadow:inset 3px 0 0 var(--f)}.wspur>.wt{padding-left:9px!important}
+.wv{color:#8E8E96;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 4px,rgba(255,255,255,.018) 4px 8px);pointer-events:none}.wv b{font-weight:550}
+.wjetzt{position:absolute;left:0;right:0;height:2px;margin-top:-1px;background:var(--rot);z-index:3;pointer-events:none}.wjetzt::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--rot)}
+/* iPhone: ein Tag groß, die Woche als Leiste */
+.wtage.einer,.wganz.einer{padding-left:0}.wganz.einer{grid-template-columns:1fr}
+.einer .wtagkopf{height:62px}.einer .wtagkopf.heute b{background:none;color:#FF6961}.einer .wtagkopf.an b{background:#fff;color:#000}.einer .wtagkopf.heute.an b{background:var(--rot);color:#fff}
+.einer .wtagkopf i{width:5px;height:5px;border-radius:50%;margin-top:2px}.einer .wtagkopf i.da{background:var(--grau2)}
+.woche.einer{grid-template-columns:48px 1fr}.einer .wlinien{left:48px}
+.einer .wspur>button,.einer .wspur>span:not(.wjetzt){font-size:15px;line-height:19px;padding:4px 10px}.einer .wspur small{font-size:13px;line-height:16px}
+.einer .wspur>.eine-zeile{font-size:13px!important;gap:8px}.einer .wspur>.eine-zeile small{font-size:12px;line-height:13px;display:block}
+.einer .wspur>.schmal{font-size:14px!important;padding-left:8px!important}.einer .wspur>.schmal small{font-size:12px}.einer .wspur>.wt{padding-left:11px!important}
+/* Schalter wie in iOS */
+.schalter{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:16px;background:#39393D;position:relative;flex:none;transition:background .22s;cursor:pointer}
+.schalter::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.3,.8,.3,1)}
+.schalter:checked{background:var(--gruen,#30D158)}.schalter:checked::after{transform:translateX(20px)}
 
 /* Netz groß */
 .netzgross{position:relative;flex:1;min-height:0;display:flex}
@@ -519,7 +555,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   #schritt{min-height:11.875rem}#plan{min-height:0}
   #termine,#todos{min-height:11.875rem}
   #app{padding-bottom:max(.75rem,var(--unten))}
-  .termin{height:2rem}.todo{height:2.25rem}.aufgabe{height:2.25rem}.klausur{height:2.25rem}.eintrag{height:2.125rem}.eintrag>span{line-height:2.125rem}
+  .termin{height:2rem}.termin.dran{height:3rem}.todo{height:2.25rem}.aufgabe{height:2.25rem}.klausur{height:2.25rem}.eintrag{height:2.125rem}.eintrag>span{line-height:2.125rem}
   .projekt{height:2.875rem}
   .prollen{overflow-x:auto;overflow-y:hidden;margin:0 -1.25rem;padding:0 1.25rem .125rem;scrollbar-width:none;touch-action:pan-x pan-y}
   .prollen::-webkit-scrollbar{display:none}
@@ -568,15 +604,18 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .hoch .plinien{inset:0;left:0;top:0}
   .hoch .plinien i{left:var(--links);right:0;top:auto;bottom:auto;width:auto;height:1px}
   .hoch .plinien span{position:absolute;right:calc(100% + .4375rem);top:-.5rem;font-style:normal;font-size:.75rem;line-height:1rem;color:var(--grau3);font-variant-numeric:tabular-nums}
-  .hoch .vorlage{align-items:flex-start;left:0;right:2px;bottom:auto;font-size:.8125rem;padding:.3125rem .625rem}
-  .hoch .vorlage.kurz{font-size:.6875rem;line-height:.75rem;padding:0 .625rem}
+  .hoch .vorlage{left:0;right:2px;bottom:auto;padding:.3125rem .625rem;justify-content:flex-start}
+  .hoch .vorlage>b{font-size:.875rem;line-height:1.125rem}.hoch .vorlage small{font-size:.75rem;line-height:.9375rem}
+  .hoch .vorlage.kurz{flex-direction:row;align-items:center;justify-content:flex-start;gap:.5rem;padding:0 .625rem}
+  .hoch .winzig>b,.hoch .winzig>small{font-size:.6875rem;line-height:.8125rem}
+  .hoch .freizeit{left:0;right:2px;bottom:auto}.hoch .freizeit b{font-size:.8125rem;padding-left:.625rem;top:.3125rem;transform:none}
   .hoch .pspur{position:absolute;inset:0 0 0 var(--links);background:none;border-radius:0}
-  .block.hoch{bottom:auto;display:block;padding:.3125rem .625rem;border-radius:.5625rem;overflow:visible}
+  .block.hoch{bottom:auto;justify-content:flex-start;padding:.3125rem .625rem;border-radius:.5625rem;overflow:visible}
   .block.hoch b{font-size:.9375rem;line-height:1.1875rem;font-weight:650}
   .block.hoch small{font-size:.75rem;line-height:.9375rem}
-  .block.hoch.eng{display:flex;align-items:center;gap:.5rem;padding:0 .625rem}
+  .block.hoch.eng{flex-direction:row;align-items:center;gap:.5rem;padding:0 .625rem}
   .block.hoch.eng b{font-size:.8125rem;min-width:0}.block.hoch.eng small{flex:none;letter-spacing:0}
-  .block.hoch.mini b{font-size:.6875rem;line-height:.75rem}
+  .block.hoch.mini b,.block.hoch.mini small{font-size:.6875rem;line-height:.8125rem}
   /* Griff unten in der Mitte, sobald der Block ausgewählt ist */
   .gewaehlt .griff.u{top:auto;left:50%;right:auto;bottom:-1.75rem;height:2.25rem;width:6rem;margin-left:-3rem;cursor:ns-resize}
   .gewaehlt .griff.u::before{left:50%;top:.15625rem;margin:0 0 0 -.34375rem}
@@ -590,7 +629,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .pleer{position:absolute;left:4.25rem;right:1.5rem;top:7.5rem;font-size:.9375rem;pointer-events:none;text-align:center}
   #schritt{gap:1.125rem}#schritt h2{font-size:1.5rem}#schritt h2,#schritt .unter{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   #schritt .reihe{flex-wrap:wrap}
-  .termin{height:2.5rem}.termin time{width:3.125rem}.todo{height:2.75rem}.aufgabe{height:2.75rem}.klausur{height:2.75rem}.eintrag{height:2.75rem}.eintrag>span{line-height:2.75rem}
+  .termin{height:2.5rem}.termin time{font-size:.9375rem}.termin.dran{height:3.25rem}.termin.dran b{font-size:1.0625rem}.termin.dran small,.termin.dran em{font-size:.8125rem}.todo{height:2.75rem}.aufgabe{height:2.75rem}.klausur{height:2.75rem}.eintrag{height:2.75rem}.eintrag>span{line-height:2.75rem}
   .todo,.termin,.aufgabe,.klausur,.eintrag{font-size:1rem}.etikett{font-size:.6875rem}
   .projekt{height:auto;min-height:3.5rem;flex-wrap:wrap;gap:0 .75rem;padding:.375rem 0;position:relative}
   .projekt .name{width:auto;flex:1;height:1.625rem}
@@ -601,7 +640,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .figur{width:6.875rem}.figur svg,.figur img{max-height:13.75rem;height:13.75rem}
   .gzeile{min-height:3.75rem}#gewohnheiten .liste{gap:.25rem}
   .farbwahl{grid-template-columns:repeat(6,1fr)}.knoepfe{gap:8px}.blatt .knoepfe .knopf{padding:0 .625rem;font-size:15.5px}
-  .woche{grid-template-columns:32px repeat(7,118px);overflow-x:auto;touch-action:pan-x pan-y}
+
   .notiz{left:.75rem;right:.75rem;width:auto;top:35%}
   .notiz{animation:hoch .3s var(--weich)}
 }

@@ -55,6 +55,7 @@ aktionen.einstellungen = () => {
         ${da ? gesundheitZeile() : ''}
         <h3>Name</h3><form class="anlegen" data-name><input class="eingabe" name="name" value="${hole('einstellungen').profil.name || 'Ruben'}" autocomplete="off" aria-label="Name"></form>
         <h3>Lernen</h3><div class="gruppe"><button class="gzl" data-lernzeiten><span class="links">Lernzeiten<small>${kurzZeit(alsZeit(L.von))}–${kurzZeit(alsZeit(L.bis))} · Ferien ${dauerText(L.maxFerien)}, Schultag ${dauerText(L.maxSchule)} am Tag</small></span>${PFEIL}</button></div>
+        <h3>Tagesplan</h3><div class="gruppe"><label class="gzl"><span class="links">Freizeit anzeigen<small>Leere Zeit im Plan wird grün</small></span><input class="schalter" type="checkbox" role="switch" name="freizeit" ${hole('einstellungen').anzeige?.freizeit === false ? '' : 'checked'}></label></div>
         <h3>Daten</h3><div class="gruppe"><button class="gzl" data-beispiele><span class="links" style="color:#FF6961">Beispiel- und Testdaten löschen</span></button></div>
         <p class="hinweis" style="text-align:center">Steuerzentrale · Version ${VERSION}<br><small>${masseText()}</small></p>`;
     },
@@ -73,7 +74,10 @@ aktionen.einstellungen = () => {
       meldung('Schlüssel entfernt. Deine Daten bleiben auf dem Gerät.');
     }
   });
-  b.el.addEventListener('change', e => { if (e.target.name === 'name') setze('einstellungen', 'profil', { ...hole('einstellungen').profil, name: e.target.value.trim() }); });
+  b.el.addEventListener('change', e => {
+    if (e.target.name === 'freizeit') setze('einstellungen', 'anzeige', { ...hole('einstellungen').anzeige, freizeit: e.target.checked });
+    if (e.target.name === 'name') setze('einstellungen', 'profil', { ...hole('einstellungen').profil, name: e.target.value.trim() });
+  });
   b.el.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target;

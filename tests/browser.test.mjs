@@ -50,7 +50,7 @@ for (const [w, h, touch, rand] of [[1366, 1024], [1180, 820], [1366, 940], [1194
             if (!e.offsetParent || e.closest('.pfeld,svg,[hidden]')) continue;
             const q = e.getBoundingClientRect();
             if (!q.width) continue;
-            if (q.right > r.right - 6 || q.left < r.left + 6 || q.bottom > r.bottom - 6 || q.top < r.top + 6) if (!e.matches('.prollen,.phoch')) aus.push(`${k.id}: ${e.className || e.tagName} zu nah am Rand (${[q.left - r.left, r.right - q.right, q.top - r.top, r.bottom - q.bottom].map(Math.round)})`);
+            if (q.right > r.right - 6 || q.left < r.left + 6 || q.bottom > r.bottom - 6 || q.top < r.top + 6) if (!e.matches('.prollen,.phoch,.lauf,.lauf i')) aus.push(`${k.id}: ${e.className || e.tagName} zu nah am Rand (${[q.left - r.left, r.right - q.right, q.top - r.top, r.bottom - q.bottom].map(Math.round)})`);
             if (e.childNodes.length && !e.children.length && e.textContent.trim()) {
               const bereich = document.createRange(); bereich.selectNodeContents(e); const tx = bereich.getBoundingClientRect(), cs = getComputedStyle(e);
               if (cs.display !== 'inline' && cs.textOverflow !== 'ellipsis' && (tx.right > q.right + 1.5 || (cs.overflowY === 'hidden' && !cs.webkitLineClamp.match(/\d/) && tx.bottom > q.bottom + 3))) aus.push(`${k.id}: Text abgeschnitten „${e.textContent}“`);
@@ -1110,8 +1110,10 @@ test('Tagesvorlage und Lernplan von Claude überstehen den Abgleich unverändert
 test('Tagesvorlage: schwach im Hintergrund, stört Antippen nicht, richtiger Tag', async () => {
   for (const [groesse, rand, touch] of [[[1366, 1024], IPAD, true], [[393, 852], IPHONE, true]]) {
     const p = await oeffne({ groesse, rand, touch }), v = p.locator(`.pspur[data-tag="${HEUTE}"] .vorlage`);
-    assert.deepEqual(await v.allTextContents(), ['Beispiel Schule', 'Beispiel Essen', 'Beispiel Training']);
-    if (groesse[0] > 700) assert.deepEqual(await p.locator(`.pspur[data-tag="${MORGEN}"] .vorlage`).allTextContents(), ['Beispiel Schule', 'Beispiel Essen'], 'Training nur mittwochs');
+    const namen = l => l.evaluateAll(e => e.filter(x => !x.matches('.vtermin')).map(x => x.querySelector('b').firstChild.data.trim() + (x.querySelector('br') ? ' ' + x.querySelector('br').nextSibling.data.trim() : '')));
+    assert.deepEqual(await namen(v), ['Beispiel Schule', 'Beispiel Essen', 'Beispiel Training']);
+    assert.ok((await v.evaluateAll(l => l.map(e => e.querySelector('small').textContent))).every(z => /^\d+:\d\d/.test(z)), 'immer mit Uhrzeit');
+    if (groesse[0] > 700) assert.deepEqual(await namen(p.locator(`.pspur[data-tag="${MORGEN}"] .vorlage`)), ['Beispiel Schule', 'Beispiel Essen'], 'Training nur mittwochs');
     await v.nth(1).scrollIntoViewIfNeeded(); await p.clock.runFor(100);
     const r = await v.nth(1).boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height * .7); await p.clock.runFor(400);
     assert.match(await p.locator('[name=start]').inputValue(), /^16:00$/, 'freie Stelle legt weiter einen Block an');
@@ -1119,30 +1121,55 @@ test('Tagesvorlage: schwach im Hintergrund, stört Antippen nicht, richtiger Tag
   }
   const d = daten(); d.einstellungen.ferien = [{ id: 'f', von: HEUTE, bis: HEUTE, name: 'Ferien' }];
   const p = await oeffne({ daten: d });
-  assert.deepEqual(await p.locator('.vorlage').allTextContents(), ['Beispiel Frühstück', 'Beispiel Schule', 'Beispiel Essen']);
+  assert.match((await p.locator('.vorlage:not(.vtermin) b').allTextContents()).join('|'), /^Beispiel Frühstück[^|]*\|Beispiel Schule[^|]*\|Beispiel Essen/);
   return p;
 });
 
-test('Tagesplan: Namen kurzer Einträge stehen daneben oder gar nicht, nie zerhackt', async () => {
+test('Tagesplan: jeder kurze Eintrag zeigt Name und Uhrzeit, nichts verdeckt fremde Schrift', async () => {
   const d = daten(), k = (id, datum, start, ende, titel) => ({ id, datum, start, ende, titel });
-  d.plan.bloecke = [k('q1', HEUTE, '19:00', '21:30', 'Beispielabend'), k('q2', HEUTE, '21:30', '21:45', 'Beispiel eins'), k('q3', HEUTE, '21:45', '22:00', 'Zwei'), k('q4', MORGEN, '08:00', '08:15', 'Beispiel drei')];
-  const V = [k('', '', '08:00', '08:15', 'Aufwachen'), k('', '', '21:45', '22:00', 'Abendzeug'), k('', '', '22:00', '23:00', 'Ruhe')]; d.einstellungen.vorlagen = { schultag: { bloecke: V } };
-  for (const [groesse, rand] of [[[1376, 1032], IPAD26], [[1210, 834], IPAD], [[1133, 744], IPAD], [[820, 1180], IPAD]]) {
+  d.termine.termine = []; d.plan.bloecke = [k('q1', HEUTE, '19:00', '21:30', 'Beispielabend'), k('q2', HEUTE, '21:30', '21:45', 'Beispiel eins'), k('q3', HEUTE, '21:45', '22:00', 'Zwei'), k('q4', MORGEN, '08:00', '08:15', 'Beispiel drei')];
+  const V = [k('', '', '08:00', '08:15', 'Aufwachen'), k('', '', '17:00', '18:00', 'Beispiel Sport'), k('', '', '21:45', '22:00', 'Abendzeug'), k('', '', '22:00', '23:00', 'Ruhe')]; d.einstellungen.vorlagen = { schultag: { bloecke: V } };
+  await Promise.all([[[1376, 1032], IPAD26], [[1210, 834], IPAD], [[1133, 744], IPAD], [[820, 1180], IPAD], [[393, 852], IPHONE]].map(async ([groesse, rand]) => {
     const p = await oeffne({ groesse, rand, touch: true, daten: d });
     const m = await p.evaluate(() => [...document.querySelectorAll('.pspur')].map(s => {
-      const T = [...s.querySelectorAll('.vorlage,.block')].map(e => { const b = e.querySelector('b') ?? e, r = document.createRange(); r.selectNodeContents(b); const q = r.getBoundingClientRect(), k = e.getBoundingClientRect(); return { fest: e.matches('.block'), t: b.textContent.trim(), l: q.left, r: q.right, kl: k.left, kr: k.right, zu: b.scrollWidth > b.clientWidth + 1 }; });
-      return { namen: T.map(x => x.t), schlecht: T.filter(x => x.t && (x.zu || x.l < s.getBoundingClientRect().left || x.r > s.getBoundingClientRect().right || T.some(y => y !== x && (y.fest || y.t) && y.kl < x.r - 1 && y.kr > x.l + 1 && !(y.kl <= x.kl && y.kr >= x.kr)))).map(x => x.t) };
+      const R = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); }, S = s.getBoundingClientRect();
+      const T = [...s.querySelectorAll('.vorlage,.block')].filter(e => e.querySelector('b')).map(e => { const b = e.querySelector('b'), z = e.querySelector('small'); return { n: b.innerText.replace(/\s+/g, ' ').trim(), z: z?.textContent, r: [b, z].filter(Boolean).map(R) }; });
+      const schlecht = T.filter(x => !x.z || x.r.some(q => q.left < S.left - 1 || q.right > S.right + 1) || T.some(y => y !== x && x.r.some(q => y.r.some(u => q.left < u.right - 1 && q.right > u.left + 1 && q.top < u.bottom - 3 && q.bottom > u.top + 3)))).map(x => x.n);
+      return { namen: T.map(x => x.n).join('|'), schlecht };
     }));
-    assert.deepEqual(m, [{ namen: ['Aufwachen', '', '', 'Beispielabend', 'Beispiel', 'Zwei'], schlecht: [] }, { namen: ['', 'Abendzeug', 'Ruhe', 'Beispiel drei'], schlecht: [] }], groesse.join('×'));
+    for (const z of m) assert.deepEqual(z.schlecht, [], groesse.join('×') + ' ' + z.namen);
+    for (const n of ['Aufwachen', 'Beispiel Sport', 'Beispielabend', 'Beispiel', 'Zwei']) assert.ok(m[0].namen.includes(n), groesse.join('×') + ' ' + n + ' fehlt: ' + m[0].namen);
     await p.context().close();
-  }
+  }));
+});
+test('Freizeit: Lücken im Plan grün mit Dauer, antippen legt Block an, in den Einstellungen abschaltbar', async () => {
+  const p = await oeffne({ touch: true, groesse: [1366, 1024], rand: IPAD }), z = p.locator(`.pspur[data-tag="${MORGEN}"] .freizeit`);
+  assert.ok((await z.allTextContents()).includes('Freizeit · 5 h'));
+  assert.equal((await datei(p, 'plan')).bloecke.some(b => /Freizeit/.test(b.titel)), false, 'keine echten Blöcke');
+  const r = await z.last().boundingBox(); await p.touchscreen.tap(r.x + r.width * .53, r.y + r.height / 2); await p.clock.runFor(400);
+  assert.equal(await p.locator('.blatt [name=start]').inputValue(), '20:30'); await p.keyboard.press('Escape'); await p.clock.runFor(500);
+  await p.locator('#fuss button').tap(); await p.clock.runFor(500); await p.locator('.schalter').tap(); await p.clock.runFor(300);
+  assert.equal(await p.locator('.freizeit').count(), 0);
+  assert.equal((await datei(p, 'einstellungen')).anzeige.freizeit, false);
+  return p;
+});
+test('Kalender: iPhone zeigt einen Tag groß, Tage antippbar, Viertelstunde mit Name und Uhrzeit', async () => {
+  const d = daten(); d.plan.bloecke = [{ id: 'k', datum: MORGEN, start: '15:00', ende: '15:15', titel: 'Kurzes', farbe: 'rot' }];
+  const p = await oeffne({ groesse: [393, 852], rand: IPHONE, touch: true, daten: d });
+  await p.locator('#termine .gross').tap(); await p.clock.runFor(600);
+  assert.equal(await p.locator('.wtag').count(), 1); assert.match(await p.locator('.wkopf b').textContent(), /Mittwoch, 10\. März/);
+  await p.locator(`[data-wtag="${MORGEN}"]`).tap(); await p.clock.runFor(200);
+  const k = p.locator('.wspur [data-wb=k]'); assert.equal(await k.innerText().then(s => s.replace(/\s+/g, ' ')), 'Kurzes 15:00');
+  assert.ok(await k.evaluate(e => e.scrollHeight <= e.clientHeight + 1), 'passt in die Zeile');
+  await p.locator('[data-heute]').tap(); await p.clock.runFor(200); assert.match(await p.locator('.wkopf b').textContent(), /10\. März/);
+  return p;
 });
 
-test('Tagesplan: 15-Min-Block ist ein farbiger Strich, lässt sich antippen und ziehen', async () => {
+test('Tagesplan: 15-Min-Block zeigt Name und Uhrzeit, lässt sich antippen und ziehen', async () => {
   const d = daten(); d.plan.bloecke = [{ id: 'kurz', datum: HEUTE, start: '15:00', ende: '15:15', titel: 'Anruf bei der Werkstatt', farbe: 'grau' }]; d.einstellungen.vorlagen = {};
   const p = await oeffne({ groesse: [1180, 820], rand: IPAD, touch: true, daten: d }), f = await finger(p), b = p.locator('#plan [data-block=kurz]');
-  const s = await b.evaluate(e => { const v = getComputedStyle(e, '::before'); return [getComputedStyle(e).backgroundColor, v.backgroundColor, parseFloat(v.width), e.querySelector('b').textContent]; });
-  assert.deepEqual([s[0], s[1], s[2] >= 3 && s[2] <= 6], ['rgba(0, 0, 0, 0)', 'rgb(174, 174, 178)', true]); assert.match(s[3], /^Anruf/);
+  assert.equal(await b.locator('b').innerText().then(s => s.replace(/\s+/g, ' ').trim()), 'Anruf bei der Werkstatt 15:00');
+  assert.ok(await b.locator('.schild').evaluate(e => e.offsetWidth > e.parentElement.offsetWidth * 2), 'Schild ist breiter als die Viertelstunde');
   { const [x, y] = await mitte(p, '#plan [data-block=kurz]'); await doppelt(p, f, x, y); } assert.equal(await p.locator('.blatt h2').textContent(), 'Block'); await p.keyboard.press('Escape'); await p.clock.runFor(400);
   const [x, y] = await mitte(p, '#plan [data-block=kurz]'), std = (await p.locator('.pspur').first().boundingBox()).width / 15;
   await waehle(p, f, x, y); await f.ab(x, y); await f.zu(x + std, y, [x, y]); await f.auf(); await p.clock.runFor(400);
