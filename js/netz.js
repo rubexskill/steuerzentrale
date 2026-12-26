@@ -5,23 +5,36 @@ import { klemme } from './hilfe.js';
 
 const notizen = lager('notizen');
 const kurz = p => p.split('/').pop().replace(/\.md$/i, '');
+const VERZEICHNIS = /^(readme|index)$/i;
+/** Angezeigter Name: „README“ sagt nichts, also der Ordner. Archiv-Kennungen und Datum am Rand fallen weg. */
+const anzeige = p => {
+  const teile = p.split('/'), n = kurz(p);
+  if (VERZEICHNIS.test(n)) return teile.length > 1 ? teile.at(-2) : 'Zentrale';
+  return n.replace(/_[0-9a-f]{8}$/, '').replace(/^\d{4}-\d\d-\d\d_/, '').replace(/^ohne-titel$/, n.slice(0, 10)) || n;
+};
 
-/** Punkte und Linien aus { pfad: text }. [[Name]], [[Name|Text]] und [[Name#Abschnitt]] zählen. */
+/** Punkte und Linien aus { pfad: text }. Es zählen [[Name]], [[Name|Text]], [[Name#Abschnitt]] und genannte Dateien wie `ordner/name.md`. */
 export function baueNetz(texte) {
   const pfade = Object.keys(texte).sort(), index = new Map();
   pfade.forEach((p, i) => { for (const k of [p.replace(/\.md$/i, '').toLowerCase(), kurz(p).toLowerCase()]) if (!index.has(k)) index.set(k, i); });
   const linien = new Set(), grad = pfade.map(() => 0);
+  const verbinde = (i, j) => { if (j != null && j !== i) linien.add(i < j ? `${i}-${j}` : `${j}-${i}`); };
   pfade.forEach((p, i) => {
     for (const m of texte[p].matchAll(/\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|[^\]\n]*)?\]\]/g)) {
       const ziel = m[1].trim().replace(/\.md$/i, '').toLowerCase(), j = index.get(ziel) ?? index.get(ziel.split('/').pop());
-      if (j != null && j !== i) linien.add(i < j ? `${i}-${j}` : `${j}-${i}`);
+      verbinde(i, j);
+    }
+    for (const [m] of texte[p].matchAll(/[\wäöüÄÖÜß./-]+\.md\b/gi)) {
+      const ziel = m.replace(/^\.?\//, '').replace(/\.md$/i, '').toLowerCase(), ordner = p.toLowerCase().split('/').slice(0, -1).join('/');
+      if (!ziel.includes('/') && VERZEICHNIS.test(ziel)) continue;
+      verbinde(i, index.get(ordner ? `${ordner}/${ziel}` : ziel) ?? index.get(ziel));
     }
   });
   const kanten = [...linien].map(l => l.split('-').map(Number));
   kanten.forEach(([a, b]) => { grad[a]++; grad[b]++; });
   // Hauptbereiche: die am stärksten verknüpften Notizen
   const gross = new Set(grad.map((g, i) => [g, i]).filter(([g]) => g >= 3).sort((a, b) => b[0] - a[0]).slice(0, Math.min(8, Math.max(1, Math.round(pfade.length / 7)))).map(([, i]) => i));
-  return { punkte: pfade.map((p, i) => ({ pfad: p, name: kurz(p), grad: grad[i], gross: gross.has(i) })), kanten };
+  return { punkte: pfade.map((p, i) => ({ pfad: p, name: anzeige(p), grad: grad[i], gross: gross.has(i) })), kanten };
 }
 
 /** Kräfte-Layout einmal ausrechnen (immer gleich), danach schweben die Punkte nur noch ganz leicht. */
@@ -37,7 +50,7 @@ export function ordne({ punkte, kanten }) {
     }
     for (const [i, j] of kanten) {
       const dx = x[j] - x[i], dy = y[j] - y[i], d = Math.hypot(dx, dy) || 1, ruhe = punkte[i].gross && punkte[j].gross ? 95 : 38;
-      const f = (d - ruhe) / d * .09 * a / Math.sqrt(Math.min(punkte[i].grad, punkte[j].grad) || 1);
+      const f = (d - ruhe) / d * .09 * a * 2.2 / (Math.min(punkte[i].grad, punkte[j].grad) || 1);
       vx[i] += dx * f; vy[i] += dy * f; vx[j] -= dx * f; vy[j] -= dy * f;
     }
     for (let i = 0; i < n; i++) {
@@ -45,6 +58,19 @@ export function ordne({ punkte, kanten }) {
       vx[i] *= .62; vy[i] *= .62;
       x[i] += klemme(vx[i], -14, 14); y[i] += klemme(vy[i], -14, 14);
     }
+  }
+  // Längste Richtung waagerecht legen, denn die Kachel ist breit
+  const mx = x.reduce((s, v) => s + v, 0) / n, my = y.reduce((s, v) => s + v, 0) / n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n; i++) { x[i] -= mx; y[i] -= my; sxx += x[i] ** 2; syy += y[i] ** 2; sxy += x[i] * y[i]; }
+  const winkel = -.5 * Math.atan2(2 * sxy, sxx - syy), [co, si] = [Math.cos(winkel), Math.sin(winkel)];
+  for (let i = 0; i < n; i++) [x[i], y[i]] = [x[i] * co - y[i] * si, x[i] * si + y[i] * co];
+  // Dichte Mitte etwas auseinanderziehen: halb nach Lage, halb nach Rang
+  for (const l of [x, y]) {
+    const von = Math.min(...l), weite = Math.max(...l) - von || 1, rang = [...l.keys()].sort((a, b) => l[a] - l[b]);
+    const neu = new Float64Array(n);
+    rang.forEach((i, k) => { neu[i] = von + weite * (.5 * (l[i] - von) / weite + .5 * k / (n - 1 || 1)); });
+    l.set(neu);
   }
   const [x0, x1, y0, y1] = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)];
   punkte.forEach((p, i) => { p.x = n > 1 ? (x[i] - x0) / (x1 - x0 || 1) : .5; p.y = n > 1 ? (y[i] - y0) / (y1 - y0 || 1) : .5; });
@@ -55,7 +81,7 @@ export function ordne({ punkte, kanten }) {
 export async function ladeNetz() {
   const baum = await frage(`/repos/${zentrale()}/git/trees/${encodeURIComponent(zweig())}?recursive=1`);
   const md = baum.tree.filter(d => d.type === 'blob' && /\.md$/i.test(d.path) && !/(^|\/)\./.test(d.path));
-  const stelle = md.map(d => d.sha).join() + md.map(d => d.path).join();
+  const stelle = 'v2' + md.map(d => d.sha).join() + md.map(d => d.path).join();
   const alt = await notizen.hole('netz').catch(() => null);
   if (alt?.stelle === stelle) return alt.netz;
   const texte = {}, offen = [...md];
@@ -82,7 +108,7 @@ export async function notiz(sha) {
 export async function ladeNeues() {
   const l = await frage(`/repos/${zentrale()}/commits?per_page=30&sha=${encodeURIComponent(zweig())}`);
   const neues = l.map(c => ({ text: c.commit.message.split('\n')[0], zeit: c.commit.committer?.date ?? c.commit.author?.date }))
-    .filter(c => !/^(Dashboard-Sync|Merge )/.test(c.text)).slice(0, 2);
+    .filter(c => !/^(Dashboard-Sync|Claude Code meldet|Merge )/.test(c.text)).slice(0, 2);
   geraet.setze('neues', neues);
   return neues;
 }
@@ -117,7 +143,8 @@ export function male(canvas, netz, zeit, sicht = { z: 1, dx: 0, dy: 0 }, opt = {
     c.stroke();
   }
   let mitte = -1;
-  netz.punkte.forEach((p, i) => { if (p.gross && (mitte < 0 || p.grad > netz.punkte[mitte].grad)) mitte = i; });
+  mitte = netz.punkte.findIndex(p => p.gross && /^(readme|start)\.md$/i.test(p.pfad));
+  if (mitte < 0) netz.punkte.forEach((p, i) => { if (p.gross && (mitte < 0 || p.grad > netz.punkte[mitte].grad)) mitte = i; });
   netz.punkte.forEach((p, i) => {
     const r = (p.gross ? (i === mitte ? 7 : 5) : 2.2) * m;
     c.globalAlpha = nah && !nah.has(i) && i !== opt.wahl ? .3 : 1;

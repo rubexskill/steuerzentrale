@@ -87,6 +87,8 @@ test('Version in sw.js und version.js gleich, alle Dateien im Cache', () => {
 test('Netz', { skip: !baueNetz && 'braucht Browser' }, () => {
   const n = ordne(baueNetz({ 'a.md': '[[b]] [[c|x]] [[fehlt]]', 'o/b.md': '[[a#x]]', 'c.md': '[[a]]', 'd.md': '[[A]]' }));
   assert.equal(n.kanten.length, 3);
+  const m = baueNetz({ 'README.md': 'siehe `archiv/INDEX.md`', 'archiv/INDEX.md': 'chats/2027-01-01_Test_0123abcd.md und README.md', 'archiv/chats/2027-01-01_Test_0123abcd.md': '' });
+  assert.deepEqual([m.punkte.map(p => p.name), m.kanten.length], [['Zentrale', 'archiv', 'Test'], 2]);
   assert.ok(n.punkte.every(p => p.x >= 0 && p.x <= 1 && Number.isFinite(p.y)));
 });
 

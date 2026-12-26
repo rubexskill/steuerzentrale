@@ -82,7 +82,7 @@ aktionen.netz = () => {
     if (e.target.closest('[data-notiz-zu]')) return zuNotiz();
     const l = e.target.closest('[data-zu-notiz]');
     if (l) {
-      const n = l.dataset.zuNotiz.split('/').pop().replace(/\.md$/i, '').toLowerCase(), i = netz.punkte.findIndex(p => p.name.toLowerCase() === n);
+      const n = l.dataset.zuNotiz.split('/').pop().replace(/\.md$/i, '').toLowerCase(), i = netz.punkte.findIndex(p => p.pfad.split('/').pop().replace(/\.md$/i, '').toLowerCase() === n);
       if (i < 0) meldung('Diese Notiz gibt es noch nicht.'); else zeigeNotiz(i);
     }
   });
