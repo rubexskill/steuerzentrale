@@ -1,5 +1,6 @@
 // Das Netz im Raum: leuchtende Kugeln und Linien mit WebGL, ohne fremde Bibliothek.
 // Drehen mit einem Finger, zoomen mit zweien, dreht sich in Ruhe langsam selbst. Ohne WebGL zeichnet netz.js flach.
+import { laeuft } from './geste.js';
 import { klemme } from './hilfe.js';
 import { male, raum, schleife } from './netz.js';
 
@@ -183,7 +184,7 @@ export function netzAnsicht(netz, { gross = false, tipp = () => {}, gezogen = ()
   let weg = 0;
 
   const bild = t => {
-    if (!c.isConnected || ruht()) { letzte = 0; return; }
+    if (!c.isConnected || ruht() || laeuft()) { letzte = 0; return; }
     const lage = c.getBoundingClientRect();
     if (lage.bottom < 0 || lage.top > innerHeight) { letzte = 0; return; }
     // In der Kachel reichen beim ruhigen Drehen 30 Bilder pro Sekunde, das schont den Akku.

@@ -80,22 +80,27 @@ for (const [w, h, touch, rand] of [[1366, 1024], [1180, 820], [1366, 940], [1194
 }
 
 // ── Tagesplan ────────────────────────────────────────────
+/** Block antippen: wählt ihn aus. Danach lässt er sich ziehen. */
+const waehle = async (p, f, x, y) => { await f.ab(x, y); await f.auf(x, y); await p.clock.runFor(450); };
+const doppelt = async (p, f, x, y) => { await f.ab(x, y); await f.auf(x, y); await p.clock.runFor(90); await f.ab(x, y); await f.auf(x, y); await p.clock.runFor(450); };
 const proStunde = async p => (await p.locator('.pspur').first().boundingBox()).width / 15;
 for (const [art, mach] of [['Finger', finger], ['Apple Pencil', stift]]) {
-  test(`Plan (${art}): halten und ziehen verschiebt, 15-Min-Raster, andere Zeile`, async () => {
+  test(`Plan (${art}): antippen und ziehen verschiebt, 15-Min-Raster, andere Zeile`, async () => {
     const p = await oeffne({ touch: art === 'Finger' }), f = await mach(p), std = await proStunde(p);
     const [x, y] = await mitte(p, '[data-block=b4]');
-    await f.ab(x, y); await p.clock.runFor(350);
-    assert.ok(await p.locator('[data-block=b4].zieht').count(), 'hebt sich an');
-    await f.zu(x + std * 1.3, y, [x, y]);
+    await f.ab(x, y); await f.zu(x + std, y, [x, y]); await f.auf(x + std, y);
+    assert.equal((await block(p, 'b4')).start, '14:00', 'nicht ausgewählt: bewegt sich nicht'); assert.equal(await p.locator('.gewaehlt').count(), 0);
+    await waehle(p, f, x, y); assert.ok(await p.locator('[data-block=b4].gewaehlt').count(), 'leuchtet'); assert.equal(await p.locator('.schleier').count(), 0);
+    await f.ab(x, y); await f.zu(x + std * 1.3, y, [x, y]); await p.clock.runFor(40);
+    assert.ok(await p.locator('[data-block=b4].zieht').count());
     assert.equal(await p.locator('.pblase').textContent(), '15:15–16:45');
-    await f.auf(x + std * 1.3, y);
+    await f.auf(x + std * 1.3, y); await p.clock.runFor(300);
     let e = await block(p, 'b4');
     assert.deepEqual([e.datum, e.start, e.ende], [HEUTE, '15:15', '16:45']);
     assert.equal(await p.locator('.schleier').count(), 0, 'öffnet dabei keine Details');
     // in die Zeile "Morgen"
     const [x2, y2] = await mitte(p, '[data-block=b4]'), [, ym] = await mitte(p, '.pspur >> nth=1');
-    await f.ab(x2, y2); await p.clock.runFor(350); await f.zu(x2 - std * 2, ym, [x2, y2]); await f.auf(x2 - std * 2, ym);
+    await f.ab(x2, y2); await f.zu(x2 - std * 2, ym, [x2, y2]); await f.auf(x2 - std * 2, ym);
     e = await block(p, 'b4');
     assert.deepEqual([e.datum, e.start, e.ende], [MORGEN, '13:15', '14:45']);
     assert.equal(await p.locator('.pspur >> nth=1 >> [data-block=b4]').count(), 1);
@@ -103,40 +108,76 @@ for (const [art, mach] of [['Finger', finger], ['Apple Pencil', stift]]) {
   });
   test(`Plan (${art}): Länge an beiden Rändern ändern`, async () => {
     const p = await oeffne({ touch: art === 'Finger' }), f = await mach(p), std = await proStunde(p);
-    let [, y, r] = await mitte(p, '[data-block=b5]');
+    let [m, y, r] = await mitte(p, '[data-block=b5]');
     let x = r.x + r.width - 5;
     await f.ab(x, y); await f.zu(x + std * .5, y, [x, y]); await f.auf(x + std * .5, y);
+    assert.deepEqual(await block(p, 'b5').then(e => [e.start, e.ende]), ['17:30', '19:00'], 'erst auswählen');
+    await waehle(p, f, m, y);
+    await f.ab(x, y); await f.zu(x + std * .5, y, [x, y]); await f.auf(x + std * .5, y); await p.clock.runFor(300);
     assert.deepEqual(await block(p, 'b5').then(e => [e.start, e.ende]), ['17:30', '19:30']);
     [, y, r] = await mitte(p, '[data-block=b5]'); x = r.x + 5;
-    await f.ab(x, y); await f.zu(x + std, y, [x, y]); await f.auf(x + std, y);
+    await f.ab(x, y); await f.zu(x + std, y, [x, y]); await f.auf(x + std, y); await p.clock.runFor(300);
     assert.deepEqual(await block(p, 'b5').then(e => [e.start, e.ende]), ['18:30', '19:30']);
     // nie kürzer als 15 Minuten
     [, y, r] = await mitte(p, '[data-block=b5]'); x = r.x + r.width + 4;
-    await f.ab(x, y); await f.zu(x - std * 4, y, [x, y]); await f.auf(x - std * 4, y);
+    await f.ab(x, y); await f.zu(x - std * 4, y, [x, y]); await f.auf(x - std * 4, y); await p.clock.runFor(300);
     assert.deepEqual(await block(p, 'b5').then(e => [e.start, e.ende]), ['18:30', '18:45']);
     return p;
   });
 }
+test('Plan: einmal tippen leuchtet, daneben hebt auf, zwei langsame Tipps öffnen nichts', async () => {
+  const p = await oeffne({ touch: true }), f = await finger(p), [x, y] = await mitte(p, '[data-block=b4]'), an = () => p.locator('.gewaehlt').count(), s = await p.locator('.pspur').first().boundingBox();
+  await waehle(p, f, x, y); assert.equal(await an(), 1); assert.match(await p.locator('.gewaehlt').evaluate(e => getComputedStyle(e).boxShadow), /px/); assert.ok(await p.locator('.gewaehlt .griff').first().isVisible());
+  await waehle(p, f, x, y); assert.equal(await an(), 1); assert.equal(await p.locator('.schleier').count(), 0);
+  await p.touchscreen.tap(s.x + s.width * .57, s.y + s.height / 2); await p.clock.runFor(400);
+  assert.equal(await an(), 0); assert.equal(await p.locator('.schleier').count(), 0, 'legt dabei keinen Block an');
+  await waehle(p, f, x, y); await p.locator('#wetter .titel').tap(); assert.equal(await an(), 0, 'auch außerhalb');
+  await p.locator('.schleier').count() && await p.keyboard.press('Escape');
+  return p;
+});
+test('Flüssig: Ziehen, Länge und Wischen setzen das Layout nie neu', async () => {
+  const p = await oeffne({ touch: true, daten: daten() }), f = await finger(p), c = await p.context().newCDPSession(p), std = await proStunde(p);
+  await c.send('Performance.enable');
+  const zahl = async () => Object.fromEntries((await c.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value])).LayoutCount;
+  // Zehn Bewegungen mit je einem Bild. Der Text der Blase darf sich ändern, sonst nichts.
+  const miss = async (von, bis, was) => {
+    await f.ab(...von); await f.zu(von[0] + (bis[0] - von[0]) * .2, von[1] + (bis[1] - von[1]) * .2, von, 3); await p.clock.runFor(40);
+    const n0 = await zahl(), start = [von[0] + (bis[0] - von[0]) * .2, von[1] + (bis[1] - von[1]) * .2];
+    let blasen = 0, text = '';
+    for (let i = 1; i <= 10; i++) { await f.zu(start[0] + (bis[0] - start[0]) * i / 10, start[1] + (bis[1] - start[1]) * i / 10, start, 1); await p.clock.runFor(17); const n = await p.locator('.pblase').count() ? await p.locator('.pblase').textContent() : ''; if (n !== text) { text = n; blasen++; } }
+    const n = await zahl() - n0;
+    assert.ok(n <= blasen + 1, `${was}: ${n} Layouts bei 10 Bildern (${blasen} neue Uhrzeiten)`);
+    // scharf: nur ganze Bildpunkte
+    const v = await p.evaluate(() => [...document.querySelectorAll('.zieht,.gewischt,.pblase')].map(e => new DOMMatrix(getComputedStyle(e).transform)).flatMap(m => [m.e, m.f]));
+    if (was === 'Wischen') assert.ok(v.length && v.every(x => Number.isInteger(x)), was + ' liegt auf halben Pixeln: ' + v);
+    await f.auf(); await p.clock.runFor(600);
+  };
+  let [x, y, r] = await mitte(p, '[data-block=b4]');
+  await waehle(p, f, x, y); await miss([x, y], [x + std * .4, y], 'Ziehen');
+  [x, y, r] = await mitte(p, '[data-block=b4]'); await miss([r.x + r.width + 4, y], [r.x + r.width + 4 + std * .4, y], 'Länge');
+  [x, y] = await mitte(p, '#schule .klausur'); await miss([x, y], [x - 60.7, y], 'Wischen');
+  return p;
+});
 test('Plan: kurzes Wischen verschiebt nichts, Ränder des Tages halten', async () => {
   const p = await oeffne({ touch: true }), f = await finger(p), std = await proStunde(p);
   const [x, y] = await mitte(p, '[data-block=b4]');
   await f.ab(x, y); await p.clock.runFor(80); await f.zu(x + std * 2, y, [x, y]); await f.auf();
   assert.equal((await block(p, 'b4')).start, '14:00');
-  await f.ab(x, y); await p.clock.runFor(350); await f.zu(20, y, [x, y]); await f.auf();
+  await waehle(p, f, x, y); await f.ab(x, y); await f.zu(20, y, [x, y]); await f.auf(); await p.clock.runFor(300);
   assert.equal((await block(p, 'b4')).start, '08:00');
   const [x2, y2] = await mitte(p, '[data-block=b6]');
-  await f.ab(x2, y2); await p.clock.runFor(350); await f.zu(1360, y2, [x2, y2]); await f.auf();
+  await waehle(p, f, x2, y2); await f.ab(x2, y2); await f.zu(1360, y2, [x2, y2]); await f.auf();
   assert.deepEqual(await block(p, 'b6').then(e => [e.start, e.ende]), ['21:00', '23:00']);
   return p;
 });
-test('Plan: antippen öffnet Details, ändern, löschen, rückgängig', async () => {
-  const p = await oeffne({ touch: true });
-  await p.locator('[data-block=b4]').tap(); await p.clock.runFor(400);
+test('Plan: Doppeltipp öffnet Details, ändern, löschen, rückgängig', async () => {
+  const p = await oeffne({ touch: true }), f = await finger(p), zwei = async () => { const [x, y] = await mitte(p, '[data-block=b4]'); await doppelt(p, f, x, y); };
+  await zwei();
   assert.equal(await p.locator('.blatt [name=titel]').inputValue(), 'Block Vier');
   await p.locator('.blatt [name=titel]').fill('Neu benannt'); await p.locator('.blatt [name=ende]').fill('16:00');
   await p.locator('.blatt [data-farbe=rot]').tap(); await p.locator('.blatt .knopf.blau').tap(); await p.clock.runFor(400);
   assert.deepEqual(await block(p, 'b4').then(e => [e.titel, e.ende, e.farbe]), ['Neu benannt', '16:00', 'rot']);
-  await p.locator('[data-block=b4]').tap(); await p.clock.runFor(400);
+  await zwei();
   await p.locator('.blatt [data-weg]').tap(); await p.clock.runFor(400);
   assert.equal(await block(p, 'b4'), undefined);
   await p.locator('#meldung button').tap();
@@ -157,7 +198,7 @@ test('Plan auf dem iPad hochkant: ziehen ohne dass die Seite scrollt', async () 
   const p = await oeffne({ groesse: [820, 1180], touch: true }), f = await finger(p);
   await p.locator('#plan').scrollIntoViewIfNeeded();
   const [x, y] = await mitte(p, '[data-block=b2]'), planY = () => p.evaluate(() => Math.round(document.querySelector('#plan').getBoundingClientRect().top)), y0 = await planY(), roll = () => p.evaluate(() => document.querySelector('.prollen').scrollLeft), r0 = await roll();
-  await f.ab(x, y); await p.clock.runFor(350); await f.zu(x + 40, y + 60, [x, y]); await f.auf();
+  await waehle(p, f, x, y); await f.ab(x, y); await f.zu(x + 40, y + 60, [x, y]); await f.auf(); await p.clock.runFor(300);
   assert.equal(await planY(), y0, 'Tagesplan bleibt unter dem Finger stehen');
   const e = await block(p, 'b2');
   assert.deepEqual([e.datum, e.start], [MORGEN, '11:30']);
@@ -535,15 +576,16 @@ for (const [art, name, feld, id, zeile, fenster, inListe] of ARTEN) for (const [
     // kurz wischen: Knopf bleibt stehen, Tipp daneben schließt nur
     await wische(p, f, await ein(), 60);
     assert.equal(await p.locator('.wischweg').textContent(), 'Löschen');
-    const k = await p.locator('.wischweg').boundingBox();
+    const k = await p.locator('.wischweg span').boundingBox();
     assert.ok(k.width > 70 && k.width < 90, 'Knopfbreite ' + k.width);
+    const zl = await p.locator(await ein()).first().boundingBox(); assert.ok(Math.abs(k.y + k.height / 2 - zl.y - zl.height / 2) < 4 && Math.abs(k.x - zl.x - zl.width - 4) < 3, 'Knopf liegt neben seiner Zeile');
     const fe = await p.locator('.schleier').count();
     await p.touchscreen.tap(...(sel === zeile ? [k.x - 30, k.y + k.height / 2] : [k.x - 60, k.y + k.height / 2])); await p.clock.runFor(400);
     assert.equal(await p.locator('.wischweg').count(), 0, 'Knopf wieder zu');
     assert.equal(await p.locator('.schleier').count(), fe, 'Tipp hat nichts geöffnet');
     assert.deepEqual((await l()).map(ohne), vorher.map(ohne), 'nichts verändert');
     // Knopf antippen löscht
-    await wische(p, f, await ein(), 60); await p.locator('.wischweg').tap(); await p.clock.runFor(400);
+    await wische(p, f, await ein(), 60); await p.locator('.wischweg span').tap(); await p.clock.runFor(400);
     assert.equal((await l()).length, vorher.length - 1);
     assert.match(await p.locator('#meldung.da').textContent(), /^Gelöscht\s*Rückgängig$/);
     await p.locator('#meldung button').tap(); await p.clock.runFor(300);
@@ -603,18 +645,16 @@ test('Löschen: nach rechts, senkrecht und halb zurück löscht nichts', async (
   assert.ok(!(await datei(p, 'todos')).todos.find(t => t.id === 'd2').erledigt, 'nicht aus Versehen abgehakt');
   return p;
 });
-test('Löschen im Plan: Menü beim Stillhalten, losziehen verschiebt trotzdem', async () => {
+test('Löschen im Plan: Menü beim Stillhalten, ausgewählt losziehen verschiebt trotzdem', async () => {
   const p = await oeffne({ touch: true }), f = await finger(p), std = await proStunde(p), [x, y] = await mitte(p, '[data-block=b4]');
-  await f.ab(x, y); await p.clock.runFor(900);
-  assert.equal(await p.locator('.menue').count(), 1);
-  await f.zu(x + std, y, [x, y]); assert.equal(await p.locator('.menue').count(), 0, 'Menü geht beim Ziehen zu');
-  await f.auf(); assert.equal((await block(p, 'b4')).start, '15:00');
-  // kurz halten und loslassen öffnet es auch
-  const [x2, y2] = await mitte(p, '[data-block=b4]');
-  await f.ab(x2, y2); await p.clock.runFor(350); await f.auf(); await p.clock.runFor(300);
+  await f.ab(x, y); await p.clock.runFor(600); await f.auf(); await p.clock.runFor(300);
   assert.deepEqual(await p.locator('.menue button').allTextContents(), ['Bearbeiten', 'Erledigt ✓', 'Löschen']);
   await p.touchscreen.tap(20, 20); await p.clock.runFor(100);
-  assert.equal(await p.locator('.menue').count(), 0); assert.equal((await block(p, 'b4')).start, '15:00');
+  assert.equal(await p.locator('.menue').count(), 0); assert.equal((await block(p, 'b4')).start, '14:00');
+  if (!await p.locator('.gewaehlt').count()) await waehle(p, f, x, y);
+  await f.ab(x, y); await p.clock.runFor(600); assert.equal(await p.locator('.menue').count(), 1);
+  await f.zu(x + std, y, [x, y]); assert.equal(await p.locator('.menue').count(), 0, 'Menü geht beim Ziehen zu');
+  await f.auf(); assert.equal((await block(p, 'b4')).start, '15:00');
   return p;
 });
 test('Löschen im Plan (iPad hochkant): wischen auf Block löscht, daneben rollt der Plan', async () => {
@@ -632,7 +672,7 @@ test('Löschen im Plan (iPad hochkant): wischen auf Block löscht, daneben rollt
 test('Löschen mit der Maus: ziehen, Rechtsklick, Woche', async () => {
   const p = await oeffne(), [x, y] = await mitte(p, '#projekte .projekt[data-id=p1]');
   await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x - 60, y, { steps: 6 }); await p.mouse.up(); await p.clock.runFor(300);
-  await p.click('.wischweg'); await p.clock.runFor(400);
+  await p.click('.wischweg span'); await p.clock.runFor(400);
   assert.equal(await p.locator('.projekt[data-id=p1]').count(), 0);
   await p.click('[data-block=b4]', { button: 'right' }); await p.clock.runFor(300);
   await p.click('.menue button.rot'); assert.equal(await block(p, 'b4'), undefined);
@@ -882,7 +922,7 @@ test('Lernblock im Tagesplan: eigene Farbe, verschieben, Menü, Formular behält
   const p = await oeffne({ touch: true }), f = await finger(p), h = await proStunde(p);
   assert.equal(await p.locator('[data-block=l1]').evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(95, 227, 208)');
   const [x, y] = await mitte(p, '[data-block=l1]');
-  await f.ab(x, y); await p.clock.runFor(330); await f.zu(x + h, y, [x, y]); await f.auf(); await p.clock.runFor(300);
+  await waehle(p, f, x, y); await f.ab(x, y); await f.zu(x + h, y, [x, y]); await f.auf(); await p.clock.runFor(300);
   const l1 = await block(p, 'l1'); assert.deepEqual([l1.start, l1.ende, l1.art, l1.klausur], ['15:00', '16:00', 'lernen', 'k1']); assert.equal(l1.farbe, undefined); assert.equal(l1.fest, true, 'selbst verschoben = bleibt beim Neuverteilen');
   const [x2, y2] = await mitte(p, '[data-block=l1]');
   await f.ab(x2, y2); await p.clock.runFor(900); await f.auf(); await p.clock.runFor(300);
@@ -996,7 +1036,7 @@ test('Pool bearbeiten: neu, ändern, wischen, rückgängig, Lernzeiten einstelle
   await p.fill('[name=titel]', 'Neues Thema'); await p.fill('[name=minuten]', '2'); await p.locator('.blatt').last().locator('.knopf.blau').tap(); assert.match(await p.locator('[data-fehler]').last().textContent(), /5 bis 600/);
   await p.fill('[name=minuten]', '40'); await p.locator('.blatt').last().locator('.knopf.blau').tap(); await lauf(p);
   assert.deepEqual((await A()).map(a => [a.titel, a.minuten]), [['Thema a', 30], ['Neues Thema', 40]]);
-  await wische(p, f, '.blatt [data-pool=a]', 120); await p.locator('.wischweg').tap(); await lauf(p); assert.equal((await A()).length, 1);
+  await wische(p, f, '.blatt [data-pool=a]', 120); await p.locator('.wischweg span').tap(); await lauf(p); assert.equal((await A()).length, 1);
   await p.locator('#meldung button').tap(); await lauf(p); assert.equal((await A()).length, 2);
   await p.locator('.blatt [data-zu]').tap(); await lauf(p);
   await p.locator('[data-akt=lernVerteilen]').tap(); await lauf(p); await p.locator('[data-zeiten]').tap(); await lauf(p);
@@ -1073,9 +1113,9 @@ test('Tagesplan: 15-Min-Block ist ein farbiger Strich, lässt sich antippen und 
   const p = await oeffne({ groesse: [1180, 820], rand: IPAD, touch: true, daten: d }), f = await finger(p), b = p.locator('#plan [data-block=kurz]');
   const s = await b.evaluate(e => { const v = getComputedStyle(e, '::before'); return [getComputedStyle(e).backgroundColor, v.backgroundColor, parseFloat(v.width), e.querySelector('b').textContent]; });
   assert.deepEqual([s[0], s[1], s[2] >= 3 && s[2] <= 6], ['rgba(0, 0, 0, 0)', 'rgb(174, 174, 178)', true]); assert.match(s[3], /^Anruf/);
-  await b.tap(); assert.equal(await p.locator('.blatt h2').textContent(), 'Block'); await p.keyboard.press('Escape'); await p.clock.runFor(400);
+  { const [x, y] = await mitte(p, '#plan [data-block=kurz]'); await doppelt(p, f, x, y); } assert.equal(await p.locator('.blatt h2').textContent(), 'Block'); await p.keyboard.press('Escape'); await p.clock.runFor(400);
   const [x, y] = await mitte(p, '#plan [data-block=kurz]'), std = (await p.locator('.pspur').first().boundingBox()).width / 15;
-  await f.ab(x, y); await p.clock.runFor(600); await f.zu(x + std, y, [x, y]); await f.auf(); await p.clock.runFor(400);
+  await waehle(p, f, x, y); await f.ab(x, y); await f.zu(x + std, y, [x, y]); await f.auf(); await p.clock.runFor(400);
   assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['sz.daten.plan']).bloecke.map(b => [b.start, b.ende])), [['16:00', '16:15']]);
   return p;
 });
@@ -1129,15 +1169,15 @@ test('iPhone: Reihenfolge, kompakter Kopf, Leiste springt', async () => {
   await tippe('heute'); assert.equal(await p.evaluate(() => document.querySelector('#raster').scrollTop), 0); assert.deepEqual(await an(), ['Heute']);
   return p;
 });
-test('iPhone-Plan: halten und ziehen verschiebt im 15-Min-Raster, Seite bleibt stehen', async () => {
+test('iPhone-Plan: antippen und ziehen verschiebt im 15-Min-Raster, Seite bleibt stehen', async () => {
   const p = await amTelefon(), f = await finger(p), roll = () => p.evaluate(() => document.querySelector('#raster').scrollTop);
   await p.locator('[data-tab=plan]').tap(); await p.waitForTimeout(700);
   const std = (await p.locator('.pspur').boundingBox()).height / 15; assert.equal(std, 56);
   const [x, y] = await mitte(p, '[data-block=b4]'), r0 = await roll();
-  await f.ab(x, y); await p.clock.runFor(350); assert.ok(await p.locator('[data-block=b4].zieht').count());
-  await f.zu(x + 30, y + std * 1.3, [x, y]); assert.equal(await p.locator('.pblase').textContent(), '15:15–16:45'); await f.auf();
+  await waehle(p, f, x, y); await f.ab(x, y); await f.zu(x + 30, y + std * 1.3, [x, y]); await p.clock.runFor(40); assert.ok(await p.locator('[data-block=b4].zieht').count()); assert.equal(await p.locator('.pblase').textContent(), '15:15–16:45'); await f.auf();
   assert.deepEqual(await block(p, 'b4').then(e => [e.datum, e.start, e.ende]), [HEUTE, '15:15', '16:45']); assert.equal(await roll(), r0);
-  // Ohne Halten rollt dieselbe Bewegung die Seite
+  // Nicht ausgewählt rollt dieselbe Bewegung die Seite
+  await p.clock.runFor(300); await p.touchscreen.tap(20, 30); await p.clock.runFor(300); assert.equal(await p.locator('.gewaehlt').count(), 0); if (await p.locator('.schleier').count()) { await p.keyboard.press('Escape'); await p.clock.runFor(400); }
   const [x1, y1] = await mitte(p, '[data-block=b4]');
   await zuegig(p, async () => { await f.ab(x1, y1); await f.zu(x1, y1 - 120, [x1, y1], 10); await f.auf(); }); await p.waitForTimeout(300);
   assert.ok(await roll() > r0 + 60, 'rollt'); assert.equal((await block(p, 'b4')).start, '15:15');
@@ -1148,11 +1188,11 @@ test('iPhone-Plan: Länge am unteren Rand, auch kurze Blöcke', async () => {
   const p = await amTelefon({ daten: d }), f = await finger(p), roll = () => p.evaluate(() => document.querySelector('#raster').scrollTop);
   await p.locator('[data-tab=plan]').tap(); await p.waitForTimeout(700);
   const r = await p.locator('[data-block=b4]').boundingBox(), x = r.x + r.width / 2, y = r.y + r.height - 3, r0 = await roll();
+  await waehle(p, f, x, y - 30);
   await f.ab(x, y); await f.zu(x, y - 28, [x, y]); await f.auf();
   assert.deepEqual(await block(p, 'b4').then(e => [e.start, e.ende]), ['14:00', '15:00']); assert.equal(await roll(), r0);
-  // 15 Minuten: erst halten (wählt aus), dann am Griff ziehen
   const [a, b] = await mitte(p, '[data-block=kurz]');
-  await f.ab(a, b); await p.clock.runFor(350); await f.zu(a, b + 14, [a, b]); await f.auf(); await p.clock.runFor(100);
+  await waehle(p, f, a, b); await f.ab(a, b); await f.zu(a, b + 14, [a, b]); await f.auf(); await p.clock.runFor(300);
   assert.equal((await block(p, 'kurz')).start, '16:15');
   const k = await p.locator('[data-block=kurz]').boundingBox(), ky = k.y + k.height + 6;
   await f.ab(a, ky); await f.zu(a, ky + 42, [a, ky]); await f.auf();
@@ -1163,7 +1203,7 @@ test('iPhone-Plan: am Bildschirmrand rollt der Tag beim Ziehen mit, Tagesende h�
   const p = await amTelefon(), f = await finger(p);
   await p.locator('[data-tab=plan]').tap(); await p.waitForTimeout(700);
   const [x, y] = await mitte(p, '[data-block=b4]');
-  await f.ab(x, y); await p.clock.runFor(350); await f.zu(x, 750, [x, y]);
+  await waehle(p, f, x, y); await f.ab(x, y); await f.zu(x, 750, [x, y]);
   for (let i = 0; i < 60; i++) await p.clock.runFor(32);
   const m = await p.evaluate(() => { const r = document.querySelector('#raster').getBoundingClientRect(), b = document.querySelector('[data-block=b4]').getBoundingClientRect(); return b.top < r.bottom && b.bottom > r.top; });
   assert.ok(m, 'Block bleibt im Bild');

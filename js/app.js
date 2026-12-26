@@ -5,6 +5,7 @@ import { beiAenderung } from './speicher.js';
 import { tag } from './zeit.js';
 import { starteSync, beiZustand } from './sync.js';
 import { beiGesundheit } from './gesundheit.js';
+import { laeuft, spaeter } from './geste.js';
 import { istOffen, meldung } from './blatt.js';
 import { zeichneFuss } from './einstellungen.js';
 import { raeumeAuf } from './pool.js';
@@ -27,8 +28,11 @@ import * as wetter from './kacheln/wetter.js';
 
 const KACHELN = { kopf, schritt, termine, todos, plan, projekte, schule, gym, gewohnheiten, inbox, zentrale, wetter };
 
-/** Eine kaputte Kachel darf nie die anderen mitreißen. */
+/** Eine kaputte Kachel darf nie die anderen mitreißen. Während einer Geste wird gesammelt und danach gezeichnet. */
+const wartet = new Set();
+const holeNach = () => { const l = [...wartet]; wartet.clear(); l.forEach(zeichne); };
 function zeichne(name) {
+  if (laeuft()) { wartet.add(name); return void spaeter(holeNach); }
   try { KACHELN[name].zeichne(); }
   catch (e) { console.error(`Kachel ${name}`, e); }
 }

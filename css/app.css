@@ -156,32 +156,43 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .block.strich::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:.3125rem;margin-left:-.15625rem;border-radius:.1875rem;background:var(--f)}
 .block.strich.gewaehlt,.block.strich.zieht{background:rgba(44,44,46,.9)!important}
 .block.erledigt{opacity:.45}
-.block.gewaehlt{box-shadow:0 0 0 .125rem #fff,0 .5rem 1.25rem rgba(0,0,0,.5);transform:translateY(-.125rem);z-index:3}
-.block.zieht{transform:translateY(-.1875rem) scale(1.03);z-index:5;cursor:grabbing;transition:transform .2s var(--weich),left .09s linear,width .09s linear}
-.gewaehlt.block:not(.mini):not(.eng):not(.lane),.block.zieht:not(.mini):not(.eng):not(.lane){padding-left:.6875rem}
-.block.laenge{transform:translateY(-.125rem)}
+/* Ausgewählt: leuchtet in der eigenen Farbe, Griffe an den Rändern */
+.block.gewaehlt{z-index:5;touch-action:none;box-shadow:0 0 0 .125rem color-mix(in srgb,var(--f) 45%,#fff),0 0 1.25rem .25rem color-mix(in srgb,var(--f) 75%,transparent)}
+.block.zieht{z-index:7;cursor:grabbing;transition:none;will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.block.laenge{background:none!important;box-shadow:none}.block.laenge::before{display:none}
+.block>b,.block>small{position:relative}.block.ohne>b:not([class*=neben]),.block.ohne>small{opacity:0}
+.dehn,.dehn i{position:absolute;top:0;bottom:0}.dehn{left:0;right:0}
+.dehn i{background:var(--v);width:var(--e);will-change:transform}
+.dehn i:nth-child(1){left:0;border-radius:var(--e) 0 0 var(--e)}.dehn i:nth-child(2){left:calc(var(--e) - .5px);width:100px;transform-origin:0 0}.dehn i:nth-child(3){right:0;border-radius:0 var(--e) var(--e) 0}
+.dehn.senkrecht i{left:0;right:0;width:auto;height:var(--e)}
+.dehn.senkrecht i:nth-child(1){bottom:auto;border-radius:var(--e) var(--e) 0 0}.dehn.senkrecht i:nth-child(2){top:calc(var(--e) - .5px);bottom:auto;height:100px}.dehn.senkrecht i:nth-child(3){top:auto;border-radius:0 0 var(--e) var(--e)}
+/* Hier landet der Block */
+.landung{position:absolute;z-index:1;background:rgba(255,255,255,.12);pointer-events:none;opacity:0;transform-origin:0 0;will-change:transform}
 .griff{position:absolute;top:-.1875rem;bottom:-.1875rem;width:.875rem;cursor:ew-resize;touch-action:none}
 .griff.l{left:0}.griff.r{right:0}
 .griff::before{content:"";position:absolute;top:50%;width:.1875rem;height:1rem;margin-top:-.5rem;border-radius:.125rem;background:currentColor;opacity:0;transition:opacity .2s}
 .griff.l::before{left:.1875rem}.griff.r::before{right:.1875rem}
-.gewaehlt .griff::before{opacity:.45}
-.gewaehlt .griff{width:2.125rem}.gewaehlt .griff.l{left:-1.375rem}.gewaehlt .griff.r{right:-1.375rem}
-.gewaehlt .griff.l::before{left:1.5625rem}.gewaehlt .griff.r::before{right:1.5625rem}
-@media (hover:hover){.block:hover .griff::before{opacity:.35}}
+.block:not(.gewaehlt) .griff{display:none}
+/* Griffe wie bei der Textauswahl in iOS: weiße Punkte auf den Rändern, große Tippfläche nach außen */
+.gewaehlt .griff{width:2.5rem;top:-.5rem;bottom:-.5rem}.gewaehlt .griff.l{left:-1.875rem}.gewaehlt .griff.r{right:-1.875rem}
+.gewaehlt .griff::before{opacity:1;width:.6875rem;height:.6875rem;margin-top:-.34375rem;border-radius:99px;background:#fff;box-shadow:0 .0625rem .25rem rgba(0,0,0,.5)}
+.gewaehlt .griff.l::before{left:1.53125rem}.gewaehlt .griff.r::before{right:1.53125rem}
+.gewaehlt.mini .griff.l{left:-2.4375rem}.gewaehlt.mini .griff.r{right:-2.4375rem}.gewaehlt.mini .griff.l::before{left:1.8125rem}.gewaehlt.mini .griff.r::before{right:1.8125rem}
 .jetzt{position:absolute;top:.75rem;height:2.875rem;width:.125rem;margin-left:-1px;background:var(--rot);border-radius:.125rem;pointer-events:none;z-index:4}
 .jetzt::before{content:"";position:absolute;top:-.1875rem;left:-.1875rem;width:.5rem;height:.5rem;border-radius:.5625rem;background:var(--rot)}
-.pblase{position:absolute;z-index:9;transform:translate(-50%,-100%);background:#fff;color:#000;font-weight:700;font-size:1.0625rem;padding:.3125rem .75rem;border-radius:.75rem;white-space:nowrap;pointer-events:none;box-shadow:0 .5rem 1.5rem rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+.pblase{position:absolute;z-index:9;left:0;top:0;will-change:transform;background:#fff;color:#000;font-weight:700;font-size:1.0625rem;padding:.3125rem .75rem;border-radius:.75rem;white-space:nowrap;pointer-events:none;box-shadow:0 .5rem 1.5rem rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
 
 /* ── Nach links wischen = löschen ───────────────────── */
 [data-wisch],.block{touch-action:pan-y}
-.gewischt{position:relative;z-index:1;will-change:transform}
+.gewischt{position:relative;z-index:1;transition:none;will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.wischfeld{overflow:hidden;overflow:clip}   /* was nach links hinausfährt, bleibt in der Liste */
 .block.gewischt{position:absolute;z-index:6;box-shadow:0 .375rem 1rem rgba(0,0,0,.4)}
-.gleitet{transition:transform .24s var(--weich),clip-path .24s var(--weich),width .24s var(--weich),opacity .18s!important}
-.wischweg{position:absolute;z-index:2;width:0;background:var(--rot);color:#fff;font-size:max(12px,var(--t12));font-weight:600;border-radius:.5rem;display:grid;place-items:center;white-space:nowrap;touch-action:none}
-.wischweg::after{content:"";position:absolute;inset:-.625rem 0}
-.gzl~.wischweg{border-radius:0;font-size:15px}
-.pspur .wischweg{z-index:6;border-radius:.5625rem}
-.wischweg.voll{justify-items:start;padding-left:1rem}
+.gleitet{transition:transform .24s var(--weich),opacity .18s!important}
+.wischhuelle{position:absolute;z-index:2;overflow:hidden;overflow:clip;pointer-events:none}
+.wischweg{position:absolute;inset:0;left:calc(100% + 4px);width:100%;padding-left:0;background:var(--rot);color:#fff;font-size:max(12px,var(--t12));font-weight:600;border-radius:.5rem;white-space:nowrap;touch-action:none;pointer-events:auto;transition:none;will-change:transform}
+.wischweg:active{opacity:1}.wischweg span{display:block;width:80px;text-align:center}
+.gzl~.wischhuelle .wischweg{border-radius:0;font-size:15px}
+.pspur .wischhuelle{z-index:6}.pspur .wischweg{border-radius:.5625rem}
 
 /* ── Projekte ───────────────────────────────────────── */
 #projekte{gap:.125rem}#projekte .kopfzeile{height:1.25rem}
@@ -536,15 +547,13 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .block.hoch.eng{display:flex;align-items:center;gap:.5rem;padding:0 .625rem}
   .block.hoch.eng b{font-size:.8125rem;min-width:0}.block.hoch.eng small{flex:none;letter-spacing:0}
   .block.hoch.mini b{font-size:.6875rem;line-height:.75rem}
-  .block.hoch.gewaehlt,.block.hoch.zieht{padding-left:.625rem;transform:none}
-  .block.hoch.zieht{transform:scale(1.02);transition:transform .2s var(--weich),top .09s linear,height .09s linear}.block.hoch.laenge{transform:none}
-  /* Griff unten in der Mitte. Nur dort zieht man sofort, sonst rollt die Seite. */
-  .griff.u,.gewaehlt .griff.u{top:auto;left:50%;right:auto;bottom:-.25rem;width:4rem;height:1rem;margin-left:-2rem;cursor:ns-resize}
-  .griff.u::before,.gewaehlt .griff.u::before{left:50%;top:auto;bottom:.4375rem;margin:0 0 0 -.75rem;width:1.5rem;height:.1875rem;opacity:.4}
-  .gewaehlt .griff.u{bottom:-1rem;height:1.875rem;width:6rem;margin-left:-3rem}
-  .gewaehlt .griff.u::before{bottom:1.1875rem;opacity:.75}
-  .block.hoch.mini:not(.gewaehlt) .griff,.block.hoch.lane .griff::before{display:none}.block.hoch.eng .griff::before{bottom:.3125rem}
+  /* Griff unten in der Mitte, sobald der Block ausgewählt ist */
+  .gewaehlt .griff.u{top:auto;left:50%;right:auto;bottom:-1.75rem;height:2.25rem;width:6rem;margin-left:-3rem;cursor:ns-resize}
+  .gewaehlt .griff.u::before{left:50%;top:.15625rem;margin:0 0 0 -.34375rem}
   .block.hoch.lane .griff{width:100%;left:0;margin:0}
+  /* 15 Minuten sind nur ein Fingerstrich hoch: Der Griff liegt ganz darunter, angefasst wird auch darüber */
+  .block.hoch.mini.gewaehlt .griff.u{bottom:-2.125rem;height:2.125rem}.block.hoch.mini.gewaehlt .griff.u::before{top:-.25rem}
+  .block.hoch.mini.gewaehlt::after{content:"";position:absolute;inset:-1.125rem 0 0}
   .hoch .jetzt{left:var(--links);right:0;top:0;width:auto;height:.125rem;margin:-1px 0 0}
   .hoch .jetzt::before{left:-.25rem;top:-.1875rem}
   .hoch .jetzt b{position:absolute;right:calc(100% + .3125rem);top:-.5rem;background:var(--rot);border-radius:.375rem;padding:0 .25rem;font-size:.6875rem;line-height:1.0625rem;font-variant-numeric:tabular-nums}

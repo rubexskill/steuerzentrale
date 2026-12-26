@@ -1,5 +1,5 @@
 // Tagesplan: zwei Zeilen (iPad) oder ein Tag als senkrechte Zeitleiste (iPhone, schmal.matches).
-// Halten & ziehen verschiebt, am Rand ziehen ändert die Länge.
+// Antippen wählt aus, dann ziehen oder an den Griffen die Länge ändern. Doppeltipp öffnet.
 import { html, roh, zeige, $, $$, klemme, vibriere, schmal } from '../hilfe.js';
 import { hole, speichere, aendere } from '../speicher.js';
 import { tag, plusTage, inMinuten, alsZeit, kurzZeit, jetztMinuten, uhr, istTag, TAGE_LANG, datumVon } from '../zeit.js';
@@ -12,11 +12,12 @@ import { schrittInfo, blockUm, istLernen } from '../lernen.js';
 import { lage as lernLage } from '../pool.js';
 import { klausurBlatt, oeffneBlock } from '../klausur.js';
 import { vorlageFuer } from '../vorlage.js';
+import { px, proBild, beginnt, endet } from '../geste.js';
 
 export const dateien = ['plan', 'einstellungen', 'termine', 'schule'];
 export const VON = 8 * 60, BIS = 23 * 60, RASTER = 15;
 const SPANNE = BIS - VON;
-const HALTEN_MS = 300, MENUE_MS = 450;   // halten hebt an; weiter stillhalten öffnet das Menü
+const HALTEN_MS = 480;                  // stillhalten öffnet das Menü
 
 /** Einen Block von Hand verschieben. Lernblöcke merken sich das (`fest`), dann lässt sie das Neuverteilen in Ruhe. */
 const verschiebe = (id, teil) => { const b = hole('plan').bloecke.find(x => x.id === id); return b && aendere('plan', 'bloecke', id, { ...teil, ...(istLernen(b) && { fest: true }) }); };
@@ -126,7 +127,7 @@ function blockHoch({ b, a, e, spur, spuren }) {
   const breite = `;left:calc(100% * ${spur} / ${spuren});width:calc(100% / ${spuren} - 2px)`;
   const klasse = ['block', 'hoch', spuren > 1 && 'lane', min < 45 && 'eng', min < 30 && 'mini', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
   const zeit = min >= 45 || (min >= 30 && spuren < 2) ? html`<small>${spanne(a, e)}</small>` : '';
-  return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lageHoch(a, e)}${roh(breite)};background:${f.f};color:${f.t}"><b>${b.titel}</b>${zeit}<span class="griff u" data-griff="r"></span></div>`;
+  return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lageHoch(a, e)}${roh(breite)};--f:${punkt(blockFarbe(b))};background:${f.f};color:${f.t}"><b>${b.titel}</b>${zeit}<span class="griff u" data-griff="r"></span></div>`;
 }
 
 function block({ b, a, e, spur, spuren, name }) {
@@ -153,7 +154,7 @@ export function zeichne() {
   if (schmal.matches) return zeichneHoch(bloecke, stoss);
   const el = $('#plan'), rollen = $('.prollen', el)?.scrollLeft;
   const stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i);
-  const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p>${stoss.length ? stossKnopf(stoss.length) : html`<span class="tipps eine">Halten &amp; ziehen = verschieben · Rand ziehen = Länge · 15-Min-Raster</span>`}</div>
+  const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p>${stoss.length ? stossKnopf(stoss.length) : html`<span class="tipps eine">Antippen, dann ziehen · Doppeltipp = bearbeiten</span>`}</div>
     <div class="reiter"><button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
     <div class="prollen"><div class="pfeld">
       <div class="pstunden" aria-hidden="true">${stunden.slice(0, -1).map(i => html`<span style="left:${pct(i * 60)}">${i + VON / 60}:00</span>`)}</div>
@@ -206,8 +207,12 @@ schmal.addEventListener?.('change', () => { if (zug) ende(null, true); gewaehlt 
 aktionen.planTag = el => { versatz = Number(el.dataset.n); gewaehlt = null; zeichne(); };
 
 // ── Gesten ───────────────────────────────────────────────
+// Antippen wählt aus (leuchtet), dann ziehen oder an den Griffen die Länge ändern. Doppeltipp öffnet, daneben tippen hebt auf.
+// Während des Ziehens ändern sich nur transform und die Zahl in der Blase. Gemessen wird einmal am Anfang, gespeichert beim Loslassen.
 const feld = $('#plan');
 const el = id => $(`[data-block="${CSS.escape(id)}"]`, feld);
+const DOPPEL_MS = 380;
+let tipp = null;        // letzter Tipp auf einen Block, für den Doppeltipp
 
 function waehle(id) {
   gewaehlt = id;
@@ -218,167 +223,195 @@ feld.addEventListener('pointerdown', e => {
   if (!e.isPrimary || e.button || zug || schliesstNur() || e.target.closest('.wischweg')) return;
   const b = e.target.closest('[data-block]'), spur = e.target.closest('.pspur');
   if (!b && !spur) { if (gewaehlt && !e.target.closest('button')) waehle(null); return; }
-  if (!b) { zug = { art: 'tippen', x: e.clientX, y: e.clientY, spur, pid: e.pointerId }; return; }
+  if (!b) { zug = { art: 'tippen', x: e.clientX, y: e.clientY, spur, pid: e.pointerId, ziel: e.target }; return; }
   const daten = hole('plan').bloecke.find(x => x.id === b.dataset.block);
   if (!daten) return;
-  const hoch = schmal.matches, breite = b.offsetWidth, griff = e.target.closest('[data-griff]')?.dataset.griff;
-  // Bei schmalen, nicht gewählten Blöcken würden die Griffe alles bedecken – dort zählt das Tippen als Mitte.
-  const darf = griff && (gewaehlt === daten.id || (hoch ? b.offsetHeight >= 24 : breite >= 48));
+  const frei = gewaehlt === daten.id;
   zug = {
-    art: darf ? 'griff' : 'warten', griff, x: e.clientX, y: e.clientY, pid: e.pointerId, maus: e.pointerType === 'mouse',
-    b: daten, el: b, spur: b.parentElement, start: b.parentElement,
-    a0: inMinuten(daten.start), e0: inMinuten(daten.ende), a: inMinuten(daten.start), e: inMinuten(daten.ende),
-    hoch, proPixel: SPANNE / b.parentElement.getBoundingClientRect()[hoch ? 'height' : 'width'],
-    roll0: rollt(),
+    art: frei ? 'frei' : 'warten', griff: frei ? e.target.closest('[data-griff]')?.dataset.griff : null,
+    x: e.clientX, y: e.clientY, pid: e.pointerId, b: daten, el: b, start: b.parentElement, spur: b.parentElement,
+    a0: inMinuten(daten.start), e0: inMinuten(daten.ende), hoch: schmal.matches, roll0: rollt(),
   };
-  zug.uhr = setTimeout(() => hebeAn(), HALTEN_MS);
+  zug.menueUhr = setTimeout(zeigeMenue, HALTEN_MS);
 });
 
-function hebeAn() {
-  if (!zug?.el) return;
-  zug.menueUhr = setTimeout(zeigeMenue, MENUE_MS);
-  clearTimeout(zug.uhr);
-  gezogen = true;
-  zug.aktiv = zug.art === 'griff' ? 'laenge' : 'ziehen';
+/** Stillgehalten: Menü an der Stelle des Fingers. */
+function zeigeMenue() {
+  if (!zug?.el || zug.aktiv) return;
   vibriere(15);
   schluckeKlick();
   waehle(zug.b.id);
-  zug.el.classList.add('zieht');
-  zug.el.classList.toggle('laenge', zug.aktiv === 'laenge');
-  try { feld.setPointerCapture(zug.pid); } catch { /* Zeiger schon weg */ }
-  zug.blase = Object.assign(document.createElement('div'), { className: 'pblase' });
-  $('.pfeld', feld).append(zug.blase);
-  zeigeZug();
-  requestAnimationFrame(randRollen);
+  zug.menue = eintragMenue('block', zug.b.id, zug.x, zug.y);
 }
 
-/** Stillgehalten: Menü an der Stelle des Fingers. Zieht er doch noch los, geht es wieder zu. */
-function zeigeMenue() {
-  if (!zug?.aktiv || zug.bewegt || zug.menue) return;
-  zug.menue = eintragMenue('block', zug.b.id, zug.lx ?? zug.x, zug.ly ?? zug.y);
+/** Losziehen: alles einmal messen, danach wird nur noch verschoben. */
+function hebeAn() {
+  const z = zug, { hoch } = z, b = z.el;
+  clearTimeout(z.menueUhr);
+  z.menue?.();
+  gezogen = true;
+  beginnt();
+  z.aktiv = z.griff ? 'laenge' : 'ziehen';
+  Object.assign(z, { a: z.a0, e: z.e0, lx: z.x, ly: z.y });
+  const pf = $('.pfeld', feld).getBoundingClientRect(), box = rollbox().getBoundingClientRect(), r = b.getBoundingClientRect(), sp = z.start.getBoundingClientRect();
+  z.pf = pf; z.box = box; z.r0 = r;
+  z.rollbar = hoch || rollbox().scrollWidth > rollbox().clientWidth + 4;
+  z.spuren = hoch ? [{ s: z.start, r: sp }] : $$('.pspur', feld).map(s => ({ s, r: s.getBoundingClientRect() }));
+  z.proPixel = SPANNE / (hoch ? sp.height : sp.width);
+  z.masse = hoch ? r.height : r.width;
+  z.blase = Object.assign(document.createElement('div'), { className: 'pblase' });
+  z.landung = Object.assign(document.createElement('div'), { className: 'landung' });
+  z.text = '';
+  $('.pfeld', feld).append(z.landung, z.blase);
+  z.landung.style.cssText = hoch ? `left:${r.left - pf.left}px;width:${r.width}px;top:0;height:${SPANNE}px` : `top:0;height:${sp.height}px;left:0;width:${SPANNE}px`;
+  if (z.aktiv === 'laenge') dehnbar(z);
+  b.classList.add('zieht');
+  try { feld.setPointerCapture(z.pid); } catch { /* Zeiger schon weg */ }
+  bildSchleife();
 }
 
-function zeigeZug() {
-  const { el: b, a, e, blase } = zug;
-  if (zug.hoch) {
-    b.style.top = `calc(${pct(a - VON)} + 1px)`;
-    b.style.height = `calc(${pct(e - a)} - 2px)`;
-    const k = $('small', b);
-    if (k) k.textContent = spanne(a, e);
-    blase.textContent = spanne(a, e);
-    const pf = $('.pfeld', feld).getBoundingClientRect(), r = b.parentElement.getBoundingClientRect();
-    blase.style.left = r.left - pf.left + r.width / 2 + 'px';
-   
-    blase.style.top = r.top - pf.top + (a - VON) / SPANNE * r.height - 8 + 'px';
-    return;
+/** Beim Längenändern besteht der Block aus zwei festen Enden und einer Mitte, die per scale wächst. So bleibt alles scharf und nichts wird neu gesetzt. */
+function dehnbar(z) {
+  const d = document.createElement('span'), rund = Math.min(9, RASTER / z.proPixel / 2 - .5);
+  d.className = 'dehn' + (z.hoch ? ' senkrecht' : '');
+  d.style.cssText = `--e:${rund}px;--v:${flaeche(blockFarbe(z.b)).voll ?? flaeche(blockFarbe(z.b)).f}`;
+  d.innerHTML = '<i></i><i></i><i></i>';
+  z.el.prepend(d);
+  z.el.classList.add('laenge');
+  z.dehn = [...d.children]; z.rund = rund;
+  z.mit = [$('[data-griff=r]', z.el), $('.neben-rechts', z.el)].filter(Boolean);   // was am Ende hängt, wandert mit
+  z.textBreite = z.hoch ? 0 : Math.max(0, ...$$('b:not([class*=neben]),small', z.el).map(x => x.scrollWidth)) + 14;
+}
+
+const bild = proBild(() => {
+  const z = zug;
+  if (!z?.aktiv) return;
+  // Am Rand rollt der Plan mit
+  if (z.rollbar && z.bewegt) {
+    const v = z.hoch ? (z.ly < z.box.top + 80 ? -6 : z.ly > z.box.bottom - 60 ? 6 : 0) : z.lx < z.box.left + 46 ? -7 : z.lx > z.box.right - 46 ? 7 : 0;
+    if (v) rolleUm(v);
   }
-  b.style.left = `calc(${pct(a - VON)} + 1px)`;
-  b.style.width = `calc(${pct(e - a)} - 2px)`;
-  const klein = $('small', b);
-  if (klein) klein.textContent = e - a >= 60 ? spanne(a, e) : kurzZeit(alsZeit(a));
-  blase.textContent = spanne(a, e);
-  const pf = $('.pfeld', feld).getBoundingClientRect(), sp = b.parentElement.getBoundingClientRect();
-  const mitte = sp.left - pf.left + (((a + e) / 2 - VON) / SPANNE) * sp.width;
-  blase.style.left = klemme(mitte, blase.offsetWidth / 2, pf.width - blase.offsetWidth / 2) + 'px';
-  blase.style.top = sp.top - pf.top - 8 + 'px';
-}
+  const roll = z.rollbar ? rollt() - z.roll0 : 0, dx = z.lx - z.x + (z.hoch ? 0 : roll), dy = z.ly - z.y + (z.hoch ? roll : 0), stand = dx + '|' + dy;
+  if (stand !== z.stand) { z.stand = stand; z.bewegt = true; bewege(z, dx, dy); }
+  bild.soll();
+});
+const bildSchleife = () => bild.soll();
 
-function bewege(x, y) {
-  if (!zug.bewegt && Math.hypot(x - zug.x, y - zug.y) < 6) return;
-  zug.bewegt = true;
-  clearTimeout(zug.menueUhr);
-  zug.menue?.();
-  const dm = ((zug.hoch ? y - zug.y : x - zug.x) + rollt() - zug.roll0) * zug.proPixel;
-  let { a0, e0, a, e } = zug;
-  if (zug.aktiv === 'ziehen') {
-    const dauer = e0 - a0;
-    a = klemme(raste(a0 + dm), VON, Math.max(VON, BIS - dauer));
-    e = a + dauer;
-    const ziel = zug.hoch ? zug.spur : $$('.pspur', feld).reduce((n, s) => {
-      const r = s.getBoundingClientRect(), d = Math.abs(y - (r.top + r.height / 2));
-      return d < n.d ? { d, s } : n;
-    }, { d: Infinity }).s;
-    if (ziel !== zug.spur) {
-      zug.spur = ziel;
-      vibriere(8);
-      Object.assign(zug.el.style, { top: '', bottom: '', height: '' });
-      zug.el.classList.remove('lane');
-      ziel.append(zug.el);
+function bewege(z, dx, dy) {
+  const { a0, e0, proPixel: pp, hoch } = z, weg = hoch ? dy : dx;
+  let a = a0, e = e0, w = z.masse, tx = 0, ty = 0, mitte;
+  if (z.aktiv === 'ziehen') {
+    const lang = klemme(weg, (Math.min(VON, a0) - a0) / pp, (Math.max(BIS, e0) - e0) / pp);
+    a = klemme(raste(a0 + lang * pp), VON, Math.max(VON, BIS - (e0 - a0)));
+    e = a + e0 - a0;
+    if (hoch) ty = lang;
+    else {
+      const [oben, unten] = [z.spuren[0].r, z.spuren.at(-1).r], eigen = z.spuren.find(s => s.s === z.start).r;
+      tx = lang; ty = klemme(dy, oben.top - eigen.top, unten.top - eigen.top);
+      const ziel = z.spuren.reduce((n, s) => { const d = Math.abs(z.ly - (s.r.top + s.r.height / 2)); return d < n.d ? { d, s: s.s } : n; }, { d: Infinity }).s;
+      if (ziel !== z.spur) { z.spur = ziel; vibriere(8); z.spuren.forEach(({ s }) => s.classList.toggle('ziel', s === ziel && ziel !== z.start)); }
     }
-    $$('.pspur', feld).forEach(s => s.classList.toggle('ziel', s === ziel && ziel !== zug.start));
-  } else if (zug.griff === 'l') a = klemme(raste(a0 + dm), Math.min(VON, a0), e0 - RASTER);
-  else e = klemme(raste(e0 + dm), a0 + RASTER, Math.max(BIS, e0));
-  if (a !== zug.a || e !== zug.e) { zug.a = a; zug.e = e; vibriere(4); }
-  zeigeZug();
-}
-
-function randRollen() {
-  if (!zug?.aktiv) return;
-  const r = rollbox(), box = r.getBoundingClientRect();
-  if (zug.hoch) {
-    const v = !zug.bewegt ? 0 : zug.ly < box.top + 80 ? -6 : zug.ly > box.bottom - 60 ? 6 : 0;
-    if (v) { rolleUm(v); bewege(zug.lx, zug.ly); }
-  } else if (r.scrollWidth > r.clientWidth + 4 && zug.lx != null) {
-    const v = zug.lx < box.left + 46 ? -7 : zug.lx > box.right - 46 ? 7 : 0;
-    if (v) { r.scrollLeft += v; bewege(zug.lx, zug.ly); }
+    mitte = tx + w / 2;
+  } else {
+    const kurz = RASTER / pp;
+    if (z.griff === 'l') {
+      const l = klemme(dx, (Math.min(VON, a0) - a0) / pp, w - kurz);
+      tx = l; w -= l; a = klemme(raste(a0 + l * pp), Math.min(VON, a0), e0 - RASTER);
+    } else {
+      const l = klemme(weg, kurz - w, (Math.max(BIS, e0) - e0) / pp);
+      w += l; e = klemme(raste(e0 + l * pp), a0 + RASTER, Math.max(BIS, e0));
+    }
+    const mehr = px(w - z.masse), schieb = hoch ? `translate3d(0,${mehr}px,0)` : `translate3d(${mehr}px,0,0)`, faktor = Math.max(0, (w - 2 * z.rund + 1) / 100);
+    z.dehn[1].style.transform = hoch ? `scaleY(${faktor})` : `scaleX(${faktor})`;
+    z.dehn[2].style.transform = schieb;
+    z.mit.forEach(x => { x.style.transform = x.dataset.griff ? schieb : `translate3d(${mehr}px,-50%,0)`; });
+    const ohne = w < z.textBreite && w < z.masse;
+    if (ohne !== !!z.ohne) { z.ohne = ohne; z.el.classList.toggle('ohne', ohne); }
+    mitte = tx + w / 2;
   }
-  requestAnimationFrame(randRollen);
+  z.tx = tx; z.ty = ty; z.w = w;
+  z.el.style.transform = `translate3d(${px(tx)}px,${px(ty)}px,0)`;
+  if (a !== z.a || e !== z.e || !z.text || z.spur !== z.landeSpur) {
+    if (a !== z.a || e !== z.e) vibriere(4);
+    z.a = a; z.e = e; z.landeSpur = z.spur;
+    z.text = z.blase.textContent = spanne(a, e);
+    // Umriss dort, wo der Block nach dem Loslassen liegt
+    const sr = z.spuren.find(s => s.s === z.spur).r, von = (a - VON) / pp, gross = (e - a) / SPANNE / pp;
+    z.landung.style.transform = hoch ? `translate3d(0,${sr.top - z.pf.top + von}px,0) scaleY(${gross})` : `translate3d(${sr.left - z.pf.left + von}px,${sr.top - z.pf.top}px,0) scaleX(${gross})`;
+    z.landung.style.opacity = 1;
+  }
+  const bx = hoch ? z.r0.left - z.pf.left + z.r0.width / 2 : klemme(z.r0.left - z.pf.left + mitte, 60, z.pf.width - 60), by = z.r0.top - z.pf.top + ty - 10;
+  z.blase.style.transform = `translate3d(${px(bx)}px,${px(by)}px,0) translate(-50%,-100%)`;
 }
 
 addEventListener('pointermove', e => {
   if (!zug || e.pointerId !== zug.pid) return;
-  const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
-  if (zug.aktiv) { zug.lx = e.clientX; zug.ly = e.clientY; bewege(e.clientX, e.clientY); return; }
-  if (zug.wisch) return blockWischen.ziehe(zug.wisch, dx + 9);
-  if (zug.rollt) { $('.prollen', feld).scrollLeft = zug.roll0 - dx; return; }
+  const z = zug, dx = e.clientX - z.x, dy = e.clientY - z.y;
+  if (z.aktiv) { z.lx = e.clientX; z.ly = e.clientY; return; }
+  if (z.wisch) return blockWischen.ziehe(z.wisch, dx + 9);
+  if (z.rollt) { $('.prollen', feld).scrollLeft = z.roll0 - dx; return; }
   const weit = Math.hypot(dx, dy);
-  const [laengs, quer] = zug.hoch ? [Math.abs(dy), Math.abs(dx)] : [Math.abs(dx), Math.abs(dy)];
-  if (zug.art === 'griff' && laengs > 4 && laengs > quer) { hebeAn(); bewege(e.clientX, e.clientY); } // Griff: sofort
-  else if (zug.art === 'warten' && zug.maus && weit > 5) { hebeAn(); bewege(e.clientX, e.clientY); }     // Maus: sofort
-  else if (weit > 9) {
-    clearTimeout(zug.uhr);
-    if (zug.art !== 'warten' || Math.abs(dx) < Math.abs(dy) * 1.2 || (zug.hoch && dx > 0)) { zug = null; return; }
-    gezogen = true;
-    waehle(null);
-    if (dx < 0) zug.wisch = blockWischen.beginne(zug.el, zug.b.id);                                          // nach links: Löschen
-    else zug.rollt = true;                                                                                   // nach rechts: Plan rollen (iPhone)
-    try { feld.setPointerCapture(zug.pid); } catch { /* Zeiger schon weg */ }
-  }
+  if (z.art === 'frei') { if (weit > 4) { hebeAn(); z.lx = e.clientX; z.ly = e.clientY; } return; }
+  if (weit <= 9) return;
+  clearTimeout(z.menueUhr);
+  if (z.menue) return;
+  // Nicht ausgewählt: verschiebt sich nie. Nach links wischen löscht, nach rechts rollt der Plan (iPad hochkant).
+  if (z.art !== 'warten' || Math.abs(dx) < Math.abs(dy) * 1.2 || (z.hoch && dx > 0)) { zug = null; return; }
+  gezogen = true;
+  waehle(null);
+  if (dx < 0) { beginnt(); z.wisch = blockWischen.beginne(z.el, z.b.id); } else z.rollt = true;
+  try { feld.setPointerCapture(z.pid); } catch { /* Zeiger schon weg */ }
 });
 
 function ende(e, abbruch) {
   if (!zug || (e && e.pointerId !== zug.pid)) return;
   const z = zug;
-  clearTimeout(z.uhr);
   clearTimeout(z.menueUhr);
+  if (z.aktiv) {
+    // Der letzte Weg zählt auch, wenn das nächste Bild noch nicht gezeichnet war
+    const roll = z.rollbar ? rollt() - z.roll0 : 0;
+    if (e && !abbruch) { z.lx = e.clientX; z.ly = e.clientY; }
+    bewege(z, z.lx - z.x + (z.hoch ? 0 : roll), z.ly - z.y + (z.hoch ? roll : 0));
+    bild.aus();
+  }
   zug = null;
   if (z.wisch || z.rollt) {
     gezogen = false;
+    setTimeout(endet, 260);
     schluckeKlick();
     if (z.wisch) { if (abbruch) blockWischen.abbruch(z.wisch); else blockWischen.lasseLos(z.wisch); }
     return;
   }
   if (!z.aktiv) {
-    if (abbruch) return;
+    if (abbruch) return z.menue?.();
+    if (z.menue) return schluckeKlick();   // Loslassen schließt das Menü nicht
     if (z.art === 'tippen') return neuAn(z);
-    waehle(null);
     schluckeKlick();
+    const doppelt = tipp?.id === z.b.id && Date.now() - tipp.zeit < DOPPEL_MS;
+    tipp = doppelt ? null : { id: z.b.id, zeit: Date.now() };
+    if (!doppelt) { if (gewaehlt !== z.b.id) vibriere(8); return waehle(z.b.id); }
+    waehle(null);
     return oeffneBlock(z.b);
   }
   gezogen = false;
-  z.blase.remove();
-  $$('.pspur', feld).forEach(s => s.classList.remove('ziel'));
+  tipp = null;
   schluckeKlick();
-  const datum = z.spur.dataset.tag;
+  const alt = z.el.getBoundingClientRect(), altB = z.aktiv === 'laenge' ? z.w : z.masse, datum = z.spur.dataset.tag;
   const neu = !abbruch && (z.a !== z.a0 || z.e !== z.e0 || datum !== z.b.datum);
-  // Die DOM-Knoten wurden von Hand bewegt: Kachel sicher neu aufbauen.
   const rollen = rollt();
-  zeige(feld, '');
   if (neu) verschiebe(z.b.id, { datum, start: alsZeit(z.a), ende: alsZeit(z.e) });
+  zeige(feld, '');                       // Knoten wurden verschoben: Kachel einmal sauber neu aufbauen
   zeichne();
   rolleUm(rollen - rollt());
-  if (!z.bewegt && !abbruch && !z.menue) eintragMenue('block', z.b.id, z.x, z.y);
-  if (abbruch) z.menue?.();
+  endet();
+  gleiteEin(el(z.b.id), alt, altB, z.hoch);
+}
+/** Vom Finger weich in die endgültige Lage. */
+function gleiteEin(b, alt, altB, hoch) {
+  if (!b?.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const n = b.getBoundingClientRect(), dx = alt.left - n.left, dy = alt.top - n.top, k = altB / ((hoch ? n.height : n.width) || 1);
+  if (Math.abs(dx) + Math.abs(dy) < 1 && Math.abs(k - 1) < .01) return;
+  b.animate([{ transform: `translate3d(${dx}px,${dy}px,0) ${hoch ? 'scaleY' : 'scaleX'}(${k})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: 240, easing: 'cubic-bezier(.32,.72,0,1)' });
 }
 feld.addEventListener('contextmenu', e => {
   const b = e.target.closest('[data-block]');
@@ -387,9 +420,9 @@ feld.addEventListener('contextmenu', e => {
 addEventListener('pointerup', e => ende(e, false));
 addEventListener('pointercancel', e => ende(e, true));
 addEventListener('blur', () => zug && ende(null, true));
-addEventListener('keydown', e => { if (e.key === 'Escape' && zug?.aktiv) ende(null, true); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (zug?.aktiv) ende(null, true); else if (gewaehlt) waehle(null); } });
 // Während des Ziehens darf iOS nicht scrollen. Muss nicht-passiv sein.
-document.addEventListener('touchmove', e => { if ((zug?.aktiv || zug?.wisch || zug?.rollt) && e.cancelable) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if ((zug?.aktiv || zug?.art === 'frei' || zug?.wisch || zug?.rollt) && e.cancelable) e.preventDefault(); }, { passive: false });
 document.addEventListener('pointerdown', e => { if (gewaehlt && !e.target.closest('#plan,.menue,.menuefang')) waehle(null); });
 
 // Tastatur: Enter öffnet, Pfeile verschieben, Umschalt+Pfeile ändern die Länge
