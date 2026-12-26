@@ -301,7 +301,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 /* ── Zentrale ───────────────────────────────────────── */
 #zentrale{gap:.5rem}
 #zentrale .oeffnen{font-size:var(--t12);font-weight:600;color:var(--violett)}
-.netz{display:block;width:100%;border-radius:.875rem;background:radial-gradient(closest-side,rgba(168,139,250,.13),rgba(168,139,250,0));height:6.5rem;flex:1 1 6.5rem;min-height:3.75rem;position:relative;overflow:hidden}
+.netz{display:block;width:100%;border-radius:.875rem;background:radial-gradient(closest-side,rgba(40,90,220,.16),rgba(40,90,220,0));height:6.5rem;flex:1 1 6.5rem;min-height:3.75rem;position:relative;overflow:hidden}
 .netzbild,.netzbild canvas{position:absolute;inset:0;width:100%;height:100%}
 .netzbild.raum{touch-action:none;cursor:grab}   /* nur hier dreht der Finger das Netz statt die Seite zu rollen */
 .netzbild .namen{pointer-events:none}
@@ -495,6 +495,10 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 /* Netz groß */
 .netzgross{position:relative;flex:1;min-height:0;display:flex}
 .netzgross .netzbild{touch-action:none;cursor:grab}
+.netzgross{background:radial-gradient(ellipse at 50% 45%,#0A1530,#04060D 70%)}
+.legende{position:absolute;left:0;right:0;bottom:calc(var(--unten,0px) + .75rem);display:flex;flex-wrap:wrap;justify-content:center;gap:.375rem .875rem;padding:0 1rem;font-size:12px;color:#A9B3C9;pointer-events:none}
+.legende span{display:flex;align-items:center;gap:.375rem;white-space:nowrap}.legende i{width:8px;height:8px;border-radius:99px}.legende .hitze i{width:44px}
+.netzgross:has(.notiz) .legende{display:none}
 .notiz{position:absolute;right:1rem;top:0;bottom:1rem;width:min(460px,calc(100% - 2rem));background:rgba(28,28,30,.97);border:1px solid var(--rand);border-radius:22px;display:flex;flex-direction:column;animation:rein .3s var(--weich)}
 @keyframes rein{from{transform:translateX(2.5rem);opacity:0}}
 .notiz header{display:flex;align-items:center;gap:10px;padding:12px 12px 8px 20px}

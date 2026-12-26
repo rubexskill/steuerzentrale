@@ -1,30 +1,36 @@
-// Das Netz im Raum: leuchtende Kugeln und Linien mit WebGL, ohne fremde Bibliothek.
-// Drehen mit einem Finger, zoomen mit zweien, dreht sich in Ruhe langsam selbst. Ohne WebGL zeichnet netz.js flach.
+// Das Netz im Raum als Gehirn: Punktwolke, Notizen und Nervenbahnen mit WebGL, ohne fremde Bibliothek.
+// Die Kamera gleitet von einer zuletzt bearbeiteten Notiz zur nächsten, ein Lichtimpuls läuft voraus.
+// Drehen mit einem Finger, zoomen mit zweien. Ohne WebGL zeichnet netz.js flach.
 import { laeuft } from './geste.js';
 import { klemme } from './hilfe.js';
-import { male, raum, schleife } from './netz.js';
+import { male, schleife } from './netz.js';
+import { gehirn, setzeEin, faerbe, GLUT, farbeAls } from './gehirn.js';
 
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
-const ABSTAND = 3.1;                       // Kamera bis Mitte; das Netz hat etwa Radius 1
-const LILA = [.66, .545, .98], KLEIN = [.74, .72, .88], WEISS = [1, 1, 1];
+const ABSTAND = 3.4;                       // Kamera bis Mitte; das Gehirn hat etwa Radius 1
+const WEISS = [1, 1, 1], HALT = 2600, FAHRT = 3800;   // so lange bleibt die Kamera stehen bzw. gleitet sie weiter
 
 // Gemeinsam: Punkt im Raum → Bild. sicht = (Brennweite x, y, Verschiebung x, y)
 const LAGE = `
 uniform mat3 dreh; uniform vec4 sicht; uniform vec3 ziel;
 vec4 lage(vec3 r) { r = dreh * (r - ziel); float w = max(${ABSTAND.toFixed(1)} - r.z, .12); return vec4(r.xy * sicht.xy + sicht.zw * w, 0., w); }
-float naehe(float w) { return clamp((${(ABSTAND + 1.1).toFixed(1)} - w) / 2.2, 0., 1.); }`;
-const LINIE_V = `precision highp float; attribute vec3 a, b; attribute vec3 e; uniform vec2 bild; uniform float breite; varying float hell, seite;${LAGE}
+float naehe(float w) { return clamp((${(ABSTAND + .8).toFixed(1)} - w) / 1.6, 0., 1.); }`;
+// Wolke: vorne deutlich, hinten schwach, am Umriss heller. So liest man Windungen und Silhouette.
+const WOLKE_V = `precision highp float; attribute vec3 r, n; attribute vec4 f; uniform float masz, zeit; varying vec3 farbe;${LAGE}
+void main() { gl_Position = lage(r); float z = (dreh * n).z, rand = 1. - abs(z), vorn = smoothstep(-.3, .35, z);
+  float funkel = .86 + .14 * sin(zeit + dot(r, vec3(37., 91., 53.)) * 9.); farbe = f.rgb * mix(.1, 1., vorn) * (.95 + .75 * rand * rand * rand) * funkel;
+  gl_PointSize = max(1., f.a * masz / gl_Position.w); }`;
+const WOLKE_F = `precision mediump float; varying vec3 farbe; void main() { vec2 p = gl_PointCoord * 2. - 1.; gl_FragColor = vec4(farbe * (1. - smoothstep(.45, 1., dot(p, p))), 0.); }`;
+const LINIE_V = `precision highp float; attribute vec3 a, b; attribute vec4 e; uniform vec2 bild; uniform float breite; varying float hell, seite, art;${LAGE}
 void main() { vec4 p = lage(a), q = lage(b), m = e.x < .5 ? p : q; vec2 d = (q.xy / q.w - p.xy / p.w) * bild; d = length(d) > .001 ? normalize(d) : vec2(1., 0.);
-  seite = e.y; hell = e.z * mix(.16, .75, naehe(m.w)); m.xy += vec2(-d.y, d.x) * e.y * breite / bild * m.w; gl_Position = m; }`;
-const LINIE_F = `precision mediump float; varying float hell, seite; void main() { float s = hell * (1. - abs(seite)); gl_FragColor = vec4(vec3(.66, .545, .98) * s, s * .35); }`;
+  seite = e.y; art = e.w; hell = e.z * mix(.2, 1., naehe(m.w)); m.xy += vec2(-d.y, d.x) * e.y * breite / bild * m.w; gl_Position = m; }`;
+const LINIE_F = `precision mediump float; varying float hell, seite, art; void main() { float s = hell * (1. - abs(seite)); gl_FragColor = vec4(mix(vec3(.27, .5, 1.), vec3(.75, .85, 1.), art) * s, 0.); }`;
 const KUGEL_V = `precision highp float; attribute vec3 r; attribute float gross; attribute vec4 farbe; uniform float masz; varying vec4 f; varying float nah;${LAGE}
 void main() { gl_Position = lage(r); nah = naehe(gl_Position.w); f = farbe; gl_PointSize = clamp(gross * masz / gl_Position.w, 5., 420.); }`;
 const KUGEL_F = `precision mediump float; varying vec4 f; varying float nah;
-void main() { vec2 p = (gl_PointCoord * 2. - 1.) * 3.; float d = length(p), l = mix(.5, 1., nah);
-  float hof = exp(-d * 1.15) * .85 * (1. - smoothstep(2.2, 3., d));
-  vec3 n = vec3(p.x, -p.y, sqrt(max(0., 1. - d * d))); float licht = max(0., dot(n, vec3(-.41, .58, .7)));
-  vec3 kugel = f.rgb * (.42 + .72 * licht) + pow(licht, 14.) * .4; float rand = 1. - smoothstep(.86, 1.04, d);
-  gl_FragColor = (vec4(f.rgb * hof * l, 0.) * (1. - rand) + vec4(kugel * l, 1.) * rand) * f.a; }`;
+void main() { vec2 p = (gl_PointCoord * 2. - 1.) * 3.; float d = length(p), l = f.a > .99 ? 1. : mix(.35, 1., nah);
+  float hof = exp(-d * 1.3) * .7 * (1. - smoothstep(2.2, 3., d)), rand = 1. - smoothstep(.8, 1.05, d);
+  gl_FragColor = (vec4(f.rgb * hof * l, 0.) * (1. - rand) + vec4(mix(f.rgb, vec3(1.), .35) * l, 1.) * rand) * f.a; }`;
 
 function programm(gl, v, f) {
   const p = gl.createProgram();
@@ -39,26 +45,30 @@ function zeichner(canvas, netz) {
   let gl;
   try { gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' }); } catch { /* gibt es nicht */ }
   if (!gl) return null;
-  const { punkte, kanten } = netz, n = punkte.length;
-  const dicke = punkte.map(p => (p.gross ? .062 + Math.min(p.grad, 24) * .0011 : .021 + Math.min(p.grad, 6) * .0018));
+  const { punkte, kanten } = netz, n = punkte.length, G = gehirn();
+  const dicke = punkte.map(p => (p.aktuell >= 0 ? .021 : .0085 + Math.min(p.grad, 12) * .0004));
   const folge = new Uint16Array(n), tiefe = new Float32Array(n);
   for (let i = 0; i < n; i++) folge[i] = i;
-  let L, K, puffer, verloren = false, passt = [0, 0, 0, 0], passtFuer = '';
+  const strecken = [...G.netz.map(([a, b]) => [a, b, .3, 0]), ...kanten.map(([i, j]) => [punkte[i].r, punkte[j].r, .17, 1, i, j])];
+  const glut = punkte.filter(p => p.aktuell >= 0).map(p => ({ r: p.r, farbe: GLUT[p.aktuell] ?? GLUT.at(-1), kraft: 1 - p.aktuell * .09, weit: .3 - p.aktuell * .015 }));
+  let W, L, K, puffer, verloren = false, passt = [0, 0, 0, 0], passtFuer = '';
 
   function farben(wahl) {
     const nah = wahl == null ? null : new Set(kanten.filter(k => k.includes(wahl)).flat());
-    const f = new Float32Array(n * 4), e = new Float32Array(kanten.length * 18);
-    punkte.forEach((p, i) => f.set([...(i === wahl ? WEISS : p.gross ? LILA : KLEIN), nah && !nah.has(i) && i !== wahl ? .22 : 1], i * 4));
-    kanten.forEach((k, i) => { const h = !nah ? 1 : k.includes(wahl) ? 1.7 : .2; [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]].forEach(([x, y], j) => e.set([x, y, h], i * 18 + j * 3)); });
+    const f = new Float32Array(n * 4), e = new Float32Array(strecken.length * 24);
+    punkte.forEach((p, i) => f.set([...(i === wahl || p.aktuell >= 0 ? WEISS : p.farbe), nah && !nah.has(i) && i !== wahl ? .3 : p.aktuell >= 0 ? 1 : .85], i * 4));
+    strecken.forEach(([, , hell, art, a, b], i) => { const h = !nah || !art ? hell : a === wahl || b === wahl ? 1.6 : .08; [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]].forEach(([x, y], j) => e.set([x, y, h, art], i * 24 + j * 4)); });
     gl.bindBuffer(gl.ARRAY_BUFFER, puffer.farbe); gl.bufferData(gl.ARRAY_BUFFER, f, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, puffer.ecke); gl.bufferData(gl.ARRAY_BUFFER, e, gl.DYNAMIC_DRAW);
   }
   let gewaehlt = null;
+  const wolkenfarbe = faerbe(glut);
   function baue() {
-    L = programm(gl, LINIE_V, LINIE_F); K = programm(gl, KUGEL_V, KUGEL_F);
-    puffer = Object.fromEntries(['a', 'b', 'ecke', 'ort', 'gross', 'farbe', 'folge'].map(k => [k, gl.createBuffer()]));
+    W = programm(gl, WOLKE_V, WOLKE_F); L = programm(gl, LINIE_V, LINIE_F); K = programm(gl, KUGEL_V, KUGEL_F);
+    puffer = Object.fromEntries(['wort', 'wnorm', 'wfarbe', 'a', 'b', 'ecke', 'ort', 'gross', 'farbe', 'folge'].map(k => [k, gl.createBuffer()]));
     const fest = (b, d) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); };
-    fest(puffer.a, kanten.flatMap(([i]) => Array(6).fill(punkte[i].r).flat())); fest(puffer.b, kanten.flatMap(([, j]) => Array(6).fill(punkte[j].r).flat()));
+    fest(puffer.wort, G.ort); fest(puffer.wnorm, G.normale); fest(puffer.wfarbe, wolkenfarbe);
+    fest(puffer.a, strecken.flatMap(([a]) => Array(6).fill(a).flat())); fest(puffer.b, strecken.flatMap(([, b]) => Array(6).fill(b).flat()));
     fest(puffer.ort, punkte.flatMap(p => p.r)); fest(puffer.gross, dicke);
     farben(gewaehlt);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
@@ -72,50 +82,53 @@ function zeichner(canvas, netz) {
   return {
     waehle(i) { gewaehlt = i; if (!verloren) farben(i); },
     weg() { gl.getExtension('WEBGL_lose_context')?.loseContext(); },
-    /** Rückgabe: [x, y, Radius, Nähe 0–1] je Punkt, in CSS-Pixeln */
-    male({ gier, nick, zoom, sx, sy, ziel, mittig = 1 }, gross, dt = 16) {
+    /** Rückgabe: [x, y, Radius, Nähe 0–1] je Punkt, in CSS-Pixeln. pos.wohin(r) rechnet jeden anderen Punkt um. */
+    male({ gier, nick, zoom, naeher = 1, sx, sy, ziel, mittig = 1 }, gross, dt = 16, zeit = 0) {
       const b = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
       if (!b || !h) return [];
       const [w, hh] = [Math.round(b * dpr), Math.round(h * dpr)];
       if (canvas.width !== w || canvas.height !== hh) { canvas.width = w; canvas.height = hh; }
-      // In breiten Feldern wird die Kugel zur Linse, in hohen zum Ei. Beim Drehen um die Hochachse bleibt der Umriss gleich.
-      const form = b > h ? 1 / (gross ? klemme(b / h * .92, 1, 1.5) : klemme(b / h * .6, 1, 1.8)) : klemme(h / b, 1, 1.4), [cg, sg, cn, sn] = [Math.cos(gier), Math.sin(gier), Math.cos(nick), Math.sin(nick)];
-      const m = [cg, sn * sg, -cn * sg, 0, cn * form, sn * form, sg, -sn * cg, cn * cg];          // spaltenweise: erst um die Hochachse, dann kippen
-      // Die Kamera passt sich an: Alle Punkte liegen immer ganz im Feld, mit Platz für Leuchten und (groß) Namen.
-      const randX = gross ? Math.min(90, b * .12) : 10, randO = gross ? 72 : 10, randU = gross ? 64 : 10;
+      const [cg, sg, cn, sn] = [Math.cos(gier), Math.sin(gier), Math.cos(nick), Math.sin(nick)];
+      const m = [cg, sn * sg, -cn * sg, 0, cn, sn, sg, -sn * cg, cn * cg];          // spaltenweise: erst um die Hochachse, dann kippen
+      // Die Kamera passt sich an: Das Gehirn liegt in Ruhe immer ganz im Feld.
+      const randX = gross ? Math.min(60, b * .05) : 8, randO = gross ? 44 : 6, randU = gross ? 88 : 6;
       let [links, rechts, unten, oben] = [-.2, .2, -.2, .2];
-      for (const { r } of punkte) {
+      for (const r of G.huelle) {
         const w = Math.max(ABSTAND - (m[2] * r[0] + m[5] * r[1] + m[8] * r[2]), .5);
         const x = (m[0] * r[0] + m[3] * r[1] + m[6] * r[2]) / w, y = (m[1] * r[0] + m[4] * r[1] + m[7] * r[2]) / w;
         links = Math.min(links, x); rechts = Math.max(rechts, x); unten = Math.min(unten, y); oben = Math.max(oben, y);
       }
-      // Mitte des Umrisses, und in Breite und Höhe so groß wie möglich (höchstens leicht verschieden, die Kugeln bleiben rund)
       let px = (b - 2 * randX) / (rechts - links), py = (h - randO - randU) / (oben - unten);
-      const mehr = gross ? 1.3 : 2.2, dach = Math.max(b, h) * 2.4;
+      const mehr = gross ? 1.04 : 1.25, dach = Math.max(b, h) * 2.4;
       px = Math.min(px, py * mehr, dach); py = Math.min(py, px * mehr, dach);
       const neu = [px, py, (links + rechts) / 2, (unten + oben) / 2], groesse = `${b}×${h}`, weich = Math.min(1, dt / 900);
       // Zu groß wird sofort kleiner, sonst geht alles weich: Dann pumpt beim Drehen nichts.
       passt = passtFuer !== groesse ? neu : passt.map((alt, i) => (i < 2 && neu[i] < alt ? neu[i] : alt + (neu[i] - alt) * (i < 2 ? weich : Math.min(1, dt / 250))));
       passtFuer = groesse;
-      const fx = passt[0] * zoom, fy = passt[1] * zoom, dick = Math.min(b, h) * (gross ? 1.08 : 1.7) * zoom;
+      zoom *= naeher;
+      const fx = passt[0] * zoom, fy = passt[1] * zoom, dick = Math.sqrt(fx * fy);
       sx -= passt[2] * fx * mittig; sy += passt[3] * fy * mittig;
-      const pos = punkte.map((p, i) => {
-        const [x, y, z] = [p.r[0] - ziel[0], p.r[1] - ziel[1], p.r[2] - ziel[2]];
-        const qw = Math.max(ABSTAND - (m[2] * x + m[5] * y + m[8] * z), .12);
-        tiefe[i] = qw;
-        return [b / 2 + sx + (m[0] * x + m[3] * y + m[6] * z) * fx / qw, h / 2 + sy - (m[1] * x + m[4] * y + m[7] * z) * fy / qw, dicke[i] * dick / qw, klemme((ABSTAND + 1.1 - qw) / 2.2, 0, 1)];
-      });
+      const wohin = r => {
+        const [x, y, z] = [r[0] - ziel[0], r[1] - ziel[1], r[2] - ziel[2]], qw = Math.max(ABSTAND - (m[2] * x + m[5] * y + m[8] * z), .12);
+        return [b / 2 + sx + (m[0] * x + m[3] * y + m[6] * z) * fx / qw, h / 2 + sy - (m[1] * x + m[4] * y + m[7] * z) * fy / qw, qw];
+      };
+      const pos = punkte.map((p, i) => { const [x, y, qw] = wohin(p.r); tiefe[i] = qw; return [x, y, dicke[i] * dick / qw, klemme((ABSTAND + .8 - qw) / 1.6, 0, 1)]; });
+      pos.wohin = wohin;
       if (verloren) return pos;
       gl.viewport(0, 0, w, hh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      for (const P of [L, K]) {
+      for (const P of [W, L, K]) {
         gl.useProgram(P.p);
         gl.uniformMatrix3fv(P.u('dreh'), false, m); gl.uniform3fv(P.u('ziel'), ziel);
         gl.uniform4f(P.u('sicht'), fx * 2 / b, fy * 2 / h, sx * 2 / b, -sy * 2 / h);
         let an;
-        if (P === L) {
-          gl.uniform2f(P.u('bild'), b / 2, h / 2); gl.uniform1f(P.u('breite'), gross ? 1.5 : 1.1);
-          an = [feld(P, 'a', puffer.a, 3), feld(P, 'b', puffer.b, 3), feld(P, 'e', puffer.ecke, 3)];
-          gl.drawArrays(gl.TRIANGLES, 0, kanten.length * 6);
+        if (P === W) {
+          gl.uniform1f(P.u('masz'), dick * (gross ? .0053 : .0075) * dpr); gl.uniform1f(P.u('zeit'), zeit / 900);
+          an = [feld(P, 'r', puffer.wort, 3), feld(P, 'n', puffer.wnorm, 3), feld(P, 'f', puffer.wfarbe, 4)];
+          gl.drawArrays(gl.POINTS, 0, Math.round(G.anzahl * (gross ? 1 : .5)));
+        } else if (P === L) {
+          gl.uniform2f(P.u('bild'), b / 2, h / 2); gl.uniform1f(P.u('breite'), gross ? 1.2 : .8);
+          an = [feld(P, 'a', puffer.a, 3), feld(P, 'b', puffer.b, 3), feld(P, 'e', puffer.ecke, 4)];
+          gl.drawArrays(gl.TRIANGLES, 0, strecken.length * 6);
         } else {
           gl.uniform1f(P.u('masz'), dick * 6 * dpr);           // Hof ist dreimal so breit wie die Kugel
           an = [feld(P, 'r', puffer.ort, 3), feld(P, 'gross', puffer.gross, 1), feld(P, 'farbe', puffer.farbe, 4)];
@@ -130,33 +143,73 @@ function zeichner(canvas, netz) {
   };
 }
 
-/** Namen an die Punkte schreiben. Was sich überdecken würde, blendet aus; wichtige und nahe Punkte haben Vorrang. */
-function beschrifter(canvas, netz) {
-  const c = canvas.getContext('2d'), { punkte, kanten } = netz, sicht = new Float32Array(punkte.length), breiten = new Map();
-  const name = p => (p.name.length > 30 ? p.name.slice(0, 28) + '…' : p.name);
-  return (pos, wahl, dt) => {
+/** „ferien-2026“ → „Ferien 2026“ */
+const schoen = s => { s = s.replace(/[-_]+/g, ' ').trim(); s = s.charAt(0).toUpperCase() + s.slice(1); return s.length > 28 ? s.slice(0, 26) + '…' : s; };
+/** Bogen von einer Notiz zur nächsten, leicht nach außen gewölbt */
+const bogen = (a, b) => { const m = a.map((v, i) => (v + b[i]) / 2 * 1.18 + (i === 1 ? .1 : i === 2 ? .08 : 0)); return u => a.map((v, i) => (1 - u) ** 2 * v + 2 * u * (1 - u) * m[i] + u * u * b[i]); };
+
+/** Alles, was über dem Gehirn liegt: Lichtspuren zwischen den aktuellen Notizen, Ringe und Namensschilder. */
+function beschrifter(canvas, netz, aktuell, gross) {
+  const c = canvas.getContext('2d'), { punkte, kanten } = netz, sicht = new Float32Array(punkte.length), seite = new Int8Array(punkte.length).fill(1), A = aktuell;
+  const boegen = A.length > 1 ? A.map((i, k) => bogen(punkte[i].r, punkte[A[(k + 1) % A.length]].r)) : [], N = gross ? 40 : 26;
+  const strich = (P, von, bis, hell, dick) => {   // zwischen von und bis immer heller
+    for (let k = Math.max(0, Math.floor(von * N)); k < Math.min(N, Math.ceil(bis * N)); k++) {
+      const a = Math.max(k / N, von), b = Math.min((k + 1) / N, bis), s = klemme(((a + b) / 2 - von) / (bis - von || 1), 0, 1), ort = u => { const x = u * N, q = Math.min(N - 1, Math.floor(x)), f = x - q; return [P[q][0] + (P[q + 1][0] - P[q][0]) * f, P[q][1] + (P[q + 1][1] - P[q][1]) * f]; };
+      c.globalAlpha = hell * s ** 1.6; c.lineWidth = dick; c.beginPath(); c.moveTo(...ort(a)); c.lineTo(...ort(b)); c.stroke();
+    }
+  };
+  return (pos, wahl, dt, tour, zoom) => {
     const b = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
     if (!b || !h || !pos.length) return;
     if (canvas.width !== Math.round(b * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(b * dpr); canvas.height = Math.round(h * dpr); }
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, b, h);
-    c.textAlign = 'center'; c.textBaseline = 'top'; c.lineJoin = 'round';
-    const nah = wahl == null ? null : new Set(kanten.filter(k => k.includes(wahl)).flat());
-    const rang = i => (i === wahl ? 100 : 0) + (nah?.has(i) ? 20 : 0) + (punkte[i].gross ? 10 : 0) + pos[i][3] * 2 + (sicht[i] > .3 ? .6 : 0);
-    const belegt = pos.map(([x, y, r], i) => [x - r, y - r, x + r, y + r, i]).filter(q => q[2] - q[0] > 14);   // auch dicke Kugeln: kein Name liegt darauf
-    for (const i of punkte.map((_, i) => i).sort((x, y) => rang(y) - rang(x))) {
-      const p = punkte[i], [x, y, r, naehe] = pos[i], g = p.gross || i === wahl;
-      c.font = `${g ? 600 : 500} ${g ? 14 : 12}px Inter, system-ui, sans-serif`;
-      const t = name(p), k = t + g;
-      if (!breiten.has(k)) breiten.set(k, c.measureText(t).width);
-      const w = breiten.get(k), kasten = [x - w / 2 - 4, y + r + 3, x + w / 2 + 4, y + r + (g ? 21 : 18)];
-      const frei = !belegt.some(q => q[4] !== i && kasten[0] < q[2] && q[0] < kasten[2] && kasten[1] < q[3] && q[1] < kasten[3]);
-      if (frei) belegt.push(kasten);
-      const soll = !frei ? 0 : nah && !nah.has(i) && i !== wahl ? .12 : g ? 1 : .35 + naehe * .6;
-      sicht[i] += (soll - sicht[i]) * Math.min(1, dt / 140);
-      if (sicht[i] < .03) continue;
+    c.lineCap = 'round'; c.textAlign = 'left'; c.textBaseline = 'middle';
+    const leise = wahl == null ? 1 : .25;
+    boegen.forEach((f, k) => {
+      if (A.length === 2 && k) return;
+      const P = Array.from({ length: N + 1 }, (_, i) => pos.wohin(f(i / N)));
+      c.strokeStyle = '#A9CBFF'; c.globalAlpha = .2 * leise; c.lineWidth = gross ? 1.4 : 1;
+      c.beginPath(); P.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke();
+    });
+    if (tour?.u > 0 && boegen[tour.k] && wahl == null) {   // Der Impuls: heller Kopf, der Schweif verglüht hinter ihm
+      const P = Array.from({ length: N + 1 }, (_, i) => pos.wohin(boegen[tour.k](i / N))), u = Math.min(1, tour.u), rest = 1 - klemme((tour.u - 1) / .5, 0, 1);
+      c.strokeStyle = '#7FB2FF'; strich(P, Math.max(0, u - .62), u, .4 * rest, gross ? 7 : 4);
+      c.strokeStyle = '#EAF3FF'; strich(P, Math.max(0, u - .5), u, .95 * rest, gross ? 2.4 : 1.6);
+      if (tour.u < 1) {
+        const q = u * N, k = Math.min(N - 1, Math.floor(q)), [x, y] = [0, 1].map(m => P[k][m] + (P[k + 1][m] - P[k][m]) * (q - k)), R = gross ? 15 : 9, g = c.createRadialGradient(x, y, 0, x, y, R);
+        g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(190,220,255,.75)'); g.addColorStop(1, 'rgba(90,150,255,0)');
+        c.globalAlpha = 1; c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill();
+      }
+    }
+    const nah = wahl == null ? null : new Set(kanten.filter(k => k.includes(wahl)).flat()), belegt = [];
+    // Ringe um das, was zuletzt dran war; beim Ankommen des Impulses schlägt der Ring einmal aus
+    A.forEach((i, k) => {
+      const [x, y, r] = pos[i], hell = nah && i !== wahl ? .35 : 1, R = r + (gross ? 5.5 : 3.5), farbe = farbeAls(GLUT[k] ?? GLUT.at(-1));
+      c.globalAlpha = hell; c.strokeStyle = '#fff'; c.lineWidth = gross ? 1.6 : 1.2; c.beginPath(); c.arc(x, y, R, 0, 7); c.stroke();
+      if (tour?.an === k && tour.puls < 1) { c.globalAlpha = (1 - tour.puls) * .9 * hell; c.strokeStyle = farbe; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, R + tour.puls * (gross ? 26 : 12), 0, 7); c.stroke(); }
+      belegt.push([x - R, y - R, x + R, y + R, i]);
+    });
+    const an = tour ? A[tour.an] : -1, rang = i => (i === wahl ? 100 : 0) + (i === an ? 60 : 0) + (punkte[i].aktuell >= 0 ? 40 - punkte[i].aktuell : 0) + (nah?.has(i) ? 20 : 0) + pos[i][3] * 2 + (sicht[i] > .3 ? 1 : 0);
+    // Immer mit Namen: aktuelle und gewählte Notizen. Der Rest erst, wenn man nah genug dran ist.
+    const zeigen = i => (punkte[i].aktuell >= 0 ? gross || i === an : gross && (i === wahl || nah?.has(i) || (zoom > 2 && pos[i][3] > .5)));
+    const liste = punkte.map((_, i) => i).filter(i => zeigen(i) || sicht[i] > .03).sort((x, y) => rang(y) - rang(x));
+    for (const i of liste) {
+      const p = punkte[i], [x, y, r] = pos[i], schild = p.aktuell >= 0 || i === wahl, px = gross ? (schild ? 14 : 12) : 11, t = schoen(p.name), hh = px + (gross ? 10 : 6), ab = r + (schild ? (gross ? 12 : 7) : 5);
+      c.font = `${schild ? 600 : 500} ${px}px Inter, system-ui, sans-serif`;
+      const w = c.measureText(t).width + (gross ? 16 : 10);
+      let kasten = null;
+      for (const [s, dy] of [[seite[i], 0], [-seite[i], 0], [seite[i], -hh], [seite[i], hh], [-seite[i], -hh], [-seite[i], hh]]) {
+        const l = s > 0 ? x + ab : x - ab - w, k = [l, y + dy - hh / 2, l + w, y + dy + hh / 2];
+        if (k[0] < 2 || k[2] > b - 2 || k[1] < 2 || k[3] > h - 2 || belegt.some(q => q[4] !== i && k[0] < q[2] && q[0] < k[2] && k[1] < q[3] && q[1] < k[3])) continue;
+        kasten = k; seite[i] = s; break;
+      }
+      if (kasten && zeigen(i)) belegt.push([...kasten, i]);
+      const soll = !kasten || !zeigen(i) ? 0 : nah && !nah.has(i) && i !== wahl ? .2 : 1;
+      sicht[i] += (soll - sicht[i]) * Math.min(1, dt / 160);
+      if (sicht[i] < .03 || !kasten) continue;
       c.globalAlpha = sicht[i];
-      c.strokeStyle = 'rgba(14,14,17,.85)'; c.lineWidth = 3.5; c.strokeText(t, x, kasten[1] + 2);
-      c.fillStyle = g ? '#F5F5F7' : '#C9C7D6'; c.fillText(t, x, kasten[1] + 2);
+      if (schild) { c.fillStyle = 'rgba(18,20,27,.86)'; c.beginPath(); c.roundRect(kasten[0], kasten[1], w, hh, hh * .32); c.fill(); c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 1; c.stroke(); }
+      c.fillStyle = schild ? '#F5F5F7' : '#C9D3EA'; c.fillText(t, kasten[0] + (gross ? 8 : 5), (kasten[1] + kasten[3]) / 2 + .5);
     }
     c.globalAlpha = 1;
   };
@@ -164,24 +217,47 @@ function beschrifter(canvas, netz) {
 
 /**
  * Netz mit Bedienung. gross = Vollbild mit Namen. tipp(i) bekommt den getroffenen Punkt oder -1.
- * ruht() = true hält an (z. B. solange das große Netz offen ist).
+ * aktuell = [{ pfad, zeit }]: die zuletzt bearbeiteten Notizen, neueste zuerst. ruht() = true hält an (z. B. solange das große Netz offen ist).
  */
-export function netzAnsicht(netz, { gross = false, tipp = () => {}, gezogen = () => {}, ruht = () => false } = {}) {
+export function netzAnsicht(netz, { gross = false, aktuell = [], tipp = () => {}, gezogen = () => {}, ruht = () => false } = {}) {
   const el = Object.assign(document.createElement('div'), { className: 'netzbild' });
   let c = document.createElement('canvas');
-  raum(netz);
+  setzeEin(netz, aktuell);
+  const A = netz.punkte.map((p, i) => [p.aktuell, i]).filter(([a]) => a >= 0).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
   let z = null;
   try { z = zeichner(c, netz); } catch (e) { console.warn(e); c = document.createElement('canvas'); }
   el.append(c);
   el.classList.toggle('raum', !!z);
-  const namen = z && gross ? document.createElement('canvas') : null;
+  const namen = z ? document.createElement('canvas') : null;
   if (namen) { namen.className = 'namen'; el.append(namen); }
-  const schreibe = namen ? beschrifter(namen, netz) : null;
-  const neigung = gross ? .28 : .15, s = { mittig: 1, gier: .5, nick: neigung, zoom: 1, sx: 0, sy: 0, ziel: [0, 0, 0] }, flach = { z: 1, dx: 0, dy: 0 };
+  const schreibe = namen ? beschrifter(namen, netz, A, gross) : null;
+  const neigung = .1, s = { mittig: 1, gier: .25, nick: neigung, zoom: 1, naeher: 1, sx: 0, sy: 0, ziel: [0, 0, 0] }, flach = { z: 1, dx: 0, dy: 0 };
   const will = { ziel: [0, 0, 0], sx: 0, sy: 0 };
   let pos = [], wahl = null, schwung = [0, 0], pause = 0, letzte = 0, gleitet = false;
   const finger = new Map();
   let weg = 0;
+
+  // ── Kamerafahrt: bei jeder aktuellen Notiz kurz bleiben, dann weiter zur nächsten ──
+  const blick = i => { const r = netz.punkte[i].r, weitWeg = !gross || el.clientWidth < 600, nah = weitWeg ? .1 : .22; return { gier: klemme(-Math.atan2(r[0], r[2] + .5) * .75, -.8, .8), nick: klemme(neigung + r[1] * .45, -.25, .5), ziel: r.map((v, i) => v * nah * (i === 1 ? .4 : 1)), naeher: weitWeg ? 1.02 : 1.12 }; };
+  const tour = { k: 0, an: 0, u: 0, puls: 1, von: null, nach: null, t: 0, fahrt: false };
+  const fahrZu = (k, dauer) => {
+    const nach = blick(A[k]), um = Math.PI * 2;
+    s.gier -= Math.round((s.gier - nach.gier) / um) * um;                        // immer der kürzere Weg herum
+    Object.assign(tour, { von: { gier: s.gier, nick: s.nick, ziel: [...s.ziel], naeher: s.naeher }, nach, t: 0, dauer, fahrt: true });
+  };
+  function fahre(dt) {
+    if (!tour.nach) { tour.an = tour.k = 0; tour.u = 0; fahrZu(0, 2200); tour.anfang = true; }        // Start oder nach dem Loslassen: erst wieder hin
+    tour.t += dt; tour.puls = Math.min(1, tour.puls + dt / 900);
+    if (tour.fahrt) {
+      const p = Math.min(1, tour.t / tour.dauer), e = p < .5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2, { von, nach } = tour, m = (a, b) => a + (b - a) * e;
+      s.gier = m(von.gier, nach.gier); s.nick = m(von.nick, nach.nick); s.naeher = m(von.naeher, nach.naeher) - (tour.anfang ? 0 : Math.sin(Math.PI * e) * (gross ? .09 : .02)); s.ziel = nach.ziel.map((v, i) => m(von.ziel[i], v));
+      if (!tour.anfang) { const vor = tour.u; tour.u = Math.min(1.5, p * 1.22 - .04); if (tour.u >= 1 && vor < 1) { tour.an = (tour.k + 1) % A.length; tour.puls = 0; } }
+      if (p === 1) { if (!tour.anfang) tour.k = tour.an; tour.fahrt = tour.anfang = false; tour.t = 0; tour.u = 0; }
+    } else {
+      s.gier += Math.sin(tour.t / HALT * Math.PI * 2) * dt * .00001;
+      if (tour.t > HALT && A.length > 1) fahrZu((tour.k + 1) % A.length, FAHRT);
+    }
+  }
 
   const bild = t => {
     if (!c.isConnected || ruht() || laeuft()) { letzte = 0; return; }
@@ -192,11 +268,14 @@ export function netzAnsicht(netz, { gross = false, tipp = () => {}, gezogen = ()
     const dt = letzte ? klemme(t - letzte, 1, 60) : 16;
     letzte = t;
     if (!z) { pos = male(c, netz, t, flach, { gross, wahl }); c.punkte = pos; return; }
+    if (finger.size || wahl != null) tour.nach = null;
     if (!finger.size) {
       s.gier += schwung[0] * dt; s.nick = klemme(s.nick + schwung[1] * dt, -1.35, 1.35);
       const bremse = Math.exp(-dt / 320);
       schwung = schwung.map(v => v * bremse);
-      if (t > pause && wahl == null && !ruhig.matches) { s.gier += dt * (gross ? .00007 : .00016); if (!gross) s.nick += (neigung - s.nick) * dt / 2500; }
+      if (t > pause && wahl == null && !ruhig.matches) {
+        if (A.length) { if (!gleitet) fahre(dt); } else { s.gier += dt * .00012; if (!gross) s.nick += (neigung - s.nick) * dt / 2500; }
+      }
     }
     if (gleitet) {
       const k = 1 - Math.exp(-dt / 170);
@@ -204,8 +283,9 @@ export function netzAnsicht(netz, { gross = false, tipp = () => {}, gezogen = ()
       if (Math.hypot(...s.ziel.map((v, i) => v - will.ziel[i]), (s.sx - will.sx) / 300, (s.sy - will.sy) / 300) < .001) gleitet = false;
     }
     s.mittig += ((wahl == null ? 1 : 0) - s.mittig) * (1 - Math.exp(-dt / 170));   // eine gewählte Notiz steht selbst in der Mitte
-    pos = z.male(s, gross, dt); c.punkte = pos;
-    schreibe?.(pos, wahl, dt);
+    if (wahl != null) s.naeher += (1.15 - s.naeher) * (1 - Math.exp(-dt / 300));
+    pos = z.male(s, gross, dt, ruhig.matches ? 0 : t); c.punkte = pos;
+    schreibe?.(pos, wahl, dt, A.length ? tour : null, s.zoom);
   };
   const stopp = schleife(bild, 0);
 

@@ -40,7 +40,8 @@ export class FalschesGitHub {
     if (auth !== 'Bearer ' + this.token) return this.antwort(401, { message: 'Bad credentials' });
     const rest = p.replace(/^\/repos\/[^/]+\/[^/]+/, '');
     if (rest === '') return this.antwort(200, { private: true, permissions: { push: true }, pushed_at: '2027-03-10T08:00:00Z' });
-    if (rest === '/commits') return this.antwort(200, this.commits.map(([t, d]) => ({ commit: { message: t, committer: { date: d } } })));
+    if (rest === '/commits') return this.antwort(200, this.commits.map(([t, d], i) => ({ sha: 'c' + i, commit: { message: t, committer: { date: d } } })));
+    if (rest.startsWith('/commits/')) return this.antwort(200, { files: (this.commits[+rest.slice(10)]?.[2] ?? []).map(filename => ({ filename, status: 'modified' })) });
     if (rest.startsWith('/git/trees/')) return this.antwort(200, { tree: Object.entries(this.dateien).map(([path, t]) => ({ path, type: 'blob', sha: this.sha(t) })) });
     if (rest.startsWith('/git/blobs/')) { const t = Object.values(this.dateien).find(x => this.sha(x) === rest.split('/').pop()); return t == null ? this.antwort(404, {}) : { ...this.antwort(200, t), contentType: 'text/plain;charset=utf-8' }; }
     const datei = rest.replace('/contents/', '');

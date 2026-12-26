@@ -2,6 +2,7 @@
 import { frage, zentrale, zweig } from './github.js';
 import { lager, geraet } from './speicher.js';
 import { klemme } from './hilfe.js';
+import { BEREICHE, bereich, farbeAls } from './gehirn.js';
 
 const notizen = lager('notizen');
 const kurz = p => p.split('/').pop().replace(/\.md$/i, '');
@@ -77,54 +78,11 @@ export function ordne({ punkte, kanten }) {
   return { punkte, kanten, seiten: (x1 - x0 || 1) / (y1 - y0 || 1) };
 }
 
-/** Lage im Raum für das 3D-Netz: p.r = [x, y, z], das Ganze etwa im Radius 1. Immer gleich gerechnet. */
-export function raum(netz) {
-  const { punkte, kanten } = netz, n = punkte.length;
-  if (punkte.every(p => p.r)) return netz;
-  const o = punkte.map((_, i) => { const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y), w = i * 2.39996, d = 40 + 12 * Math.cbrt(i); return [Math.cos(w) * r * d, y * d, Math.sin(w) * r * d]; });
-  const v = punkte.map(() => [0, 0, 0]), runden = n > 400 ? 90 : n > 200 ? 160 : 300;
-  for (let k = 0; k < runden; k++) {
-    const a = 1 - k / runden;
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const p = o[i], q = o[j], x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], f = (punkte[i].gross && punkte[j].gross ? 2600 : 520) * a / (x * x + y * y + z * z + 6), s = v[i], t = v[j];
-      s[0] += x * f; s[1] += y * f; s[2] += z * f; t[0] -= x * f; t[1] -= y * f; t[2] -= z * f;
-    }
-    for (const [i, j] of kanten) {
-      const e = o[i].map((c, m) => o[j][m] - c), d = Math.hypot(...e) || 1, ruhe = punkte[i].gross && punkte[j].gross ? 90 : 34;
-      const f = (d - ruhe) / d * .2 * a / (Math.min(punkte[i].grad, punkte[j].grad) || 1);
-      e.forEach((c, m) => { v[i][m] += c * f; v[j][m] -= c * f; });
-    }
-    for (let i = 0; i < n; i++) for (let m = 0; m < 3; m++) { v[i][m] = (v[i][m] - o[i][m] * .014 * a) * .6; o[i][m] += klemme(v[i][m], -12, 12); }
-  }
-  // Die Kräfte sagen, wer zu wem gehört. Jetzt daraus eine gleichmäßig gefüllte Kugel machen:
-  // Abstand zur Mitte nach Rang (außen ist mehr Platz), dann rücken zu nahe Punkte auseinander.
-  const mitte = [0, 1, 2].map(m => o.reduce((s, p) => s + p[m], 0) / n), weit = o.map(p => Math.hypot(...p.map((c, m) => c - mitte[m])));
-  const r = o.map(() => [0, 0, 0]);
-  [...weit.keys()].sort((a, b) => weit[a] - weit[b]).forEach((i, k) => { const f = Math.cbrt((k + .5) / n) / (weit[i] || 1); r[i] = o[i].map((c, m) => (c - mitte[m]) * f); });
-  const luft = 1.75 / Math.cbrt(n);
-  for (let k = 0; k < (n > 400 ? 40 : 120); k++) {
-    const a = .5 * (1 - k / 160);
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const p = r[i], q = r[j], x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], d = Math.hypot(x, y, z) || 1e-6, soll = luft * (punkte[i].gross && punkte[j].gross ? 1.5 : 1);
-      if (d >= soll) continue;
-      const f = (soll - d) / d * .5 * a;
-      p[0] += x * f; p[1] += y * f; p[2] += z * f; q[0] -= x * f; q[1] -= y * f; q[2] -= z * f;
-    }
-    for (const [i, j] of kanten) {                                  // Verbundenes bleibt beieinander
-      const d = Math.hypot(...r[i].map((c, m) => c - r[j][m])) || 1;
-      if (d > luft * 1.6) r[i].forEach((c, m) => { const f = (r[j][m] - c) * .012 * a; r[i][m] += f; r[j][m] -= f; });
-    }
-    for (const p of r) { const d = Math.hypot(...p); if (d > 1) p.forEach((c, m) => { p[m] = c / d; }); }
-  }
-  punkte.forEach((p, i) => { p.r = n > 1 ? r[i] : [0, 0, 0]; });
-  return netz;
-}
-
 /** Alle Notizen laden. Unveränderte kommen aus dem Gerät (nach Blob-Kennung). */
 export async function ladeNetz() {
   const baum = await frage(`/repos/${zentrale()}/git/trees/${encodeURIComponent(zweig())}?recursive=1`);
   const md = baum.tree.filter(d => d.type === 'blob' && /\.md$/i.test(d.path) && !/(^|\/)\./.test(d.path));
-  const stelle = 'v3' + md.map(d => d.sha).join() + md.map(d => d.path).join();
+  const stelle = 'v4' + md.map(d => d.sha).join() + md.map(d => d.path).join();
   const alt = await notizen.hole('netz').catch(() => null);
   if (alt?.stelle === stelle) return Object.assign(alt.netz, { stelle });
   const texte = {}, offen = [...md];
@@ -147,13 +105,27 @@ export async function notiz(sha) {
   return text;
 }
 
-/** Letzte Änderungen in der Zentrale, ohne die automatischen Abgleiche dieser App. */
+/**
+ * Letzte Änderungen in der Zentrale, ohne die automatischen Abgleiche dieser App: zwei für die Kachel („Neu dazugekommen“)
+ * und die fünf zuletzt bearbeiteten Notizen für das Gehirn. Welche Dateien ein Commit ändert, wird auf dem Gerät gemerkt.
+ */
 export async function ladeNeues() {
-  const l = await frage(`/repos/${zentrale()}/commits?per_page=30&sha=${encodeURIComponent(zweig())}`);
-  const neues = l.map(c => ({ text: c.commit.message.split('\n')[0], zeit: c.commit.committer?.date ?? c.commit.author?.date }))
-    .filter(c => !/^(Dashboard-Sync|Claude Code meldet|Merge )/.test(c.text)).slice(0, 2);
-  geraet.setze('neues', neues);
-  return neues;
+  const l = (await frage(`/repos/${zentrale()}/commits?per_page=60&sha=${encodeURIComponent(zweig())}`))
+    .map(c => ({ sha: c.sha, text: c.commit.message.split('\n')[0], zeit: c.commit.committer?.date ?? c.commit.author?.date }))
+    .filter(c => !/^(Dashboard-Sync|Claude Code meldet|Merge )/.test(c.text));
+  geraet.setze('neues', l.slice(0, 2).map(({ text, zeit }) => ({ text, zeit })));
+  const aktuell = [];
+  for (const c of l.slice(0, 14)) {
+    if (aktuell.length >= 5 || !c.sha) break;
+    let dateien = await notizen.hole('c:' + c.sha).catch(() => null);
+    if (!dateien) {
+      try { dateien = ((await frage(`/repos/${zentrale()}/commits/${c.sha}`)).files ?? []).filter(f => f.status !== 'removed' && /\.md$/i.test(f.filename)).map(f => f.filename); } catch { break; }
+      await notizen.setze('c:' + c.sha, dateien).catch(() => {});
+    }
+    // Aus einem großen Commit höchstens drei, sonst verdrängt er alles andere
+    for (const pfad of dateien.filter(p => !aktuell.some(a => a.pfad === p)).slice(0, 3)) if (aktuell.length < 5) aktuell.push({ pfad, zeit: c.zeit });
+  }
+  if (aktuell.length) geraet.setze('aktuell', aktuell);
 }
 
 // ── Zeichnen ─────────────────────────────────────────────
@@ -182,17 +154,14 @@ export function male(canvas, netz, zeit, sicht = { z: 1, dx: 0, dy: 0 }, opt = {
   for (const hell of nah ? [false, true] : [false]) {
     c.beginPath();
     for (const [i, j] of netz.kanten) if (!nah || hell === (i === opt.wahl || j === opt.wahl)) { c.moveTo(...pos[i]); c.lineTo(...pos[j]); }
-    c.strokeStyle = hell ? 'rgba(168,139,250,.8)' : `rgba(168,139,250,${nah ? .12 : .28})`;
+    c.strokeStyle = hell ? 'rgba(120,170,255,.8)' : `rgba(90,140,255,${nah ? .12 : .28})`;
     c.stroke();
   }
-  let mitte = -1;
-  mitte = netz.punkte.findIndex(p => p.gross && /^(readme|start)\.md$/i.test(p.pfad));
-  if (mitte < 0) netz.punkte.forEach((p, i) => { if (p.gross && (mitte < 0 || p.grad > netz.punkte[mitte].grad)) mitte = i; });
   netz.punkte.forEach((p, i) => {
-    const r = (p.gross ? (i === mitte ? 7 : 5) : 2.2) * m;
+    const r = (p.gross ? 4 : 2.2) * m;
     c.globalAlpha = nah && !nah.has(i) && i !== opt.wahl ? .3 : 1;
-    c.beginPath(); c.arc(...pos[i], r, 0, 7); c.fillStyle = p.gross ? '#A88BFA' : i === opt.wahl ? '#fff' : '#8E8E9A'; c.fill();
-    if (i === mitte || i === opt.wahl) { c.beginPath(); c.arc(...pos[i], r + 5 * m, 0, 7); c.strokeStyle = 'rgba(168,139,250,.45)'; c.lineWidth = 1; c.stroke(); }
+    c.beginPath(); c.arc(...pos[i], r, 0, 7); c.fillStyle = i === opt.wahl ? '#fff' : farbeAls(BEREICHE[bereich(p.pfad)].farbe); c.fill();
+    if (i === opt.wahl) { c.beginPath(); c.arc(...pos[i], r + 5 * m, 0, 7); c.strokeStyle = 'rgba(120,170,255,.45)'; c.lineWidth = 1; c.stroke(); }
   });
   if (opt.gross) {
     c.textAlign = 'center';

@@ -132,13 +132,19 @@ test('Tagesvorlage: Ferien, Schultag, Wochenende, einzelne Tage', async () => {
   assert.deepEqual(an('2027-03-13', { vorlagen: { ...e.vorlagen, wochenende: { bloecke: [b('W')] } } }), ['W']);
   for (const kaputt of [undefined, null, [], 'x', { schultag: [] }, { schultag: { bloecke: 'x' } }]) assert.deepEqual(an('2027-03-10', { vorlagen: kaputt }), []);
 });
-test('Netz im Raum: alle Punkte in der Kugel, keine zwei gleich, immer gleich', async () => {
-  const { raum } = await import('../js/netz.js'), t = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`n${i}.md`, `[[n${i % 7}]] [[n${(i * 3) % 11}]]`]));
-  const a = raum(baueNetz(t)).punkte.map(p => p.r), c = raum(baueNetz(t)).punkte.map(p => p.r);
-  assert.deepEqual(a, c); assert.ok(a.every(r => r.every(Number.isFinite) && Math.hypot(...r) <= 1.01));
-  assert.ok([0, 1, 2].every(m => Math.max(...a.map(r => r[m])) - Math.min(...a.map(r => r[m])) > .9), 'wirklich räumlich');
-  assert.ok(a.every((p, i) => a.every((q, j) => i === j || Math.hypot(...p.map((v, m) => v - q[m])) > .01)));
-  assert.equal(raum(baueNetz({ 'a.md': '' })).punkte[0].r.every(Number.isFinite), true);
+test('Gehirn: Form, Bereiche und Plätze der Notizen, immer gleich', async () => {
+  const { gehirn, setzeEin, faerbe, bereich, BEREICHE, GLUT } = await import('../js/gehirn.js'), G = gehirn();
+  assert.ok(G.anzahl > 30000 && G.ort.every(Number.isFinite) && G.normale.every(Number.isFinite));
+  const teil = n => { const l = []; G.teil.forEach((t, i) => t === n && l.push([0, 1, 2].map(m => G.ort[i * 3 + m]))); return l; }, spanne = (l, m) => [Math.min(...l.map(p => p[m])), Math.max(...l.map(p => p[m]))];
+  const hirn = teil('hirn'), klein = teil('klein'), stamm = teil('stamm');
+  assert.ok(Math.abs(hirn.filter(p => p[2] > 0).length / hirn.length - .5) < .03, 'zwei gleich große Hälften'); assert.ok(hirn.every(p => Math.abs(p[2]) > .002), 'Spalt dazwischen');
+  assert.ok(spanne(klein, 1)[1] < 0 && spanne(klein, 0)[0] > .2, 'Kleinhirn hinten unten'); assert.ok(spanne(stamm, 1)[0] < spanne(klein, 1)[0], 'Hirnstamm reicht am tiefsten');
+  assert.deepEqual(['archiv/chats/schule.md', 'schule.md', 'projekte/x.md', 'auftraege/y.md', 'prompts.md', 'gym-plan.md', 'profil.md', 'README.md'].map(bereich), ['archiv', 'schule', 'projekte', 'projekte', 'ideen', 'gym', 'ich', 'ich']);
+  const netz = () => baueNetz(Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`${['projekte/', 'archiv/', 'gym-', '', 'ideen-'][i % 5]}n${i}.md`, '']))), aktuell = [{ pfad: 'projekte/n0.md' }, { pfad: 'projekte/n5.md' }, { pfad: 'gym-n2.md' }];
+  const a = setzeEin(netz(), aktuell).punkte, b = setzeEin(netz(), aktuell).punkte;
+  assert.deepEqual(a.map(p => p.r), b.map(p => p.r)); assert.ok(a.every(p => p.r.every(v => Math.abs(v) < 1) && p.farbe === BEREICHE[p.bereich].farbe));
+  const [x, y] = [a.find(p => p.aktuell === 0), a.find(p => p.aktuell === 1)]; assert.ok(Math.hypot(x.r[0] - y.r[0], x.r[1] - y.r[1]) > .2, 'aktuelle Notizen kleben nicht aufeinander');
+  const rot = f => { let n = 0; for (let i = 0; i < G.anzahl; i++) if (f[i * 4] > f[i * 4 + 2] * 1.5) n++; return n; }; assert.ok(rot(faerbe([{ r: x.r, farbe: GLUT[0], kraft: 1, weit: .3 }])) > rot(faerbe([])) + 500, 'Region glüht');
 });
 test('Netz', { skip: !baueNetz && 'braucht Browser' }, () => {
   const n = ordne(baueNetz({ 'a.md': '[[b]] [[c|x]] [[fehlt]]', 'o/b.md': '[[a#x]]', 'c.md': '[[a]]', 'd.md': '[[A]]' }));

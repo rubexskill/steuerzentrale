@@ -500,8 +500,8 @@ test('Zentrale: Netz, Neues, große Ansicht mit Notiz', async () => {
   await p.click('.netz'); await p.clock.runFor(600); await p.waitForTimeout(150);
   assert.equal(await p.locator('.netzgross .netzbild.raum').count(), 1, 'in 3D');
   const [x, y] = await punktIm(p); await p.mouse.click(x, y); await p.clock.runFor(400); await p.waitForTimeout(100);
-  assert.equal(await p.locator('.notiz .md li').count(), 2);
-  assert.match(await p.locator('.notiz header small').textContent(), /^\w+\.md$/, 'Dateiname steht dabei');
+  assert.match(await p.locator('.notiz .md').textContent(), /Gehört zu/);
+  assert.match(await p.locator('.notiz header small').textContent(), /^[\w/-]+\.md$/, 'Dateiname steht dabei');
   const vorher = await p.locator('.notiz header b').textContent();
   await p.click('.notiz [data-zu-notiz]'); await p.waitForTimeout(100);
   assert.notEqual(await p.locator('.notiz header b').textContent(), vorher);
@@ -546,6 +546,18 @@ test('Kopfzeile: laufende Sitzungen mit Projektname, ohne Lebenszeichen „frei�
   assert.equal(await p.locator('#projekte .projekt').first().locator('.wann').textContent(), 'jetzt');
   assert.match(await pille(), /Sitzungslimit –noch kein Wert/); assert.doesNotMatch(await pille(), /antippen/i); assert.deepEqual(await p.locator('#pille svg text').allTextContents(), ['–', '–']);
   await p.clock.runFor(45 * 6e4); assert.match(await pille(), /Claude Code: frei/);
+  return p;
+});
+test('Gehirn: Kamera gleitet von Notiz zu Notiz, zuletzt Bearbeitetes hat Namen, Legende steht frei', async () => {
+  const p = await mitNetz({ groesse: [900, 700] }); await ruhe(p); await p.locator('.neuheit').first().waitFor(); await ruhe(p);
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('sz.geraet.aktuell')).map(a => a.pfad)), ['projekte/beispiel-app.md', 'schule.md', 'gym-ideen.md', 'ferien-plan.md']);
+  await p.evaluate(() => { const alt = CanvasRenderingContext2D.prototype.fillText; window.worte = new Set(); CanvasRenderingContext2D.prototype.fillText = function (t, ...r) { window.worte.add(t); return alt.call(this, t, ...r); }; });
+  await p.locator('.netz').tap(); for (let i = 0; i < 6; i++) await p.clock.runFor(400);
+  assert.deepEqual(await p.evaluate(() => ['Beispiel app', 'Schule', 'Gym ideen', 'Ferien plan'].filter(w => !window.worte.has(w))), []);
+  const orte = []; for (let k = 0; k < 3; k++) { orte.push(await punkte(p, '.netzgross')); if (k < 2) for (let i = 0; i < 10; i++) await p.clock.runFor(400); }
+  for (let k = 1; k < 3; k++) { const weg = Math.max(...orte[k].map((q, i) => Math.hypot(q[0] - orte[k - 1][i][0], q[1] - orte[k - 1][i][1]))); assert.ok(weg > 15 && weg < 700, `gleitet: ${weg}`); }
+  const { b, h } = await p.evaluate(() => { const c = document.querySelector('.netzgross canvas'); return { b: c.clientWidth, h: c.clientHeight }; }); assert.ok(orte.flat().every(([x, y]) => x > 0 && y > 0 && x < b && y < h - 20), 'keine Notiz fährt aus dem Bild');
+  assert.equal(await p.locator('.legende span').count(), 7); assert.equal(await p.locator('.blatt input').count(), 0);
   return p;
 });
 test('Projekte: Name öffnet die App, ohne App den Auftrag, „…“ zeigt Auftrag und Repo', async () => {
@@ -1237,7 +1249,7 @@ test('Kopf: Gruß und Datum liegen unter dem Schleier von iOS 26, Überschriften
     await p.context().close();
   }
 });
-test('Netz in der Kachel füllt das Feld, bleibt ganz drin und hat Abstand zwischen den Punkten', async () => {
+test('Gehirn in der Kachel füllt das Feld und bleibt ganz drin', async () => {
   for (const groesse of [[1366, 1024], [1180, 820], [393, 852]]) {
     const p = await oeffne({ groesse, touch: true, github: new FalschesGitHub(notizen(), { commits: COMMITS }), token: 'github_pat_test' });
     await p.locator('#zentrale .neuheit').first().waitFor(); await p.locator('#zentrale').scrollIntoViewIfNeeded();
@@ -1245,7 +1257,7 @@ test('Netz in der Kachel füllt das Feld, bleibt ganz drin und hat Abstand zwisc
       await p.clock.runFor(900); await p.waitForTimeout(60);
       const m = await p.evaluate(() => { const c = [...document.querySelectorAll('#zentrale canvas')].find(c => c.punkte?.length), P = c.punkte, x = P.map(q => q[0]), y = P.map(q => q[1]); return { b: c.clientWidth, h: c.clientHeight, l: Math.min(...x), r: Math.max(...x), o: Math.min(...y), u: Math.max(...y) }; });
       assert.ok(m.l >= 0 && m.o >= 0 && m.r <= m.b && m.u <= m.h, 'alles drin ' + JSON.stringify(m));
-      assert.ok((m.r - m.l) / m.b > .6 && (m.u - m.o) / m.h > .55, 'füllt ' + JSON.stringify(m));
+      assert.ok((m.r - m.l) / m.b > .22 && (m.u - m.o) / m.h > .4, 'füllt ' + JSON.stringify(m));   // die Notizen liegen im Gehirn, das selbst bis an den Rand reicht
     }
     await p.context().close();
   }

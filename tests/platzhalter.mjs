@@ -33,6 +33,8 @@ export const notizen = () => {
   const mitte = ['start', 'planung', 'wissen', 'projekte', 'ideen'], aus = {};
   for (const m of mitte) aus[m + '.md'] = `# ${m}\n\n**Beispiel** mit Liste:\n\n- eins\n- [[${mitte.find(x => x !== m)}|Verweis]]\n\n` + mitte.filter(x => x !== m).map(x => `[[${x}]]`).join(' ');
   for (let i = 0; i < 34; i++) aus[`notizen/notiz-${i}.md`] = `# Notiz ${i}\n\nGehört zu [[${mitte[i % 5]}]].` + (i % 4 ? '' : ` Siehe [[notiz-${(i * 7) % 34}]].`);
+  // je Bereich ein paar, damit alle Regionen im Gehirn besetzt sind
+  for (const [pfad, zu] of [['schule.md', 'planung'], ['gym-ideen.md', 'ideen'], ['ferien-plan.md', 'planung'], ['projekte/beispiel-app.md', 'projekte'], ['projekte/zweite-app.md', 'projekte'], ['auftraege/beispiel.md', 'projekte'], ['prompts.md', 'ideen'], ['regeln.md', 'start'], ...Array.from({ length: 8 }, (_, i) => [`archiv/alt-${i}.md`, 'wissen'])]) aus[pfad] = `# ${pfad}\n\nGehört zu [[${zu}]].`;
   return aus;
 };
-export const COMMITS = [['Dashboard-Sync: todos', '2027-03-10T10:00:00Z'], ['Beispielnotiz ergänzt', '2027-03-10T08:00:00Z'], ['Zweite Beispieländerung', '2027-03-09T08:00:00Z']];
+export const COMMITS = [['Dashboard-Sync: todos', '2027-03-10T10:00:00Z'], ['Beispielnotiz ergänzt', '2027-03-10T08:00:00Z', ['projekte/beispiel-app.md']], ['Zweite Beispieländerung', '2027-03-09T08:00:00Z', ['schule.md', 'gym-ideen.md']], ['Dritte', '2027-03-08T08:00:00Z', ['ferien-plan.md']]];

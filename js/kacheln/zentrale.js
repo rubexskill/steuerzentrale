@@ -7,19 +7,24 @@ import { aktionen, schluckeKlick } from '../akt.js';
 import { blatt, meldung, istOffen } from '../blatt.js';
 import { ladeNetz, gemerktesNetz, ladeNeues, notiz } from '../netz.js';
 import { netzAnsicht } from '../netz3d.js';
+import { BEREICHE, GLUT, bereich, farbeAls } from '../gehirn.js';
 import { fehlerText } from '../sync.js';
 
 export const dateien = [];
-let netz = null, fehler = '', offen = false, klein = null;   // klein: { stelle, ansicht } – bleibt beim Neuzeichnen erhalten
+let netz = null, fehler = '', offen = false, klein = null;   // klein: { kennung, ansicht } – bleibt beim Neuzeichnen erhalten
+
+/** Zuletzt bearbeitete Notizen, die es noch gibt; das Neueste zuerst */
+const aktuell = () => (netz ? geraet.hole('aktuell', []).filter(a => netz.punkte.some(p => p.pfad === a.pfad)) : []);
 
 export function zeichne() {
   const neues = geraet.hole('neues', []), da = !!schluessel();
   zeige($('#zentrale'), html`<div class="kopfzeile"><p class="titel">Zentrale</p>${netz ? html`<button class="oeffnen gross" data-akt="netz">Netz öffnen ›</button>` : ''}</div>
     <button class="netz" data-akt="${da || netz ? 'netz' : 'einstellungen'}" aria-label="Ganzes Netz öffnen">${netz ? '' : html`<span class="leer">${da ? fehler || 'Netz wird geladen …' : html`<b>Noch nicht verbunden</b>Antippen, um deinen Zugangsschlüssel einzutragen.`}</span>`}</button>
     ${neues.length ? html`<div class="neuheiten"><span class="neben" style="font-size:var(--t11)">Neu dazugekommen</span>${neues.map(n => html`<div class="neuheit"><i></i><span class="eine">${n.text}</span><small>${wannWar(n.zeit)}</small></div>`)}</div>` : ''}`);
-  if (klein && klein.stelle !== netz?.stelle) { klein.ansicht.weg(); klein = null; }
+  const kennung = netz && netz.stelle + aktuell().map(a => a.pfad).join();
+  if (klein && klein.kennung !== kennung) { klein.ansicht.weg(); klein = null; }
   if (!netz) return;
-  klein ??= { stelle: netz.stelle, ansicht: netzAnsicht(netz, { gezogen: schluckeKlick, ruht: istOffen }) };
+  klein ??= { kennung, ansicht: netzAnsicht(netz, { aktuell: aktuell(), gezogen: schluckeKlick, ruht: istOffen }) };
   const feld = $('#zentrale .netz');
   if (klein.ansicht.el.parentElement !== feld) feld.append(klein.ansicht.el);
 }
@@ -65,11 +70,13 @@ aktionen.netz = () => {
   if (offen) return;
   offen = true;
   let wahl = null;
-  const ansicht = netzAnsicht(netz, { gross: true, tipp: i => (i >= 0 ? zeigeNotiz(i) : zuNotiz()) });
+  const ansicht = netzAnsicht(netz, { gross: true, aktuell: aktuell(), tipp: i => (i >= 0 ? zeigeNotiz(i) : zuNotiz()) });
   const b = blatt({ titel: 'Zentrale', art: 'voll', inhalt: html`<div class="netzgross"></div>`, beimZu: () => { offen = false; ansicht.weg(); } });
   b.flaeche.style.cssText = 'padding:0;overflow:hidden';
   const box = $('.netzgross', b.el);
   box.append(ansicht.el);
+  const da = new Set(netz.punkte.map(p => bereich(p.pfad)));
+  box.insertAdjacentHTML('beforeend', String(html`<div class="legende"><span class="hitze"><i style="background:linear-gradient(90deg,${GLUT.map(farbeAls).join(',')})"></i>gerade → vorher</span>${Object.entries(BEREICHE).filter(([k]) => da.has(k)).map(([, b]) => html`<span><i style="background:${farbeAls(b.farbe)}"></i>${b.name}</span>`)}</div>`));
 
   async function zeigeNotiz(i) {
     wahl = i;
