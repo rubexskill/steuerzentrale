@@ -184,6 +184,11 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 #schule{gap:.5rem}#schule .liste{gap:.125rem}
 #schule .ueber{font-size:var(--t12);color:var(--grau2);flex:none;line-height:1.3}
 #schule .ueber.k{margin-top:.5rem;margin-bottom:.1875rem}
+#schule .paar{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.wink,.einfuegen{position:relative;font-size:var(--t12);font-weight:600;color:#5FE3D0;white-space:nowrap;flex:none;line-height:1.3}
+.wink.stoss{color:var(--orange)}
+.wink.gross::after,.einfuegen.gross::after{inset:-.5rem -.625rem}
+.stosszeile{flex:none;padding:0 0 .5rem}
 .aufgabe{display:flex;align-items:center;font-size:var(--t14);height:1.75rem;flex:none;min-width:0}
 .aufgabe>button:first-child{height:100%;padding-right:.625rem;display:flex;align-items:center;flex:none}
 .aufgabe .kreis{width:1.125rem;height:1.125rem}
@@ -343,7 +348,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .menue button.rot{color:#FF6961}
 .menuefang{position:fixed;inset:0;z-index:69}
 
-#meldung{position:fixed;left:50%;bottom:calc(1.625rem + env(safe-area-inset-bottom));transform:translate(-50%,160%);background:rgba(44,44,46,.97);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:4px 6px 4px 20px;min-height:48px;font-size:15px;font-weight:500;display:flex;align-items:center;gap:12px;z-index:80;transition:transform .4s var(--weich),visibility .4s;box-shadow:0 .75rem 2.5rem rgba(0,0,0,.5);max-width:calc(100vw - 1.5rem);visibility:hidden}
+#meldung{position:fixed;left:50%;width:max-content;max-width:calc(100vw - 2rem);bottom:calc(1.625rem + env(safe-area-inset-bottom));transform:translate(-50%,160%);background:rgba(44,44,46,.97);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:4px 6px 4px 20px;min-height:48px;font-size:15px;font-weight:500;display:flex;align-items:center;gap:12px;z-index:80;transition:transform .4s var(--weich),visibility .4s;box-shadow:0 .75rem 2.5rem rgba(0,0,0,.5);max-width:calc(100vw - 1.5rem);visibility:hidden}
 #meldung.da{transform:translate(-50%,0);visibility:visible}
 #meldung span{padding-right:14px}
 #meldung span:has(+button){padding-right:0}#meldung span:has(+button)::after{content:"·";color:var(--grau);margin-left:12px}
@@ -360,6 +365,10 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .gzl.fertig .links{color:var(--grau3)}.gzl em{font-style:normal;color:var(--orange)}
 .gruppe.gzl{border-radius:16px}
 .thema.fertig>small{color:var(--gruen)}
+.erkannt{display:flex;flex-direction:column;gap:6px;flex:none}.erkannt .hinweis em,h3 em{font-style:normal;color:var(--orange)}
+.gzl.vorschlag time{font-size:14px;color:#5FE3D0;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;min-width:88px}
+textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
+.knoepfe.klebt{position:sticky;bottom:-1.375rem;z-index:2;margin:0 -1.375rem -1.375rem;padding:12px 1.375rem 1.375rem;background:linear-gradient(transparent,#1C1C1E 12px)}
 .anfrage{background:rgba(95,227,208,.1);border:1px solid rgba(95,227,208,.28);border-radius:16px;padding:12px 16px 4px;font-size:15px;line-height:1.45;flex:none}
 .anfrage p{color:var(--grau2);font-size:14px;margin-top:2px}.anfrage button{min-height:44px;color:#5EB0FF;font-weight:500}
 
@@ -540,6 +549,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
   .schleier{place-items:end center;padding:calc(env(safe-area-inset-top) + 12px) 0 0}
   .blatt{width:100%!important;border-radius:1.625rem 1.625rem 0 0;border-width:1px 0 0;animation-name:unten}
   .blattinhalt{padding-bottom:calc(1.375rem + env(safe-area-inset-bottom))}
+  .knoepfe.klebt{--fuss:calc(1.375rem + env(safe-area-inset-bottom));bottom:calc(-1*var(--fuss));margin-bottom:calc(-1*var(--fuss));padding-bottom:var(--fuss)}
   .blatt.breit,.blatt.voll{height:100%}
   @keyframes unten{from{transform:translateY(100%)}}
   .woche{grid-template-columns:32px repeat(7,118px);overflow-x:auto;touch-action:pan-x pan-y}

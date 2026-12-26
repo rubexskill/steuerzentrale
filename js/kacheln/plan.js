@@ -8,14 +8,19 @@ import { aktionen, schluckeKlick } from '../akt.js';
 import { formular } from '../blatt.js';
 import { arten, loesche, eintragMenue } from '../eintraege.js';
 import { blockWischen, schliesstNur } from '../wischen.js';
-import { schrittInfo, blockUm } from '../lernen.js';
+import { schrittInfo, blockUm, istLernen } from '../lernen.js';
+import { lage as lernLage } from '../pool.js';
 import { klausurBlatt, oeffneBlock } from '../klausur.js';
 import { vorlageFuer } from '../vorlage.js';
 
-export const dateien = ['plan', 'einstellungen'];
+export const dateien = ['plan', 'einstellungen', 'termine', 'schule'];
 export const VON = 8 * 60, BIS = 23 * 60, RASTER = 15;
 const SPANNE = BIS - VON;
 const HALTEN_MS = 300, MENUE_MS = 450;   // halten hebt an; weiter stillhalten öffnet das Menü
+
+/** Einen Block von Hand verschieben. Lernblöcke merken sich das (`fest`), dann lässt sie das Neuverteilen in Ruhe. */
+const verschiebe = (id, teil) => { const b = hole('plan').bloecke.find(x => x.id === id); return b && aendere('plan', 'bloecke', id, { ...teil, ...(istLernen(b) && { fest: true }) }); };
+const stossKnopf = n => (n ? html`<button class="wink stoss gross" data-akt="lernNeu">${n === 1 ? '1 Lernblock überlappt' : `${n} Lernblöcke überlappen`} · Neu verteilen</button>` : '');
 
 let versatz = 0;        // 0 = Heute + Morgen, 1 = Morgen + Übermorgen (iPhone: nur der erste Tag)
 let gewaehlt = null;    // id des Blocks mit sichtbaren Griffen
@@ -117,10 +122,11 @@ export function zeichne() {
   if (gezogen) return;
   const { bloecke } = hole('plan'), tage = [versatz, versatz + 1].map(n => plusTage(tag(), n));
   if (gewaehlt && !bloecke.some(b => b.id === gewaehlt)) gewaehlt = null;
-  if (schmal.matches) return zeichneHoch(bloecke);
+  const { stoss } = lernLage();
+  if (schmal.matches) return zeichneHoch(bloecke, stoss);
   const el = $('#plan'), rollen = $('.prollen', el)?.scrollLeft;
   const stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i);
-  const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p><span class="tipps eine">Halten &amp; ziehen = verschieben · Rand ziehen = Länge · 15-Min-Raster</span></div>
+  const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p>${stoss.length ? stossKnopf(stoss.length) : html`<span class="tipps eine">Halten &amp; ziehen = verschieben · Rand ziehen = Länge · 15-Min-Raster</span>`}</div>
     <div class="reiter"><button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
     <div class="prollen"><div class="pfeld">
       <div class="pstunden" aria-hidden="true">${stunden.slice(0, -1).map(i => html`<span style="left:${pct(i * 60)}">${i + VON / 60}:00</span>`)}</div>
@@ -132,10 +138,11 @@ export function zeichne() {
   jetztLinie();
 }
 
-function zeichneHoch(bloecke) {
+function zeichneHoch(bloecke, stoss) {
   const t = plusTage(tag(), versatz), stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i), l = anordnen(bloecke, t), d = datumVon(t);
   zeige($('#plan'), html`<div class="kopfzeile phoch"><div><p class="titel">Tagesplan</p><small>${TAGE_LANG[d.getDay()].slice(0, 2)}, ${d.getDate()}.${d.getMonth() + 1}.</small></div>
     <div class="reiter"><button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
+    ${stoss.length ? html`<div class="stosszeile">${stossKnopf(stoss.length)}</div>` : ''}
     <div class="pfeld hoch">
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="top:${pct(i * 60)}"><span>${i + VON / 60}:00</span></i>`)}</div>
       <div class="pspur" data-tag="${t}">${vorlagen(t).map(vorlageHoch(l))}${l.map(blockHoch)}</div>
@@ -340,7 +347,7 @@ function ende(e, abbruch) {
   // Die DOM-Knoten wurden von Hand bewegt: Kachel sicher neu aufbauen.
   const rollen = rollt();
   zeige(feld, '');
-  if (neu) aendere('plan', 'bloecke', z.b.id, { datum, start: alsZeit(z.a), ende: alsZeit(z.e) });
+  if (neu) verschiebe(z.b.id, { datum, start: alsZeit(z.a), ende: alsZeit(z.e) });
   zeichne();
   rolleUm(rollen - rollt());
   if (!z.bewegt && !abbruch && !z.menue) eintragMenue('block', z.b.id, z.x, z.y);
@@ -369,7 +376,7 @@ feld.addEventListener('keydown', e => {
   let a = inMinuten(b.start), z = inMinuten(b.ende);
   if (e.shiftKey) z = klemme(z + r, a + RASTER, BIS);
   else { const d = z - a; a = klemme(a + r, VON, BIS - d); z = a + d; }
-  aendere('plan', 'bloecke', id, { start: alsZeit(a), ende: alsZeit(z) });
+  verschiebe(id, { start: alsZeit(a), ende: alsZeit(z) });
   el(id)?.focus();
 });
 
@@ -411,7 +418,8 @@ arten.block = { datei: 'plan', feld: 'bloecke', name: 'Block', titel: b => b.tit
   mehr: b => { const n = b.datum === tag() ? 1 : 0; return [
     { text: b.erledigt ? 'Wieder offen' : 'Erledigt ✓', tu: () => aendere('plan', 'bloecke', b.id, blockUm(b)) },
     ...(b.art === 'lernen' && hole('schule').klausuren.some(k => k.id === b.klausur) ? [{ text: 'Zur Klausur', tu: () => klausurBlatt(b.klausur) }] : []),
-    ...(schmal.matches ? [{ text: n ? 'Auf morgen verschieben' : 'Auf heute verschieben', tu: () => aendere('plan', 'bloecke', b.id, { datum: plusTage(tag(), n) }) }] : [])]; } };
+    ...(schmal.matches ? [{ text: n ? 'Auf morgen verschieben' : 'Auf heute verschieben', tu: () => verschiebe(b.id, { datum: plusTage(tag(), n) }) }] : []),
+    ...(istLernen(b) && b.fest && !b.erledigt ? [{ text: 'Darf wieder umziehen', tu: () => aendere('plan', 'bloecke', b.id, { fest: false }) }] : [])]; } };
 export function blockForm(b) {
   const neu = !b.id;
   formular({
@@ -433,7 +441,8 @@ export function blockForm(b) {
       if (a == null || e == null || e <= a) return 'Das Ende muss nach dem Anfang liegen.';
       const { schritte: _, ...rest } = b;
       const schritte = schritteAus(w.schritte, b.schritte);
-      speichere('plan', 'bloecke', { ...rest, ...w, schritte });
+      const verlegt = istLernen(b) && ['datum', 'start', 'ende'].some(k => b[k] !== w[k]);
+      speichere('plan', 'bloecke', { ...rest, ...w, schritte, ...(verlegt && { fest: true }) });
     },
     loeschen: neu ? null : () => loesche([['block', b.id]]),
   });

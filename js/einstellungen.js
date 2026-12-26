@@ -1,9 +1,11 @@
 // Einstellungen: Zugangsschlüssel, Name, Version – und der Statuspunkt ganz unten
-import { html, zeige, $, ICON } from './hilfe.js';
+import { html, zeige, $, ICON, PFEIL } from './hilfe.js';
 import { hole, setze, geraet } from './speicher.js';
 import { schluessel, zentrale } from './github.js';
 import { zustand, beiZustand, gleicheAlles, pruefeSchluessel, fehlerText } from './sync.js';
-import { wannWar, uhr } from './zeit.js';
+import { wannWar, uhr, alsZeit, kurzZeit, dauerText } from './zeit.js';
+import { lernzeiten } from './verteilen.js';
+import { lernzeitenForm } from './pool.js';
 import { aktionen } from './akt.js';
 import { blatt, meldung } from './blatt.js';
 import { beispiele, loesche } from './eintraege.js';
@@ -32,10 +34,10 @@ let offen = null;
 aktionen.einstellungen = () => {
   if (offen) return;
   offen = blatt({
-    titel: 'Einstellungen',
+    titel: 'Einstellungen', dateien: ['einstellungen'],
     beimZu: () => { offen = null; },
     inhalt: () => {
-      const da = !!schluessel(), [, t] = stand();
+      const da = !!schluessel(), [, t] = stand(), L = lernzeiten(hole('einstellungen'));
       return html`<h3>Verbindung zur Zentrale</h3>
         ${da ? html`<div class="gruppe"><div class="gzl"><span class="links">Verbunden<small>${t}</small></span></div>
             <button class="gzl" data-jetzt><span class="links" style="color:#5EB0FF">Jetzt abgleichen</span></button>
@@ -49,6 +51,7 @@ aktionen.einstellungen = () => {
             <button class="knopf blau" style="flex:none">Verbinden</button>
             <p class="hinweis">Er wird nur auf diesem Gerät gespeichert und geht nur an GitHub. Nie in einen Chat schicken.</p></form>`}
         <h3>Name</h3><form class="anlegen" data-name><input class="eingabe" name="name" value="${hole('einstellungen').profil.name || 'Ruben'}" autocomplete="off" aria-label="Name"><button class="knopf zweit kurz">Sichern</button></form>
+        <h3>Lernen</h3><div class="gruppe"><button class="gzl" data-lernzeiten><span class="links">Lernzeiten<small>${kurzZeit(alsZeit(L.von))}–${kurzZeit(alsZeit(L.bis))} · Ferien ${dauerText(L.maxFerien)}, Schultag ${dauerText(L.maxSchule)} am Tag</small></span>${PFEIL}</button></div>
         <h3>Daten</h3><div class="gruppe"><button class="gzl" data-beispiele><span class="links" style="color:#FF6961">Beispiel- und Testdaten löschen</span></button></div>
         <p class="hinweis" style="text-align:center">Steuerzentrale · Version ${VERSION}<br><small>${masseText()}</small></p>`;
     },
@@ -56,6 +59,7 @@ aktionen.einstellungen = () => {
   const b = offen;
   b.el.addEventListener('click', e => {
     if (e.target.closest('[data-jetzt]')) { gleicheAlles(); zentraleKachel.lade(); }
+    if (e.target.closest('[data-lernzeiten]')) lernzeitenForm();
     if (e.target.closest('[data-beispiele]')) frageBeispiele();
     if (e.target.closest('[data-raus]')) {
       geraet.setze('token', null);

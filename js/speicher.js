@@ -16,11 +16,12 @@ export const LEER = {
     ],
   },
   schule: { lehrer: {}, hausaufgaben: [], klausuren: [] },
+  lernpool: { aufgaben: [] },
   gym: { werte: {}, trainings: [] },
   status: {},
   limits: { sitzung: {}, woche: {} },
   projekte: { projekte: [] },
-  einstellungen: { profil: {}, ort: {}, ferien: [] },   // dazu `vorlagen` (nur Claude schreibt sie, siehe vorlage.js)
+  einstellungen: { profil: {}, ort: {}, ferien: [] },   // dazu `vorlagen` (nur Claude schreibt sie, siehe vorlage.js) und `lernzeiten` (siehe verteilen.js)
 };
 export const DATEIEN = Object.keys(LEER);
 
@@ -69,17 +70,22 @@ function gemeldet(name, quelle = 'hier') {
 export const hole = name => stand[name];
 const jetzt = () => new Date().toISOString();
 
-/** Eintrag anlegen oder ersetzen (nach id). */
-export function speichere(name, feld, eintrag) {
-  // Eine gelöschte Kennung wird nie wieder benutzt, sonst würde der Abgleich den Eintrag wieder entfernen.
-  const id = eintrag.id && !istGeloescht(stand[name].geloescht, feld, eintrag.id) ? eintrag.id : neueId();
-  const neu = { ...eintrag, id, geaendert: jetzt() };
-  const l = stand[name][feld];
-  const i = l.findIndex(e => e.id === neu.id);
-  stand[name] = { ...stand[name], [feld]: i < 0 ? [...l, neu] : l.map((e, j) => (j === i ? neu : e)) };
+/** Mehrere Einträge auf einmal anlegen oder ersetzen (nach id), mit nur einem Neuzeichnen. */
+export function speichereAlle(name, feld, eintraege) {
+  if (!eintraege.length) return [];
+  const l = [...stand[name][feld]], fertig = eintraege.map(eintrag => {
+    // Eine gelöschte Kennung wird nie wieder benutzt, sonst würde der Abgleich den Eintrag wieder entfernen.
+    const id = eintrag.id && !istGeloescht(stand[name].geloescht, feld, eintrag.id) ? eintrag.id : neueId();
+    const neu = { ...eintrag, id, geaendert: jetzt() }, i = l.findIndex(e => e.id === id);
+    if (i < 0) l.push(neu); else l[i] = neu;
+    return neu;
+  });
+  stand[name] = { ...stand[name], [feld]: l };
   gemeldet(name);
-  return neu;
+  return fertig;
 }
+/** Eintrag anlegen oder ersetzen (nach id). */
+export const speichere = (name, feld, eintrag) => speichereAlle(name, feld, [eintrag])[0];
 /** Einzelne Felder eines Eintrags ändern. */
 export function aendere(name, feld, id, teil) {
   const alt = stand[name][feld].find(e => e.id === id);

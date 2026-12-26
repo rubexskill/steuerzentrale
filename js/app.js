@@ -3,9 +3,10 @@ import './hoehe.js';
 import { $, passend } from './hilfe.js';
 import { beiAenderung } from './speicher.js';
 import { tag } from './zeit.js';
-import { starteSync } from './sync.js';
+import { starteSync, beiZustand } from './sync.js';
 import { istOffen, meldung } from './blatt.js';
 import { zeichneFuss } from './einstellungen.js';
+import { raeumeAuf } from './pool.js';
 import './woche.js';
 import './wischen.js';
 import './rand.js';
@@ -34,6 +35,8 @@ const alle = () => { Object.keys(KACHELN).forEach(zeichne); zeichneFuss(); };
 
 alle();
 plan.zuJetzt();
+/** Verpasste Lernblöcke zurück in den Pool. Nie mitten in einer Geste oder über einem offenen Fenster. */
+const ordnung = () => { if (!istOffen() && !document.querySelector('.zieht,.aufnahme')) try { raeumeAuf(); } catch (e) { console.error('Lern-Pool', e); } };
 
 beiAenderung(datei => {
   for (const [n, k] of Object.entries(KACHELN)) if (k.dateien.includes(datei) || (n === 'projekte' && datei === 'status')) zeichne(n);
@@ -46,6 +49,7 @@ let heute = tag();
 setInterval(() => {
   if (document.hidden) return;
   alle();
+  ordnung();
   if (tag() !== heute) { heute = tag(); plan.zuJetzt(); }
 }, 30e3);
 setInterval(() => { if (!document.hidden) wetter.lade(); }, 5 * 60e3);
@@ -56,6 +60,8 @@ let groesse;
 for (const n of ['resize', 'masse']) addEventListener(n, () => { clearTimeout(groesse); groesse = setTimeout(() => { passend($('#raster')); plan.zuJetzt(); }, 80); });
 document.fonts?.ready.then(() => passend($('#raster')));
 
+beiZustand(z => { if (z.art === 'gut') setTimeout(ordnung); });
+ordnung();
 starteSync().then(() => { projekte.lade(); zentrale.lade(); });
 wetter.lade();
 
@@ -63,7 +69,7 @@ wetter.lade();
 if ('serviceWorker' in navigator) {
   let hatte = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
-    const pruefe = () => r.update().catch(() => {});
+    const pruefe = () => r?.update().catch(() => {});
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefe(); });
     setInterval(pruefe, 30 * 60e3);
   }).catch(e => console.warn('Service Worker', e));

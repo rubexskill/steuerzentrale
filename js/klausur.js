@@ -6,6 +6,7 @@ import { blatt, formular, meldung } from './blatt.js';
 import { loesche, zeile } from './eintraege.js';
 import { ARTEN, lernstand, themen, material, materialText, materialAus, schrittInfo, schritteVon, schrittUm, blockUm, verpasst, laenge } from './lernen.js';
 import { blockForm } from './kacheln/plan.js';
+import { lage, poolListe, einfuegeBlatt, verteilBlatt, aufgabeForm } from './pool.js';
 
 const klausur = id => hole('schule').klausuren.find(k => k.id === id);
 const block = id => hole('plan').bloecke.find(b => b.id === id);
@@ -22,21 +23,25 @@ function kopf(k, L) {
 export function klausurBlatt(id) {
   if (!klausur(id)) return;
   const b = blatt({
-    titel: klausur(id).fach || 'Klausur', dateien: ['schule', 'plan', 'inbox'],
+    titel: klausur(id).fach || 'Klausur', dateien: ['schule', 'plan', 'inbox', 'lernpool', 'termine', 'einstellungen'],
     kopf: html`<button class="knopf zweit kurz" data-bearbeiten style="height:44px;font-size:15px">Bearbeiten</button>`,
     inhalt: () => {
       const k = klausur(id);
       if (!k) return html`<p class="hinweis">Die Klausur gibt es nicht mehr.</p>`;
-      const P = hole('plan').bloecke, L = lernstand(k, P), T = themen(k, P), M = material(k), wartet = anfrage(id);
+      const P = hole('plan').bloecke, G = lage(id), L = lernstand(k, P, G.minuten), stoss = new Set(G.stoss.map(x => x.id)), T = themen(k, P), M = material(k), wartet = anfrage(id);
       return html`${kopf(k, L)}
         <h3>Lernblöcke${L.gesamt ? ` · ${L.fertig} von ${L.gesamt} erledigt · ${dauerText(L.minuten)}` : ''}</h3>
         ${L.gesamt ? html`<div class="gruppe">${L.bloecke.map(x => {
           const spaet = verpasst(x), l = schritteVon(x), n = l.filter(s => s.erledigt).length, d = datumVon(x.datum);
           return html`<div class="gzl lblock ${x.erledigt ? 'fertig' : ''}" ${zeile('block', x.id)}><button class="hakfeld" data-um="${x.id}" aria-pressed="${x.erledigt ? 'true' : 'false'}" aria-label="${x.titel} abhaken"><span class="kreis">${ICON.haken}</span></button>
-            <button class="links" data-lblock="${x.id}"><span class="eine">${x.titel}</span><small>${TAGE[d.getDay()]}, ${kurzesDatum(x.datum)} · ${kurzZeit(x.start)}–${kurzZeit(x.ende)}${!x.erledigt && n ? ` · ${n}/${l.length}` : ''}${spaet ? html` · <em>verpasst</em>` : ''}</small></button>${PFEIL}</div>`;
+            <button class="links" data-lblock="${x.id}"><span class="eine">${x.titel}</span><small>${TAGE[d.getDay()]}, ${kurzesDatum(x.datum)} · ${kurzZeit(x.start)}–${kurzZeit(x.ende)}${!x.erledigt && n ? ` · ${n}/${l.length}` : ''}${stoss.has(x.id) ? html` · <em>überlappt</em>` : spaet ? html` · <em>verpasst</em>` : ''}</small></button>${PFEIL}</div>`;
         })}</div>` : ''}
-        ${wartet ? html`<div class="anfrage"><b>Lernplan ist angefragt</b><p>Sag Claude: „Hol meine Inbox ab und erstell den Lernplan für ${k.fach}.“ Danach stehen die Blöcke hier und im Tagesplan.</p><button data-zurueck>Zurücknehmen</button></div>`
-          : html`<button class="knopf ${L.gesamt ? 'zweit' : 'blau'}" data-anfragen style="flex:none">${L.gesamt ? 'Lernplan anpassen lassen' : 'Lernplan erstellen'}</button>`}
+        ${G.stoss.length ? html`<button class="knopf blau" data-neu style="flex:none">Neu verteilen (${G.stoss.length} überlappt)</button>` : ''}
+        ${G.aufgaben.length ? html`<h3>Im Lern-Pool · ${dauerText(G.minuten)}</h3>${poolListe(G, false)}
+          <button class="knopf ${G.stoss.length ? 'zweit' : 'blau'}" data-verteilen style="flex:none">${L.gesamt ? 'Rest verteilen' : 'Lernplan erstellen'}</button>` : ''}
+        <button class="knopf ${L.gesamt || G.aufgaben.length || wartet ? 'zweit' : 'blau'}" data-einfuegen style="flex:none">Lernblöcke einfügen</button>
+        ${G.aufgaben.length ? '' : wartet ? html`<div class="anfrage"><b>Lernplan ist angefragt</b><p>Sag Claude: „Hol meine Inbox ab und erstell den Lernplan für ${k.fach}.“ Danach stehen die Blöcke hier und im Tagesplan.</p><button data-zurueck>Zurücknehmen</button></div>`
+          : html`<button class="knopf zweit" data-anfragen style="flex:none">${L.gesamt ? 'Von Claude anpassen lassen' : 'Lernplan erstellen (über Claude)'}</button>`}
         <h3>Themen</h3>
         ${T.length ? html`<div class="gruppe">${T.map(t => html`<div class="gzl thema ${t.gesamt && t.fertig === t.gesamt ? 'fertig' : ''}"><span class="links text">${t.titel}</span>${t.gesamt ? html`<small>${t.fertig === t.gesamt ? 'geschafft' : `${t.fertig} von ${t.gesamt}`}</small>` : ''}</div>`)}</div>`
           : html`<button class="gruppe gzl" data-bearbeiten><span class="links">Themen fehlen noch<small>Antippen und eintragen, sonst kann Claude nur grob planen.</small></span>${PFEIL}</button>`}
@@ -45,12 +50,16 @@ export function klausurBlatt(id) {
     },
   });
   b.el.addEventListener('click', e => {
-    const k = klausur(id), z = e.target.closest('[data-um],[data-lblock],[data-bearbeiten],[data-anfragen],[data-zurueck]');
+    const k = klausur(id), z = e.target.closest('[data-um],[data-lblock],[data-bearbeiten],[data-anfragen],[data-zurueck],[data-neu],[data-verteilen],[data-einfuegen],[data-pool]');
     if (!k || !z) return;
     const d = z.dataset;
     if (d.um) return umschalten(d.um);
     if (d.lblock) return lernBlatt(d.lblock, true);
     if ('bearbeiten' in d) return klausurForm(k);
+    if (d.pool) return aufgabeForm(hole('lernpool').aufgaben.find(a => a.id === d.pool));
+    if ('neu' in d) return verteilBlatt({ stoss: true });
+    if ('verteilen' in d) return verteilBlatt({ klausur: id });
+    if ('einfuegen' in d) return einfuegeBlatt(id);
     if ('zurueck' in d) { const a = anfrage(id); if (a) entferne('inbox', 'eintraege', a.id); return; }
     vibriere(12);
     speichere('inbox', 'eintraege', { text: `Lernplan ${k.fach}, ${ARTEN[k.art] ?? 'Klausur'} am ${kurzesDatum(k.datum)}`, art: 'lernplan', klausur: k.id, status: 'neu', erstellt: new Date().toISOString() });
@@ -78,6 +87,7 @@ export function lernBlatt(id, ausKlausur = false) {
       return html`<p class="hinweis">${[k && `${k.fach} ${inTagen(tageBis(k.datum))}`, `${TAGE[d.getDay()]}, ${kurzesDatum(x.datum)}`, `${kurzZeit(x.start)}–${kurzZeit(x.ende)}`, dauerText(laenge(x))].filter(Boolean).join(' · ')}</p>
         ${l.length ? html`<div class="gruppe">${l.map((s, i) => { const f = schrittInfo(s), an = s.erledigt || x.erledigt; return html`<button class="gzl ${an ? 'fertig' : ''}" data-schritt="${i}" aria-pressed="${an ? 'true' : 'false'}"><span class="kreis">${ICON.haken}</span><span class="links text">${f.titel}<small>${[f.hinweis, f.minuten && `${f.minuten} Min`].filter(Boolean).join(' · ')}</small></span></button>`; })}</div>` : ''}
         ${x.notiz ? html`<p class="hinweis" style="white-space:pre-line">${x.notiz}</p>` : ''}
+        ${x.fest && !x.erledigt ? html`<p class="hinweis">Du hast diesen Block selbst gelegt. Beim Neuverteilen bleibt er hier.</p>` : ''}
         <div class="knoepfe"><button class="knopf ${x.erledigt ? 'zweit' : 'gruen'}" data-fertig>${x.erledigt ? 'Wieder offen' : 'Erledigt ✓'}</button><button class="knopf zweit" data-form>Bearbeiten</button>${k && !ausKlausur ? html`<button class="knopf zweit" data-klausur>Zur Klausur</button>` : ''}</div>`;
     },
   });
@@ -116,5 +126,6 @@ export function klausurForm(k = {}) {
 /** Wieder hergestellte Klausur hat eine neue Kennung: Lernblöcke und Anfrage zeigen danach auf sie. */
 export function haengeUm(alt, neu) {
   for (const b of hole('plan').bloecke) if (b.klausur === alt) aendere('plan', 'bloecke', b.id, { klausur: neu });
+  for (const a of hole('lernpool').aufgaben) if (a.klausur === alt) aendere('lernpool', 'aufgaben', a.id, { klausur: neu });
   for (const e of hole('inbox').eintraege) if (e.klausur === alt) aendere('inbox', 'eintraege', e.id, { klausur: neu });
 }

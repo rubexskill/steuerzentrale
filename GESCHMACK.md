@@ -11,6 +11,7 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 - Kurze, weiche Animationen, sofortige Reaktion, kein Flackern, kein Springen.
 - Tippflächen mindestens 44 px. In dichten Listen der iPad-Queransicht zählt die ganze Zeile.
 - Mag Ruben nicht: verbuggt, unübersichtlich, Sachen suchen müssen, „zusammengebastelte KI-Web-App“, Ruckeln, Zoomen aus Versehen, Seiten, die sich seitlich verschieben, abgeschnittene Beschriftungen.
+- Ruben setzt beim Lernen keine Uhrzeiten selbst. Das Dashboard schlägt vor, er bestätigt. Was er selbst verschiebt, bleibt liegen.
 
 ## Zielgeräte
 - **iPad quer (1366 × 1024 und 1180 × 820)** ist die Hauptansicht: alles ohne Scrollen auf einem Bildschirm, wie der Entwurf.

@@ -10,7 +10,7 @@ Web-App ohne Build-Schritt: reines HTML, CSS und JavaScript. Startet offline und
 
 ## Testen
 ```
-node --test tests/einheit.test.mjs      # Logik
+node --test tests/einheit.test.mjs tests/lernen.test.mjs   # Logik
 node tests/browser.test.mjs             # Bedienung und Aussehen (braucht Playwright)
 node tests/browser.test.mjs '' 1/3      # nur ein Drittel (2/3 und 3/3 daneben starten = schneller)
 node tests/screenshots.mjs              # Bilder in screenshots/ neu machen
@@ -26,6 +26,7 @@ node tests/screenshots.mjs              # Bilder in screenshots/ neu machen
 | `js/koerper.js`, `js/figur.js` | Körpermodell und Wetterfigur (SVG) |
 | `js/hoehe.js`, `js/rand.js` | Bildschirmhöhe und Ränder auf iOS, kein Gummiband |
 | `js/lernen.js`, `js/klausur.js` | Lernstand rechnen, Klausur-Ansicht und Lernblöcke |
+| `js/lernplantext.js`, `js/verteilen.js`, `js/pool.js` | Lern-Pool: Text lesen, auf freie Zeit verteilen, Oberfläche |
 | `js/vorlage.js` | Tagesvorlagen hinter dem Plan |
 | `js/netz.js`, `js/netz3d.js` | Notiz-Netz: Daten und flache Ansicht, 3D-Ansicht (WebGL) |
 | `sw.js` | Offline-Start und Updates |

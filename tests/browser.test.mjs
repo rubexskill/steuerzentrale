@@ -813,7 +813,7 @@ test('Klausur: Lernplan anfragen, zurücknehmen, Claude antwortet', async () => 
   await p.locator('[data-anfragen]').tap(); await p.clock.runFor(200);
   // Claude plant: Block anlegen, Anfrage auf „geplant“
   await p.evaluate(async () => { const { speichere, aendere, hole } = await import('./js/speicher.js'); aendere('inbox', 'eintraege', hole('inbox').eintraege.find(x => x.art === 'lernplan').id, { status: 'geplant', ergebnis: '1 Block' }); speichere('plan', 'bloecke', { id: 'neu1', datum: '2027-03-12', start: '15:00', ende: '16:00', titel: 'Fach D: Start', art: 'lernen', klausur: 'k2', schritte: [{ thema: 'A', aufgabe: 'B', minuten: 30 }] }); });
-  assert.match(await p.locator('.blatt').textContent(), /0 von 1 erledigt.*Lernplan anpassen lassen/s);
+  assert.match(await p.locator('.blatt').textContent(), /0 von 1 erledigt.*Von Claude anpassen lassen/s);
   await p.locator('.blatt [data-zu]').tap(); await p.clock.runFor(400);
   await p.locator('.neuzahl').tap(); await p.clock.runFor(400);
   assert.match(await p.locator('.blatt').textContent(), /Eingeplant.*1 Block/s);
@@ -847,10 +847,10 @@ test('Lernblock im Tagesplan: eigene Farbe, verschieben, Menü, Formular behält
   assert.equal(await p.locator('[data-block=l1]').evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(95, 227, 208)');
   const [x, y] = await mitte(p, '[data-block=l1]');
   await f.ab(x, y); await p.clock.runFor(330); await f.zu(x + h, y, [x, y]); await f.auf(); await p.clock.runFor(300);
-  const l1 = await block(p, 'l1'); assert.deepEqual([l1.start, l1.ende, l1.art, l1.klausur], ['15:00', '16:00', 'lernen', 'k1']); assert.equal(l1.farbe, undefined);
+  const l1 = await block(p, 'l1'); assert.deepEqual([l1.start, l1.ende, l1.art, l1.klausur], ['15:00', '16:00', 'lernen', 'k1']); assert.equal(l1.farbe, undefined); assert.equal(l1.fest, true, 'selbst verschoben = bleibt beim Neuverteilen');
   const [x2, y2] = await mitte(p, '[data-block=l1]');
   await f.ab(x2, y2); await p.clock.runFor(900); await f.auf(); await p.clock.runFor(300);
-  assert.deepEqual(await p.locator('.menue button').allTextContents(), ['Bearbeiten', 'Erledigt ✓', 'Zur Klausur', 'Löschen']);
+  assert.deepEqual(await p.locator('.menue button').allTextContents(), ['Bearbeiten', 'Erledigt ✓', 'Zur Klausur', 'Darf wieder umziehen', 'Löschen']);
   await p.locator('.menue button', { hasText: 'Bearbeiten' }).tap(); await p.clock.runFor(400); await steht(p);
   assert.equal(await p.locator('[name=schritte]').inputValue(), 'Beispielaufgabe A lösen (20)\nOhne Heft erklären (40)');
   await p.fill('[name=schritte]', '✓ Beispielaufgabe A lösen (25)\nOhne Heft erklären (40)\nNeu (5)'); await p.locator('.blatt .knopf.blau').tap(); await p.clock.runFor(300);
@@ -864,6 +864,133 @@ test('Nächster Schritt zeigt Aufgabe und Thema eines Lernblocks', async () => {
   await p.click('[data-akt=schrittLos]'); await p.click('[data-akt=schrittFertig]');
   assert.match(await p.locator('.klausur').first().textContent(), /%/); assert.equal((await block(p, 'l1')).schritte[0].erledigt, true);
   return p;
+});
+// ── Lern-Pool ────────────────────────────────────────────
+const PLANTEXT = 'LERNPLAN\nFach: Fach C\nKlausur: 17.03.2027\n- Vokabeln Abschnitt 4 | 30\n- Regeln | 90\n- Wiederholung Abschnitt 4 | 20\nohne Zahl\nENDE\nLERNPLAN\nFach: Fach E\nKlausur: 22.03.2027\n- Kapitel 1 | 45\n- Wiederholung | 30\nENDE';
+const lauf = async (p, ms = 400) => { await p.clock.runFor(ms); await steht(p); };
+const poolBloecke = async p => (await datei(p, 'plan')).bloecke.filter(b => b.pool);
+/** Ohne die eigenen Lernblöcke der Testdaten, damit nur der Pool zählt */
+const nurPool = (aufgaben = [], bloecke = []) => { const d = daten(); d.plan.bloecke = [...d.plan.bloecke.filter(b => b.art !== 'lernen'), ...bloecke]; d.lernpool = { aufgaben }; return d; };
+const LA = (id, o = {}) => ({ id, fach: 'Fach C', titel: 'Thema ' + id, minuten: 30, klausur: 'k1', folge: 1, erledigt: null, ...o });
+const LB = (id, datum, start, ende, o = {}) => ({ id, datum, start, ende, titel: 'Block ' + id, art: 'lernen', fach: 'Fach C', klausur: 'k1', erledigt: null, ...o });
+
+for (const [name, groesse, rand] of [['iPad', [1210, 834], IPAD], ['iPhone', [393, 852], IPHONE]]) {
+  test(`Lernblöcke einfügen (${name}): Vorschau, Klausur anlegen, verteilen, rückgängig`, async () => {
+    const p = await oeffne({ touch: true, groesse, rand, daten: nurPool() }), text = () => p.locator('.blatt').last().textContent();
+    await p.locator('[data-akt=lernEinfuegen]').tap(); await lauf(p);
+    await p.locator('[data-weiter]').tap(); assert.match(await p.locator('[data-fehler]').textContent(), /zuerst den Text/);
+    await p.fill('textarea', 'Hallo'); await p.locator('[data-weiter]').tap(); assert.match(await p.locator('[data-fehler]').textContent(), /keinen Lernplan/);
+    await p.fill('textarea', PLANTEXT); await p.locator('[data-weiter]').tap(); await lauf(p);
+    assert.match(await text(), /Fach C.*steht schon drin.*Regeln.*1 Std 30 Min.*Ohne Minuten.*ohne Zahl.*Fach E.*22\. März · wird neu angelegt.*5 Aufgaben übernehmen/s);
+    assert.equal((await datei(p, 'lernpool'))?.aufgaben?.length ?? 0, 0, 'vor dem Bestätigen wird nichts gespeichert');
+    await p.locator('[data-los]').tap(); await lauf(p);
+    const K = (await datei(p, 'schule')).klausuren, E = K.find(k => k.fach === 'Fach E');
+    assert.deepEqual([K.length, E.datum, E.art], [3, '2027-03-22', 'klausur']);
+    assert.deepEqual((await datei(p, 'lernpool')).aufgaben.map(a => [a.fach, a.minuten, a.klausur, a.folge]), [['Fach C', 30, 'k1', 1], ['Fach C', 90, 'k1', 2], ['Fach C', 20, 'k1', 3], ['Fach E', 45, E.id, 1], ['Fach E', 30, E.id, 2]]);
+    assert.match(await text(), /So würde ich es verteilen.*6 Blöcke · zusammen 3 Std 35 Min/s);
+    const knopf = await p.locator('.blatt [data-los]').boundingBox(); assert.ok(knopf.y + knopf.height <= groesse[1] - rand.bottom, 'Übernehmen ist sofort zu sehen');
+    assert.equal(await p.evaluate(() => { const e = document.querySelector('.blattinhalt'); return e.scrollWidth - e.clientWidth; }), 0);
+    assert.equal((await poolBloecke(p)).length, 0);
+    await p.locator('[data-los]').tap(); await lauf(p);
+    const B = await poolBloecke(p);
+    assert.equal(B.length, 6); assert.ok(B.every(b => b.art === 'lernen' && b.klausur && !b.fest && b.erledigt === null));
+    assert.ok(B.filter(b => b.klausur === 'k1').every(b => b.datum < '2027-03-17' && (b.wiederholung || b.datum < '2027-03-16')));
+    assert.equal(await p.locator('[data-akt=lernVerteilen]').count(), 0, 'Pool ist leer');
+    assert.equal(await p.locator('[data-akt=lernNeu]').count(), 0, 'nichts überlappt');
+    await p.locator('#meldung button').tap(); await lauf(p); assert.equal((await poolBloecke(p)).length, 0);
+    assert.match(await p.locator('[data-akt=lernVerteilen]').textContent(), /3 Std 35 Min verteilen/);
+    // derselbe Text noch mal: nichts doppelt
+    await p.locator('[data-akt=lernEinfuegen]').tap(); await lauf(p); await p.fill('textarea', PLANTEXT); await p.locator('[data-weiter]').tap(); await lauf(p);
+    assert.match(await text(), /ist schon da.*Nichts zu übernehmen/s); assert.ok(await p.locator('[data-los]').isDisabled());
+    return p;
+  });
+}
+test('Einfügen: Klausur mit längerem Namen wird erkannt, falsches Datum gemeldet, Fremdes bleibt Text', async () => {
+  const p = await oeffne({ daten: nurPool() }), text = () => p.locator('.blatt').last().textContent();
+  await p.click('.klausur[data-id=k2]'); await lauf(p); await p.click('[data-einfuegen]'); await lauf(p);
+  await p.locator('textarea').fill('Fach: Fach D\nTest: 29.3.27\n- <img src=x onerror=alert(1)> | 20\nFach: Fach F\nKlausur: 01.02.2027\n- Alt | 30'); await p.locator('[data-weiter]').click(); await lauf(p);
+  assert.match(await text(), /Test am 29\. März · steht schon drin \(Fach D mit Namen\).*Fach F.*nicht in der Zukunft.*1 Aufgabe übernehmen/s);
+  assert.equal(await p.locator('.blatt img').count(), 0);
+  await p.locator('[data-los]').click(); await lauf(p);
+  assert.deepEqual((await datei(p, 'lernpool')).aufgaben.map(a => a.klausur), ['k2']); assert.equal((await datei(p, 'schule')).klausuren.length, 2);
+  return p;
+});
+test('Klausur-Ansicht: „Lernplan erstellen“ verteilt den Pool sofort, ohne Auftrag an Claude', async () => {
+  const p = await oeffne({ touch: true, daten: nurPool([LA('a'), LA('b', { folge: 2 }), LA('x', { fach: 'Fach D', klausur: 'k2' })]) });
+  await p.locator('.klausur[data-id=k1]').tap(); await lauf(p);
+  assert.equal(await p.locator('[data-anfragen]').count(), 0); assert.match(await p.locator('.blatt').textContent(), /Im Lern-Pool · 1 Std.*Lernplan erstellen/s);
+  await p.locator('[data-verteilen]').tap(); await lauf(p); await p.locator('.blatt').last().locator('[data-los]').tap(); await lauf(p);
+  assert.deepEqual((await poolBloecke(p)).map(b => b.pool).sort(), ['a', 'b'], 'nur diese Klausur');
+  assert.ok(!(await datei(p, 'inbox')).eintraege.some(e => e.art === 'lernplan'));
+  assert.match(await p.locator('.blatt').textContent(), /0 von 2 erledigt/);
+  return p;
+});
+test('Neu verteilen: neuer Termin überlappt, Verschobenes und Erledigtes bleibt', async () => {
+  const p = await oeffne({ touch: true, daten: nurPool([], [LB('n1', '2027-03-13', '10:00', '10:30'), LB('n2', '2027-03-13', '11:00', '11:30', { fest: true }), LB('n3', '2027-03-13', '12:00', '12:30', { erledigt: 'x' }), LB('n4', '2027-03-14', '10:00', '10:30')]) });
+  assert.equal(await p.locator('[data-akt=lernNeu]').count(), 0);
+  await p.evaluate(async () => { const { speichere } = await import('./js/speicher.js'); speichere('termine', 'termine', { titel: 'Neu', datum: '2027-03-13', zeit: '09:00', ende: '13:00' }); });
+  assert.match(await p.locator('#plan [data-akt=lernNeu]').textContent(), /1 Lernblock überlappt · Neu verteilen/);
+  await p.locator('#plan [data-akt=lernNeu]').tap(); await lauf(p);
+  assert.match(await p.locator('.blatt').textContent(), /Block n1vorher Sa, 13\. März, 10:00/); assert.doesNotMatch(await p.locator('.blatt').textContent(), /Block n[234]/);
+  await p.locator('[data-los]').tap(); await lauf(p);
+  const z = async () => Promise.all(['n1', 'n2', 'n3', 'n4'].map(async i => { const b = await block(p, i); return `${b.datum.slice(8)} ${b.start}`; }));
+  assert.deepEqual(await z(), ['13 13:00', '13 11:00', '13 12:00', '14 10:00']);
+  await p.locator('#meldung button').tap(); await lauf(p); assert.equal((await z())[0], '13 10:00');
+  return p;
+});
+test('Verpasstes: am selben Tag bleibt es, am nächsten kommt es in den Pool, „Doch gemacht“ holt es zurück', async () => {
+  const d = nurPool([LA('a')], [LB('v1', HEUTE, '10:00', '10:30', { pool: 'a', poolMinuten: 30 }), LB('v2', HEUTE, '10:40', '11:20', { schritte: [{ titel: 'eins', minuten: 20, erledigt: true }, { titel: 'zwei', minuten: 20 }] }), LB('v3', HEUTE, '08:00', '08:30', { erledigt: 'x' })]);
+  const p = await oeffne({ daten: d });
+  await p.clock.runFor(31e3); assert.ok(await block(p, 'v1')); assert.equal((await datei(p, 'lernpool')).aufgaben.length, 1);
+  await p.clock.fastForward(13 * 3600e3); await p.clock.runFor(500);
+  assert.equal(await block(p, 'v1'), undefined); assert.ok(await block(p, 'v3'));
+  const v2 = await block(p, 'v2'); assert.deepEqual([v2.ende, !!v2.erledigt, v2.schritte.length], ['11:00', true, 1], 'der geschaffte Teil bleibt stehen');
+  const A = (await datei(p, 'lernpool')).aufgaben;
+  assert.deepEqual(A.map(a => [a.id, a.minuten]), [['a', 30], ['rest-v2', 20]]); assert.equal(A[1].schritte[0].titel, 'zwei');
+  assert.match(await p.locator('[data-akt=lernVerteilen]').textContent(), /50 Min verteilen/);
+  assert.match(await p.locator('#meldung').textContent(), /1 verpasster Lernblock ist wieder im Pool/);
+  await p.click('#meldung button'); await p.clock.runFor(31e3);
+  assert.match(await p.locator('[data-akt=lernVerteilen]').textContent(), /20 Min verteilen/);
+  assert.ok((await datei(p, 'lernpool')).aufgaben.find(a => a.id === 'a').erledigt);
+  return p;
+});
+test('Pool bearbeiten: neu, ändern, wischen, rückgängig, Lernzeiten einstellen', async () => {
+  const p = await oeffne({ touch: true, daten: nurPool([LA('a')]) }), f = await finger(p), A = async () => (await datei(p, 'lernpool')).aufgaben;
+  await p.locator('#schule .titel').tap(); await lauf(p); await p.locator('[data-pool=""]').tap(); await lauf(p);
+  await p.fill('[name=titel]', 'Neues Thema'); await p.fill('[name=minuten]', '2'); await p.locator('.blatt').last().locator('.knopf.blau').tap(); assert.match(await p.locator('[data-fehler]').last().textContent(), /5 bis 600/);
+  await p.fill('[name=minuten]', '40'); await p.locator('.blatt').last().locator('.knopf.blau').tap(); await lauf(p);
+  assert.deepEqual((await A()).map(a => [a.titel, a.minuten]), [['Thema a', 30], ['Neues Thema', 40]]);
+  await wische(p, f, '.blatt [data-pool=a]', 120); await p.locator('.wischweg').tap(); await lauf(p); assert.equal((await A()).length, 1);
+  await p.locator('#meldung button').tap(); await lauf(p); assert.equal((await A()).length, 2);
+  await p.locator('.blatt [data-zu]').tap(); await lauf(p);
+  await p.locator('[data-akt=lernVerteilen]').tap(); await lauf(p); await p.locator('[data-zeiten]').tap(); await lauf(p);
+  await p.fill('[name=von]', '20:00'); await p.fill('[name=bis]', '19:00'); await p.locator('.blatt').last().locator('.knopf.blau').tap(); assert.match(await p.locator('[data-fehler]').last().textContent(), /nach „Frühestens“/);
+  await p.fill('[name=bis]', '21:00'); await p.fill('[name=maxSchule]', '0,5'); await p.locator('.blatt').last().locator('.knopf.blau').tap(); await lauf(p);
+  assert.deepEqual((({ von, bis, maxFerien, maxSchule }) => ({ von, bis, maxFerien, maxSchule }))((await datei(p, 'einstellungen')).lernzeiten), { von: '20:00', bis: '21:00', maxFerien: 120, maxSchule: 30 });
+  assert.match(await p.locator('.blatt').textContent(), /20:00–20:30/, 'der Vorschlag rechnet sofort neu');
+  return p;
+});
+test('Abgleich: Claude schreibt in lernpool.json, das Dashboard verteilt', async () => {
+  const d = nurPool(), g = new FalschesGitHub({ ...json('schule', d.schule), ...json('einstellungen', d.einstellungen) }), p = await oeffne({ daten: {}, github: g, token: 'github_pat_test' });
+  await ruhe(p); assert.ok(!('dashboard-daten/lernpool.json' in g.dateien), 'ein leerer Pool wird nicht geschrieben');
+  Object.assign(g.dateien, json('lernpool', { aufgaben: [{ id: 'c1', fach: 'Fach C', titel: 'Von Claude', minuten: 60, klausur: 'k1', eigenes: 1 }] }));
+  await p.clock.fastForward(5 * 60e3 + 1000); await ruhe(p);
+  await p.click('[data-akt=lernVerteilen]'); await lauf(p); await p.click('[data-los]'); await ruhe(p, 1500);
+  assert.deepEqual(g.json('plan').bloecke.map(b => [b.pool, b.klausur, b.art]), [['c1', 'k1', 'lernen']]);
+  assert.equal(g.json('lernpool').aufgaben[0].eigenes, 1);
+  return p;
+});
+test('Verpasstes: erst abgleichen, dann aufräumen, zwei Geräte legen nichts doppelt an', async () => {
+  const alt = [LB('v1', '2027-03-09', '15:00', '15:30'), LB('v2', '2027-03-09', '16:00', '16:30')], d = nurPool([], alt), fertig = nurPool([], [alt[0], { ...alt[1], erledigt: '2027-03-09T15:30:00Z', geaendert: '2027-03-09T15:30:00Z' }]);
+  const g = new FalschesGitHub(json('plan', fertig.plan)); g.aus = true;
+  const p1 = await oeffne({ daten: d, github: g, token: 'github_pat_test' }), p2 = await oeffne({ daten: d, github: g, token: 'github_pat_test' });
+  await p1.clock.runFor(31e3); assert.ok(await block(p1, 'v2'), 'ohne Abgleich wird nichts angefasst');
+  g.aus = false;
+  for (let i = 0; i < 3; i++) for (const p of [p1, p2]) { await p.clock.fastForward(5 * 60e3 + 1000); await ruhe(p, 1500); }
+  assert.deepEqual(g.json('lernpool').aufgaben.map(a => a.id), ['rest-v1']);
+  assert.ok(g.json('plan').bloecke.find(b => b.id === 'v2').erledigt); assert.ok(!g.json('plan').bloecke.some(b => b.id === 'v1'));
+  assert.deepEqual(p2.fehler, []); await p2.context().close();
+  return p1;
 });
 test('Tagesvorlage und Lernplan von Claude überstehen den Abgleich unverändert', async () => {
   const d = daten(), rein = { ...d.einstellungen, vorlagen: { ferien: { bloecke: [{ start: '08:00', ende: '08:15', titel: 'Beispiel' }], notiz: 'n', geaendert: '2027-03-10T09:00:00Z' }, geaendert: '2027-03-10T09:00:00Z' } };

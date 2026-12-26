@@ -88,7 +88,7 @@ const feldHtml = (f, w) => {
   if (f.art === 'wahl') return html`<div class="feld"><span>${f.text}</span><div class="auswahl" data-feld="${f.name}" data-wert="${v}">
     ${f.optionen.map(([k, t]) => html`<button type="button" data-wahl="${k}" aria-pressed="${String(v) === k ? 'true' : 'false'}">${t}</button>`)}</div></div>`;
   if (f.art === 'lang') return html`<label class="feld"><span>${f.text}</span><textarea name="${f.name}" rows="${f.zeilen ?? 3}" placeholder="${f.platz ?? ''}">${v}</textarea></label>`;
-  return html`<label class="feld"><span>${f.text}</span><input name="${f.name}" type="${f.art ?? 'text'}" value="${v}" placeholder="${f.platz ?? ''}" ${f.art === 'time' ? roh('step="900"') : ''} ${f.zahl ? roh('inputmode="decimal"') : ''} autocomplete="off" ${f.art === 'password' ? roh('autocapitalize="off" spellcheck="false"') : ''}></label>`;
+  return html`<label class="feld"><span>${f.text}</span><input name="${f.name}" type="${f.art ?? 'text'}" value="${v}" placeholder="${f.platz ?? ''}" ${f.art === 'time' ? roh('step="300"') : ''} ${f.zahl ? roh('inputmode="decimal"') : ''} autocomplete="off" ${f.art === 'password' ? roh('autocapitalize="off" spellcheck="false"') : ''}></label>`;
 };
 
 /**

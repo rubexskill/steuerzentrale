@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 4, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 5, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -34,7 +34,15 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
-- **Neu in Version 4 – iPad-Layout, 3D-Netz, Lernen planen, Tagesvorlagen:**
+- **Neu in Version 5 – Lern-Pool, der sich selbst verteilt:**
+  - **Einfügen:** „Lernblöcke einfügen“ in der Schule-Kachel und in jeder Klausur. Block „LERNPLAN … ENDE“ aus dem Lern-Chat hinein, Vorschau, übernehmen. Fehlt die Klausur, wird sie angelegt. Steht sie schon da, auch unter etwas längerem Namen, wird sie erkannt. Schon Eingefügtes wird übersprungen.
+  - **Verteilen:** Vorschlag „So würde ich es verteilen“, dann „Übernehmen“. Rechnet im Gerät, ohne KI. Freie Zeit = Lernzeiten minus Tagesvorlage, Termine und Blöcke. Höchstens 60 Minuten am Stück, 10 Minuten Pause, Fächer im Wechsel, am Tag vor der Klausur nur Wiederholung. Was nicht passt, steht mit Grund darunter.
+  - **Neu verteilen:** Überlappt ein offener Lernblock, erscheint der Knopf im Tagesplan, bei „Schule“ und in der Klausur. Nur diese Blöcke ziehen um. Selbst verschobene bleiben fest (lange drücken → „Darf wieder umziehen“).
+  - **Verpasst:** kommt am nächsten Tag von allein zurück in den Pool. „Doch gemacht“ holt es zurück. Angefangene Blöcke behalten den geschafften Teil.
+  - **Lernzeiten:** Einstellungen → „Lernzeiten“ (Standard 9:00–21:00, Ferien und Wochenende 2 Stunden, Schultag 1 Stunde).
+  - **Lernplan erstellen** verteilt sofort, wenn zur Klausur etwas im Pool liegt. Sonst heißt der Knopf „Lernplan erstellen (über Claude)“ und legt wie bisher einen Auftrag in die Inbox.
+  - Schreibt ein Claude direkt in `lernpool.json`, geht es genauso weiter.
+- **Version 4 – iPad-Layout, 3D-Netz, Lernen planen, Tagesvorlagen:**
   - **Oben und unten:** Kopf liegt mit Luft unter der Statusleiste, die Kacheln gehen bis knapp über den Home-Balken, die Zeile „Abgeglichen · Einstellungen · Version“ steht klein darunter. Vermutliche Ursache: iOS meldet Apps vom Home-Bildschirm eine zu kurze Fensterhöhe. `js/hoehe.js` gleicht das aus.
   - **Gewohnheiten:** Bis 6 passen ganz in die Kachel (sie rücken zusammen), ab 7 rollt die Liste.
   - **Wetter:** „morgen ab 11 Uhr Regen“ steht ganz da, „morgen“ klein davor.
@@ -57,12 +65,16 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - `werkzeuge/melden.mjs`: Claude Code trägt Limits und „baut gerade“ selbst ein (Anleitung in `werkzeuge/README.md`)
 
 ## Als Erstes testen (auf dem echten iPad)
-**Neu in Version 4** (App einmal ganz schließen und neu öffnen, unten muss „Version 4“ stehen)
+**Neu in Version 5** (App einmal ganz schließen und neu öffnen, unten muss „Version 5“ stehen)
+1. Im Lern-Chat den Block „LERNPLAN … ENDE“ ausgeben lassen und kopieren.
+2. Bei „Schule“ auf „Lernblöcke einfügen“ → einsetzen → „Weiter“. Stimmt, was erkannt wurde?
+3. „… Aufgaben übernehmen“ → Vorschlag ansehen → „Übernehmen“. Stehen die türkisen Blöcke im Tagesplan?
+4. Einen Termin auf die Zeit eines Lernblocks legen. Oben im Tagesplan erscheint „Neu verteilen“.
+
+**Aus Version 4**
 1. Ist die Datumszeile oben gut lesbar und unten kein leerer Streifen mehr? Wenn nicht: Einstellungen öffnen und die kleine Zeile mit den Maßen an Claude schicken.
 2. Netz in der Zentrale-Kachel mit dem Finger drehen. Die Seite darf sich nicht bewegen. Dann antippen, mit zwei Fingern zoomen, einen Punkt antippen.
-3. Bei „Schule“ eine Klausur antippen → „Bearbeiten“ → Themen eintragen → „Lernplan erstellen“.
-4. Einem Claude-Chat mit Zugriff auf die Zentrale sagen: „Hol meine Inbox ab und erstell den Lernplan.“ Danach stehen die Blöcke im Tagesplan.
-5. Einen Lernblock antippen und einen Schritt abhaken. Steigt der Lernstand?
+3. Einen Lernblock antippen und einen Schritt abhaken. Steigt der Lernstand?
 
 **Weiterhin**
 1. **iPad:** über die Wetter-Figur, das Körpermodell und den Rand wischen. Es darf sich nichts bewegen.
@@ -78,7 +90,10 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - **Nur im Emulator getestet** (Chromium, alle Größen, Finger und Stift nachgestellt). Safari auf dem echten iPad und iPhone noch nicht. Der Gummiband-Effekt selbst lässt sich in Chromium nicht nachstellen, geprüft ist nur, dass sich beim Wischen nichts bewegt.
 - **iPad-Höhe:** Die zu kurze Fensterhöhe ist nachgestellt und behoben. Ob es auf dem echten Gerät genau diese Ursache ist, zeigt erst Test 1.
 - **3D-Netz:** Die Bedienung ist im Emulator geprüft. Wie flüssig es auf iPhone und iPad läuft, zeigt erst das Gerät.
-- **Lernplan kommt nicht von allein:** Der Knopf legt nur den Auftrag ab. Du musst einem Claude-Chat sagen, dass er ihn abholen soll.
+- **Schultage:** Ist die Tagesvorlage „Schultag“ leer, kennt das Dashboard deine Schulzeit nicht und verteilt dort erst ab 17:30.
+- **Termine ohne Uhrzeit** sperren beim Verteilen den ganzen Tag, Termine ohne Ende zählen 1 Stunde.
+- **Verpasste Blöcke** kommen erst nach einem Abgleich zurück in den Pool, falls sie auf dem anderen Gerät schon abgehakt sind.
+- **„Aus Zwischenablage“:** iOS fragt dabei nach Erlaubnis. Geht es nicht, Finger ins Textfeld halten → „Einsetzen“.
 - **Tagesplan, Wischen:** in der Mitte des Blocks ansetzen. Am Rand ändert Ziehen weiter die Länge. Auf dem iPhone rollt senkrechtes Wischen über einen Block die Seite, erst Halten hebt ihn an.
 - **Beispieldaten** erkennt die App an eindeutigen Titeln wie „Test“, „Beispielaufgabe 2“ oder dem Testsatz „Treffen Sonntag 14 Uhr“. „Mathe-Test lernen“ bleibt stehen.
 - **Sprache in der Home-Bildschirm-App:** Apple schaltet das je nach iPadOS ab. Dann öffnet sich das Textfeld und das Mikro auf der Tastatur geht immer.

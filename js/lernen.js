@@ -29,14 +29,15 @@ export function anteil(b) {
 
 /**
  * Lernstand einer Klausur. `lernstand` in schule.json ist das, was Ruben vor dem Lernplan schon kann.
- * Der Rest füllt sich mit den Lernblöcken, gewichtet nach ihrer Länge. 100 gibt es erst, wenn alles abgehakt ist.
+ * Der Rest füllt sich mit den Lernblöcken, gewichtet nach ihrer Länge. `poolOffen` = Minuten, die noch im Lern-Pool warten.
+ * 100 gibt es erst, wenn alles abgehakt und der Pool leer ist.
  */
-export function lernstand(k, bloecke) {
+export function lernstand(k, bloecke, poolOffen = 0) {
   const l = lernBloecke(bloecke, k.id), start = klemme(zahl(k.lernstand) ?? 0, 0, 100);
-  const alles = l.reduce((n, b) => n + laenge(b), 0), da = l.reduce((n, b) => n + laenge(b) * anteil(b), 0);
-  const fertig = l.filter(b => b.erledigt).length, voll = l.length > 0 && fertig === l.length;
+  const alles = l.reduce((n, b) => n + laenge(b), 0) + poolOffen, da = l.reduce((n, b) => n + laenge(b) * anteil(b), 0);
+  const fertig = l.filter(b => b.erledigt).length, voll = l.length > 0 && fertig === l.length && !poolOffen;
   const p = Math.round(start + (100 - start) * (alles ? da / alles : 0));
-  return { prozent: voll || !l.length ? p : Math.min(p, Math.max(99, start)), fertig, gesamt: l.length, minuten: alles, bloecke: l };
+  return { prozent: voll || !alles ? p : Math.min(p, Math.max(99, start)), fertig, gesamt: l.length, minuten: alles - poolOffen, bloecke: l };
 }
 
 const gleichesThema = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
