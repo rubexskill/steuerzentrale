@@ -10,6 +10,12 @@ import { amTag, terminForm } from './kacheln/termine.js';
 
 const H = BIS - VON, pct = m => ((klemme(m, VON, BIS) - VON) / H * 100).toFixed(2) + '%';
 
+/** Termine wie Blöcke anordnen, damit sich nichts verdeckt. Steht dasselbe schon als Block da, reicht der Block. */
+const alsBloecke = (termine, bloecke, t) => amTag(termine, t).filter(x => !bloecke.some(b => b.datum === t && b.start === x.zeit && b.titel === x.titel)).map(x => {
+  const a = klemme(inMinuten(x.zeit) ?? VON, VON, BIS - 45), e = Math.max(a + 45, inMinuten(x.ende) ?? 0);
+  return { ...x, termin: true, start: alsZeit(a), ende: alsZeit(Math.min(e, BIS)) };
+});
+
 aktionen.woche = () => {
   let start = tag();
   const inhalt = () => {
@@ -22,8 +28,10 @@ aktionen.woche = () => {
       <div class="woche"><div class="wstunden">${Array.from({ length: H / 60 / 2 + 1 }, (_, i) => VON + i * 120).filter(m => m <= BIS).map(m => html`<span style="top:${pct(m)}">${m / 60}</span>`)}</div>
       ${tage.map((t, i) => html`<div class="wtag ${t === tag() ? 'heute' : ''}"><div class="wtagkopf">${TAGE[(i + 1) % 7]}<b>${datumVon(t).getDate()}</b></div>
         <div class="wspur" data-tag="${t}">
-        ${anordnen(bloecke, t).map(({ b, a, e, spur, spuren }) => { const f = flaeche(b.farbe); return html`<button data-wb="${b.id}" style="top:${pct(a)};height:calc((${pct(e)} - ${pct(a)}) - 2px);background:${f.f};color:${f.t};${spuren > 1 ? `left:${spur / spuren * 100}%;right:${100 - (spur + 1) / spuren * 100}%` : ''};${b.erledigt ? 'opacity:.45' : ''}"><b>${b.titel}</b>${e - a >= 60 ? html`<small>${kurzZeit(b.start)}–${kurzZeit(b.ende)}</small>` : ''}</button>`; })}
-        ${amTag(termine, t).map(x => { const a = inMinuten(x.zeit) ?? VON, e = Math.max(a + 45, inMinuten(x.ende) ?? 0); return html`<button class="wt" data-wt="${x.id}" style="top:${pct(Math.min(a, BIS - 45))};height:calc((${pct(e)} - ${pct(a)}) - 2px);min-height:22px;border-left-color:${punkt(x.farbe ?? 'grau')}"><b>${x.titel}</b>${e - a >= 60 ? html`<small>${kurzZeit(x.zeit)}</small>` : ''}</button>`; })}
+        ${anordnen([...bloecke, ...alsBloecke(termine, bloecke, t)], t).map(({ b, a, e, spur, spuren }) => {
+          const f = flaeche(b.farbe), termin = !!b.termin;
+          return html`<button class="${termin ? 'wt' : ''}" data-${termin ? 'wt' : 'wb'}="${b.id}" style="top:${pct(a)};height:calc((${pct(e)} - ${pct(a)}) - 2px);${termin ? `border-left-color:${punkt(b.farbe ?? 'grau')}` : `background:${f.f};color:${f.t}`};${spuren > 1 ? `left:calc(${spur / spuren * 100}% + 2px);right:calc(${100 - (spur + 1) / spuren * 100}% + 1px)` : ''};${b.erledigt ? 'opacity:.45' : ''}"><b>${b.titel}</b>${e - a >= 60 ? html`<small>${kurzZeit(b.start)}${spuren > 1 ? '' : '–' + kurzZeit(b.ende)}</small>` : ''}</button>`;
+        })}
         ${t === tag() ? html`<span class="wjetzt" style="top:${pct(jetztMinuten())}"></span>` : ''}
         </div></div>`)}</div>`;
   };

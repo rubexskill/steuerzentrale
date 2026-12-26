@@ -57,7 +57,7 @@ wetter.lade();
 
 // Neue Versionen kommen sofort an: im Hintergrund laden, dann neu starten, sobald nichts offen ist.
 if ('serviceWorker' in navigator) {
-  const hatte = !!navigator.serviceWorker.controller;
+  let hatte = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
     const pruefe = () => r.update().catch(() => {});
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefe(); });
@@ -65,7 +65,8 @@ if ('serviceWorker' in navigator) {
   }).catch(e => console.warn('Service Worker', e));
   let neu = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hatte || neu) return;
+    if (!hatte) { hatte = true; return; }   // allererste Installation
+    if (neu) return;
     neu = true;
     if (istOffen() || document.querySelector('.zieht,.aufnahme')) meldung('Neue Version da', { text: 'Neu laden', tu: () => location.reload() });
     else location.reload();

@@ -13,12 +13,13 @@ export const { chromium, webkit } = lade();
 export const WURZEL = path.resolve(import.meta.dirname, '..');
 const ART = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
 
-export function server() {
+/** ersatz(pfad, text) kann Dateien verändern, z. B. um eine neue Version vorzutäuschen */
+export function server(ersatz) {
   return new Promise(ok => {
     const s = http.createServer((q, a) => {
       const p = path.join(WURZEL, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
       if (!p.startsWith(WURZEL) || !fs.existsSync(p)) return a.writeHead(404).end();
-      a.writeHead(200, { 'Content-Type': (ART[path.extname(p).slice(1)] ?? 'text/plain') + ';charset=utf-8' }).end(fs.readFileSync(p));
+      a.writeHead(200, { 'Content-Type': (ART[path.extname(p).slice(1)] ?? 'text/plain') + ';charset=utf-8' }).end(ersatz?.(path.relative(WURZEL, p), p) ?? fs.readFileSync(p));
     }).listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/`, zu: () => s.close() }));
   });
 }
@@ -77,12 +78,12 @@ export function falschesWetter({ tag, temp = 6, gefuehlt = 3, regenAb = null, co
 export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, zeit, daten = {}, wetter, github, touch = false, token, sw = false, vorher } = {}) {
   const k = await browser.newContext({ viewport: { width: groesse[0], height: groesse[1] }, deviceScaleFactor: dichte, hasTouch: touch, isMobile: touch, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: sw ? 'allow' : 'block' });
   const s = await k.newPage();
-  s.fehler = [];
+  s.fehler = []; s.setDefaultTimeout(8000);
   s.on('pageerror', e => s.fehler.push(String(e)));
   s.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) s.fehler.push(m.text()); });
   await k.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => {
     const u = r.request().url();
-    if (u.startsWith('https://api.github.com')) return github ? github.route(r) : r.abort();
+    if (u.startsWith('https://api.github.com')) return github && !github.aus ? github.route(r) : r.abort();
     if (u.startsWith('https://api.open-meteo.com') && wetter) return r.fulfill({ json: wetter, headers: { 'access-control-allow-origin': '*' } });
     return r.abort();
   });
