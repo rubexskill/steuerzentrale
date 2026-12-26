@@ -89,3 +89,42 @@ test('Netz', { skip: !baueNetz && 'braucht Browser' }, () => {
   assert.equal(n.kanten.length, 3);
   assert.ok(n.punkte.every(p => p.x >= 0 && p.x <= 1 && Number.isFinite(p.y)));
 });
+
+test('melden.mjs: Limits lesen, senden, Hinweis behalten, Konflikt, kaputte Datei', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { ausStatuszeile } = await import('../werkzeuge/melden.mjs');
+  assert.deepEqual(ausStatuszeile({}), {});
+  assert.deepEqual(ausStatuszeile({ rate_limits: { five_hour: { used_percentage: 23.5, resets_at: 1800000000 } } }), { sitzung: { prozent: 24, zurueck: '2027-01-15T08:00:00.000Z' } });
+  const d = mkdtempSync(join(tmpdir(), 'melden-')), datei = join(d, 'fern.json'), gh = join(d, 'gh');
+  // Nachgebaute GitHub-CLI: eine Datei auf der Platte, der erste Schreibversuch scheitert mit Konflikt
+  writeFileSync(gh, `#!${process.execPath}
+const fs = require('fs'), a = process.argv.slice(2), D = ${JSON.stringify(d)} + '/';
+if (a.includes('PUT')) {
+  if (!fs.existsSync(D + 'konflikt')) { fs.writeFileSync(D + 'konflikt', ''); console.error('gh: passt nicht (HTTP 409)'); process.exit(1); }
+  const k = JSON.parse(fs.readFileSync(0, 'utf8')); fs.writeFileSync(D + 'fern.json', Buffer.from(k.content, 'base64')); console.log('{}');
+} else if (!fs.existsSync(D + 'fern.json')) { console.error('gh: Not Found (HTTP 404)'); process.exit(1); }
+else console.log(JSON.stringify({ sha: 'x', content: fs.readFileSync(D + 'fern.json').toString('base64') }));
+`, { mode: 0o755 });
+  const lauf = (args, input) => spawnSync(process.execPath, ['werkzeuge/melden.mjs', ...args], { input, encoding: 'utf8', cwd: new URL('..', import.meta.url), env: { ...process.env, GH_BEFEHL: gh, MELDEN_MERK: join(d, 'merk.json') } });
+  const warte = async f => { for (let i = 0; i < 60 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
+  try {
+    writeFileSync(datei, '{"woche":{"prozent":1,"hinweis":"bleibt"}}');
+    const r = lauf(['limits'], JSON.stringify({ rate_limits: { five_hour: { used_percentage: 27, resets_at: 1800000000 }, seven_day: { used_percentage: 40, resets_at: 1800000000 } } }));
+    assert.equal(r.stdout.trim(), 'Sitzung 27 % · Woche 40 %');
+    assert.ok(await warte(() => JSON.parse(readFileSync(datei, 'utf8')).sitzung?.prozent === 27));
+    const l = JSON.parse(readFileSync(datei, 'utf8'));
+    assert.deepEqual([l.woche.prozent, l.woche.hinweis], [40, 'bleibt']);
+    assert.equal(lauf(['limits'], 'quatsch').status, 0);
+    writeFileSync(datei, '{ kaputt');
+    assert.notEqual(lauf(['baut', 'Test']).status, 0);
+    assert.equal(readFileSync(datei, 'utf8'), '{ kaputt');
+    rmSync(datei);
+    assert.equal(lauf(['baut', 'Test', 'https://example.com']).status, 0);
+    assert.equal(lauf(['fertig']).status, 0);
+    const s = JSON.parse(readFileSync(datei, 'utf8'));
+    assert.deepEqual([s.laeuft, s.titel, s.link], [false, 'Test', 'https://example.com']);
+  } finally { if (existsSync(d)) rmSync(d, { recursive: true }); }
+});
