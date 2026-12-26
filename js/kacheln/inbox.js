@@ -1,0 +1,132 @@
+// Ideen-Inbox: halten & reinsprechen oder antippen & schreiben. Claude holt die Einträge ab und plant sie ein.
+import { html, zeige, $, ICON, vibriere } from '../hilfe.js';
+import { hole, speichere, aendere, entferne } from '../speicher.js';
+import { aktionen, gehalten, schluckeKlick } from '../akt.js';
+import { blatt, menue, meldung } from '../blatt.js';
+import { wannWar } from '../zeit.js';
+import { kannSprache, hoereZu } from '../sprache.js';
+
+export const dateien = ['inbox'];
+export const ETIKETTEN = { idee: 'IDEE', termin: 'TERMIN', todo: 'TO-DO' };
+const klasse = e => 'e-' + (e in ETIKETTEN ? e : 'idee');
+
+const TAGNAMEN = '(?:mo|di|mi|do|fr|sa|so)(?:ntag|enstag|ttwoch|nnerstag|eitag|mstag|nntag)';
+const UHRZEIT = /\b\d{1,2}(?::\d{2}|\.\d{2})?\s*uhr\b|\b\d{1,2}:\d{2}\b|\bum (?:\d{1,2}|halb \S+|viertel (?:vor|nach) \S+|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)\b/i;
+const WOCHENTAG = new RegExp(`\\b${TAGNAMEN}(?:s|abend|morgen|mittag|nachmittag|vormittag)?\\b|\\b(?:übermorgen|morgen (?:früh|abend|mittag|nachmittag|vormittag)|heute (?:abend|nachmittag))\\b|\\b\\d{1,2}\\.\\s?(?:\\d{1,2}\\.|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)`, 'i');
+const TODO = /\b(?:muss|müssen|noch|nicht vergessen|denk dran|besorgen|kaufen|einkaufen|packen|abgeben|erledigen|anrufen|ausdrucken)\b/i;
+const BIS_TAG = new RegExp(`\\bbis (?:spätestens |zum |nächsten )*(?:${TAGNAMEN}|morgen|übermorgen)\\b`, 'i');
+
+/** Uhrzeit oder Wochentag → Termin; „muss“/„noch“ → To-do (auch „bis Freitag noch …“); sonst Idee. */
+export function etikett(text) {
+  if (UHRZEIT.test(text)) return 'termin';
+  if (TODO.test(text) && BIS_TAG.test(text)) return 'todo';
+  if (WOCHENTAG.test(text)) return 'termin';
+  return TODO.test(text) ? 'todo' : 'idee';
+}
+
+const istNeu = e => !e.status || e.status === 'neu';
+const neueste = () => hole('inbox').eintraege.filter(istNeu).sort((a, b) => (b.erstellt ?? '').localeCompare(a.erstellt ?? ''));
+const etikettKnopf = e => html`<button class="etikett ${klasse(e.art)}" data-akt="etikett" data-id="${e.id}" aria-label="Etikett ändern, jetzt ${ETIKETTEN[e.art] ?? 'IDEE'}">${ETIKETTEN[e.art] ?? 'IDEE'}</button>`;
+
+export function zeichne() {
+  const l = neueste();
+  zeige($('#inbox'), html`<div class="kopfzeile"><button class="titel gross" data-akt="inboxListe">Ideen-Inbox</button>${l.length ? html`<button class="neuzahl gross" data-akt="inboxListe">${l.length} neu</button>` : ''}</div>
+    <button class="sprich" data-sprich aria-label="Gedanken reinsprechen"><span>${ICON.mikro}</span><span>${kannSprache() ? 'Halten & reinsprechen' : 'Antippen & diktieren'}<small>Idee, To-do oder Termin</small></span></button>
+    ${l.length ? html`<div class="liste" data-passend>${l.slice(0, 8).map(e => html`<div class="eintrag" data-halten="inbox" data-id="${e.id}">${etikettKnopf(e)}<span class="eine" data-akt="inboxListe">${e.text}</span></div>`)}</div>` : html`<p class="leer">Raus aus dem Kopf damit. Claude plant es später ein.</p>`}`);
+  offen?.sanft();
+}
+
+export function merke(text) {
+  text = text.trim();
+  if (!text) return;
+  const e = speichere('inbox', 'eintraege', { text, art: etikett(text), status: 'neu', erstellt: new Date().toISOString() });
+  vibriere(12);
+  meldung(`${ETIKETTEN[e.art]} gemerkt`, { text: 'Rückgängig', tu: () => entferne('inbox', 'eintraege', e.id) });
+}
+
+aktionen.etikett = el => {
+  const e = hole('inbox').eintraege.find(x => x.id === el.dataset.id), k = Object.keys(ETIKETTEN);
+  if (e) aendere('inbox', 'eintraege', e.id, { art: k[(k.indexOf(e.art) + 1) % k.length] });
+};
+gehalten.inbox = (el, x, y) => {
+  const e = hole('inbox').eintraege.find(z => z.id === el.dataset.id);
+  if (!e) return;
+  menue(x, y, e.text, [
+    { text: 'Direkt zu den To-dos (heute)', tu: () => { speichere('todos', 'todos', { titel: e.text, wann: 'heute', erledigt: null }); aendere('inbox', 'eintraege', e.id, { status: 'erledigt' }); meldung('Steht jetzt bei den To-dos'); } },
+    { text: 'Löschen', rot: true, tu: () => { const alt = entferne('inbox', 'eintraege', e.id); meldung('Gelöscht', { text: 'Rückgängig', tu: () => speichere('inbox', 'eintraege', alt) }); } },
+  ]);
+};
+
+// ── Schnell-Eingabe zum Tippen/Diktieren ─────────────────
+let offen = null;
+function eingabe(hinweis) {
+  if (offen) return;
+  let text = '';
+  offen = blatt({
+    titel: 'Raus aus dem Kopf',
+    inhalt: () => {
+      const l = neueste(), alt = hole('inbox').eintraege.filter(e => !istNeu(e)).sort((a, b) => (b.geaendert ?? '').localeCompare(a.geaendert ?? '')).slice(0, 5);
+      return html`${hinweis ? html`<p class="hinweis">${hinweis}</p>` : ''}
+        <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do oder Termin …" enterkeyhint="done">${text}</textarea>
+        <div class="knoepfe" style="margin:0">${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich>Halten &amp; sprechen</button>` : ''}<button class="knopf blau">Merken</button></div></form>
+        ${l.length ? html`<h3>Wartet auf Claude</h3><div class="gruppe">${l.map(e => html`<div class="gzl" data-halten="inbox" data-id="${e.id}">${etikettKnopf(e)}<span class="links text">${e.text}</span><small>${wannWar(e.erstellt)}</small></div>`)}</div>` : ''}
+        ${alt.length ? html`<h3>Eingeplant</h3><div class="gruppe">${alt.map(e => html`<div class="gzl"><span class="links text">${e.text}<small>${e.ergebnis || 'erledigt'}</small></span></div>`)}</div>` : ''}`;
+    },
+    beimZu: () => { offen = null; },
+  });
+  const el = offen.el, feld = () => $('textarea', el);
+  const ab = () => { const t = text; text = ''; feld().value = ''; merke(t); feld()?.focus(); };
+  el.addEventListener('input', e => { if (e.target.name === 'text') text = e.target.value; });
+  el.addEventListener('submit', e => { e.preventDefault(); if (text.trim()) ab(); else feld().focus(); });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.name === 'text') { e.preventDefault(); if (text.trim()) ab(); } });
+  feld().focus(); // direkt im Antippen, sonst öffnet iOS keine Tastatur
+}
+aktionen.inboxListe = () => eingabe();
+
+// ── Halten & reinsprechen (Kachel, Mikro-Knopf oben, Knopf im Fenster) ──
+let auf = null;
+const DIKTAT = 'Tipp auf das Mikro unten auf der Tastatur und sprich einfach los.';
+
+function aufnahme() {
+  const box = Object.assign(document.createElement('div'), { className: 'aufnahme' });
+  box.innerHTML = String(html`<div class="welle">${ICON.mikro}</div><b>Ich höre zu …</b><p>Loslassen = gemerkt</p>`);
+  document.body.append(box);
+  vibriere(15);
+  const stopp = hoereZu({
+    zwischen: t => { $('p', box).textContent = t; },
+    fertig: ({ text, fehler }) => {
+      const a = auf;
+      auf = null;
+      box.remove();
+      if (a?.verworfen) return;
+      if (text) return merke(text);
+      if (fehler) { eingabe(fehler === 'not-allowed' || fehler === 'service-not-allowed' ? 'Das Mikrofon ist hier nicht freigegeben. ' + DIKTAT : 'Die Spracherkennung geht hier gerade nicht. ' + DIKTAT); return; }
+      meldung('Nichts verstanden – nochmal halten und sprechen.');
+    },
+  });
+  return { stopp: () => { $('b', box).textContent = 'Moment …'; stopp(); }, verwerfe() { this.verworfen = true; box.remove(); stopp(); } };
+}
+
+let druck = null;
+document.addEventListener('pointerdown', e => {
+  const k = e.target.closest?.('[data-sprich],#mikro');
+  if (!k || !e.isPrimary || e.button || auf) return;
+  druck = { pid: e.pointerId };
+  if (kannSprache()) druck.uhr = setTimeout(() => { schluckeKlick(); auf = aufnahme(); }, 220);
+});
+const los = (e, abbruch) => {
+  if (!druck || e.pointerId !== druck.pid) return;
+  clearTimeout(druck.uhr);
+  druck = null;
+  if (!auf) return;
+  schluckeKlick();
+  if (abbruch) auf.verwerfe(); else auf.stopp();
+};
+document.addEventListener('pointerup', e => los(e, false));
+document.addEventListener('pointercancel', e => los(e, true));
+// Kurz angetippt → schreiben
+document.addEventListener('click', e => {
+  const k = e.target.closest('[data-sprich],#mikro');
+  if (!k) return;
+  if (offen) meldung('Gedrückt halten und sprechen'); else eingabe(kannSprache() ? '' : DIKTAT);
+});

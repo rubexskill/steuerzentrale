@@ -1,1 +1,27 @@
-# steuerzentrale
+# Steuerzentrale
+
+Dashboard für das iPad: nächster Schritt, Tagesplan, Termine, To-dos, Projekte, Schule, Gym, Gewohnheiten, Ideen-Inbox, Notiz-Netz und Wetter auf einen Blick.
+
+Web-App ohne Build-Schritt: reines HTML, CSS und JavaScript. Startet offline und lässt sich zum Home-Bildschirm hinzufügen. Persönliche Daten stehen nicht in diesem Repo.
+
+- Regeln und Design: [GESCHMACK.md](GESCHMACK.md)
+- Stand und Fragen: [FORTSCHRITT.md](FORTSCHRITT.md)
+- Fremde Bestandteile: [LIZENZEN.md](LIZENZEN.md)
+
+## Testen
+```
+node --test tests/einheit.test.mjs      # Logik
+node tests/browser.test.mjs             # Bedienung und Aussehen (braucht Playwright)
+node tests/screenshots.mjs              # Bilder in screenshots/ neu machen
+```
+
+## Aufbau
+| Datei | Aufgabe |
+|---|---|
+| `js/app.js` | Start, Uhr, Service Worker |
+| `js/kacheln/*.js` | je eine Kachel |
+| `js/speicher.js` | Daten im Gerät |
+| `js/sync.js`, `js/mischen.js`, `js/github.js` | Abgleich mit dem privaten Repo |
+| `js/koerper.js`, `js/figur.js` | Körpermodell und Wetterfigur (SVG) |
+| `js/netz.js` | Notiz-Netz |
+| `sw.js` | Offline-Start und Updates |

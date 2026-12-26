@@ -1,0 +1,102 @@
+// Schule: Hausaufgaben (antippen = Whiteboard), Klausuren mit Countdown, Lehrer-Link
+import { html, zeige, $, PFEIL, ICON, sichererLink, vibriere } from '../hilfe.js';
+import { hole, aendere, speichere, entferne, setze } from '../speicher.js';
+import { tag, tageBis, frist, istTag, kurzesDatum } from '../zeit.js';
+import { aktionen, gehalten } from '../akt.js';
+import { blatt, formular, meldung } from '../blatt.js';
+
+export const dateien = ['schule'];
+
+const offene = heute => hole('schule').hausaufgaben
+  .filter(h => !h.erledigt || tag(new Date(h.erledigt)) === heute)
+  .sort((a, b) => (a.bis || '9').localeCompare(b.bis || '9'));
+const kommende = heute => hole('schule').klausuren
+  .filter(k => istTag(k.datum) && k.datum >= heute).sort((a, b) => a.datum.localeCompare(b.datum));
+const text = h => [h.fach, h.aufgabe].filter(Boolean).join(': ');
+
+export function zeichne() {
+  const heute = tag(), H = offene(heute), K = kommende(heute), { lehrer } = hole('schule');
+  const l = sichererLink(lehrer.link);
+  zeige($('#schule'), html`<div class="kopfzeile"><button class="titel gross" data-akt="schuleListe">Schule</button>
+    ${l ? html`<a class="lehrer gross" href="${l}" target="_blank" rel="noopener">Lehrer fragen →</a>` : html`<button class="lehrer gross" data-akt="lehrer">Lehrer fragen →</button>`}</div>
+    <p class="ueber eine">Hausaufgaben · antippen = Whiteboard</p>
+    <div class="liste" data-passend>${H.length ? H.map(h => {
+      const w = sichererLink(h.link) || sichererLink(lehrer.whiteboard), auf = html`<span class="eine">${text(h)}</span> ${PFEIL}`;
+      return html`<div class="aufgabe ${h.erledigt ? 'fertig' : ''}" data-halten="aufgabe" data-id="${h.id}" ${h.erledigt ? 'data-weg' : ''}>
+        <button data-akt="aufgabeFertig" data-id="${h.id}" aria-pressed="${h.erledigt ? 'true' : 'false'}" aria-label="${text(h)} abhaken"><span class="kreis">${ICON.haken}</span></button>
+        ${w ? html`<a class="auf" href="${w}" target="_blank" rel="noopener">${auf}</a>` : html`<button class="auf" data-akt="aufgabe" data-id="${h.id}">${auf}</button>`}
+        <span class="bis ${h.bis < heute && !h.erledigt ? 'spaet' : ''}">${frist(h.bis, heute)}</span></div>`;
+    }) : html`<button class="aufgabe leer" data-akt="aufgabeNeu">Nichts auf. Antippen zum Eintragen.</button>`}
+    ${K.length ? html`<p class="ueber k">Klausuren</p>` : ''}${K.map(k => {
+      const n = tageBis(k.datum, heute);
+      return html`<button class="klausur" data-akt="klausur" data-id="${k.id}"><span class="chip ${n < 10 ? 'bald' : ''}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} T.`}</span><span class="eine" style="flex:1">${k.fach}</span><span class="bis">${k.lernplan ? 'Lernplan läuft' : kurzesDatum(k.datum)}</span></button>`;
+    })}</div>`);
+}
+
+aktionen.aufgabeFertig = el => {
+  const h = hole('schule').hausaufgaben.find(x => x.id === el.dataset.id);
+  if (!h) return;
+  if (!h.erledigt) vibriere(10);
+  aendere('schule', 'hausaufgaben', h.id, { erledigt: h.erledigt ? null : new Date().toISOString() });
+};
+
+function aufgabeForm(h = {}) {
+  const neu = !h.id;
+  formular({
+    titel: neu ? 'Neue Hausaufgabe' : 'Hausaufgabe',
+    felder: [[{ name: 'fach', text: 'Fach' }, { name: 'bis', text: 'Bis', art: 'date' }], { name: 'aufgabe', text: 'Was ist auf?', platz: 'z. B. Aufgaben S. 12' },
+      { name: 'link', text: 'Whiteboard-Link (leer = Standard)', platz: 'https://… oder App-Link' }],
+    werte: h,
+    speichern(w) {
+      if (!w.fach && !w.aufgabe) return 'Trag Fach oder Aufgabe ein.';
+      if (w.link && !sichererLink(w.link)) return 'Der Link geht so nicht. Er muss mit https:// oder einem App-Namen (z. B. goodnotes://) anfangen.';
+      speichere('schule', 'hausaufgaben', { erledigt: null, ...h, ...w });
+    },
+    loeschen: neu ? null : () => { const alt = entferne('schule', 'hausaufgaben', h.id); meldung('Hausaufgabe gelöscht', { text: 'Rückgängig', tu: () => speichere('schule', 'hausaufgaben', alt) }); },
+  });
+}
+function klausurForm(k = {}) {
+  const neu = !k.id;
+  formular({
+    titel: neu ? 'Neue Klausur' : 'Klausur',
+    felder: [[{ name: 'fach', text: 'Fach' }, { name: 'datum', text: 'Wann?', art: 'date' }], { name: 'lernplan', text: 'Lernplan', art: 'wahl', optionen: [['ja', 'Läuft'], ['', 'Noch nicht']] }, { name: 'notiz', text: 'Themen', art: 'lang' }],
+    werte: { ...k, lernplan: k.lernplan ? 'ja' : '' },
+    speichern(w) {
+      if (!w.fach || !istTag(w.datum)) return 'Fach und Datum fehlen noch.';
+      speichere('schule', 'klausuren', { ...k, ...w, lernplan: w.lernplan === 'ja' });
+    },
+    loeschen: neu ? null : () => { const alt = entferne('schule', 'klausuren', k.id); meldung('Klausur gelöscht', { text: 'Rückgängig', tu: () => speichere('schule', 'klausuren', alt) }); },
+  });
+}
+const finde = (art, id) => hole('schule')[art].find(x => x.id === id);
+aktionen.aufgabe = gehalten.aufgabe = el => aufgabeForm(finde('hausaufgaben', el.dataset.id));
+aktionen.aufgabeNeu = () => aufgabeForm();
+aktionen.klausur = el => klausurForm(finde('klausuren', el.dataset.id));
+aktionen.lehrer = () => formular({
+  titel: 'Schul-Links',
+  oben: html`<p class="hinweis">„Lehrer fragen“ öffnet den ersten Link, eine Hausaufgabe den zweiten (falls sie keinen eigenen hat).</p>`,
+  felder: [{ name: 'link', text: 'KI-Lehrer', platz: 'https://claude.ai/project/…' }, { name: 'whiteboard', text: 'Whiteboard-App', platz: 'https://… oder App-Link' }],
+  werte: hole('schule').lehrer,
+  speichern(w) {
+    for (const x of [w.link, w.whiteboard]) if (x && !sichererLink(x)) return 'Links müssen mit https:// oder einem App-Namen anfangen.';
+    setze('schule', 'lehrer', w);
+  },
+});
+
+aktionen.schuleListe = () => {
+  const heute = tag();
+  const b = blatt({
+    titel: 'Schule',
+    inhalt: html`<h3>Hausaufgaben</h3>${offene(heute).length ? html`<div class="gruppe">${offene(heute).map(h => html`<button class="gzl" data-h="${h.id}"><span class="links">${text(h)}</span><small>${frist(h.bis, heute)}</small></button>`)}</div>` : html`<p class="hinweis">Nichts auf.</p>`}
+      <h3>Klausuren</h3>${kommende(heute).length ? html`<div class="gruppe">${kommende(heute).map(k => html`<button class="gzl" data-k="${k.id}"><span class="links">${k.fach}<small>${k.notiz}</small></span><small>${kurzesDatum(k.datum)}</small></button>`)}</div>` : html`<p class="hinweis">Keine eingetragen.</p>`}
+      <div class="knoepfe"><button class="knopf blau" data-h="">Hausaufgabe</button><button class="knopf zweit" data-k="">Klausur</button><button class="knopf zweit" data-links>Links</button></div>`,
+  });
+  b.el.addEventListener('click', e => {
+    const k = e.target.closest('[data-h],[data-k],[data-links]');
+    if (!k) return;
+    b.zu();
+    if ('links' in k.dataset) aktionen.lehrer();
+    else if ('h' in k.dataset) aufgabeForm(k.dataset.h ? finde('hausaufgaben', k.dataset.h) : {});
+    else klausurForm(k.dataset.k ? finde('klausuren', k.dataset.k) : {});
+  });
+};

@@ -1,0 +1,7 @@
+# Beispiel- und echte Daten bleiben lokal, nie ins öffentliche Repo
+lokal/
+dashboard-daten/
+node_modules/
+test-results/
+*.log
+.env*

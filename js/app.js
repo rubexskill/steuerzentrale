@@ -1,0 +1,73 @@
+// Start: Kacheln zeichnen, auf Änderungen reagieren, Uhr, Abgleich, Service Worker
+import { $, passend } from './hilfe.js';
+import { beiAenderung } from './speicher.js';
+import { tag } from './zeit.js';
+import { starteSync } from './sync.js';
+import { istOffen, meldung } from './blatt.js';
+import { zeichneFuss } from './einstellungen.js';
+import './woche.js';
+import * as kopf from './kacheln/kopf.js';
+import * as schritt from './kacheln/schritt.js';
+import * as termine from './kacheln/termine.js';
+import * as todos from './kacheln/todos.js';
+import * as plan from './kacheln/plan.js';
+import * as projekte from './kacheln/projekte.js';
+import * as schule from './kacheln/schule.js';
+import * as gym from './kacheln/gym.js';
+import * as gewohnheiten from './kacheln/gewohnheiten.js';
+import * as inbox from './kacheln/inbox.js';
+import * as zentrale from './kacheln/zentrale.js';
+import * as wetter from './kacheln/wetter.js';
+
+const KACHELN = { kopf, schritt, termine, todos, plan, projekte, schule, gym, gewohnheiten, inbox, zentrale, wetter };
+
+/** Eine kaputte Kachel darf nie die anderen mitreißen. */
+function zeichne(name) {
+  try { KACHELN[name].zeichne(); }
+  catch (e) { console.error(`Kachel ${name}`, e); }
+}
+const alle = () => { Object.keys(KACHELN).forEach(zeichne); zeichneFuss(); };
+
+alle();
+plan.zuJetzt();
+
+beiAenderung(datei => {
+  for (const [n, k] of Object.entries(KACHELN)) if (k.dateien.includes(datei) || (n === 'projekte' && datei === 'status')) zeichne(n);
+  if (datei === 'einstellungen') wetter.lade();
+  if (datei === 'projekte') projekte.lade();
+});
+
+// Uhr: jede halbe Minute alles Zeitabhängige auffrischen (zeichnet nur, was sich geändert hat)
+let heute = tag();
+setInterval(() => {
+  if (document.hidden) return;
+  alle();
+  if (tag() !== heute) { heute = tag(); plan.zuJetzt(); }
+}, 30e3);
+setInterval(() => { if (!document.hidden) wetter.lade(); }, 5 * 60e3);
+setInterval(() => { if (!document.hidden) { zentrale.lade(); projekte.lade(); } }, 15 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { alle(); wetter.lade(); } });
+
+let groesse;
+addEventListener('resize', () => { clearTimeout(groesse); groesse = setTimeout(() => { passend($('#raster')); plan.zuJetzt(); }, 80); });
+document.fonts?.ready.then(() => passend($('#raster')));
+
+starteSync().then(() => { projekte.lade(); zentrale.lade(); });
+wetter.lade();
+
+// Neue Versionen kommen sofort an: im Hintergrund laden, dann neu starten, sobald nichts offen ist.
+if ('serviceWorker' in navigator) {
+  const hatte = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    const pruefe = () => r.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefe(); });
+    setInterval(pruefe, 30 * 60e3);
+  }).catch(e => console.warn('Service Worker', e));
+  let neu = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hatte || neu) return;
+    neu = true;
+    if (istOffen() || document.querySelector('.zieht,.aufnahme')) meldung('Neue Version da', { text: 'Neu laden', tu: () => location.reload() });
+    else location.reload();
+  });
+}

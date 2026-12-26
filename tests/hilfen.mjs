@@ -1,0 +1,102 @@
+// Gemeinsames für die Browser-Tests: kleiner Webserver, nachgebautes GitHub und Wetter, feste Uhrzeit.
+// Es geht nie eine echte Anfrage raus und es sind nie echte Daten im Spiel.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const lade = () => { try { return require('playwright'); } catch { return require(path.join(execSync('npm root -g').toString().trim(), 'playwright')); } };
+export const { chromium, webkit } = lade();
+export const WURZEL = path.resolve(import.meta.dirname, '..');
+const ART = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
+
+export function server() {
+  return new Promise(ok => {
+    const s = http.createServer((q, a) => {
+      const p = path.join(WURZEL, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
+      if (!p.startsWith(WURZEL) || !fs.existsSync(p)) return a.writeHead(404).end();
+      a.writeHead(200, { 'Content-Type': (ART[path.extname(p).slice(1)] ?? 'text/plain') + ';charset=utf-8' }).end(fs.readFileSync(p));
+    }).listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/`, zu: () => s.close() }));
+  });
+}
+
+/** GitHub im Speicher: dateien = { 'pfad': 'inhalt' } */
+export class FalschesGitHub {
+  constructor(dateien = {}, { token = 'github_pat_test', commits = [] } = {}) { this.dateien = { ...dateien }; this.token = token; this.commits = commits; this.schreiben = []; this.vorSchreiben = null; this.repos = {}; }
+  sha(t) { return createHash('sha1').update(t).digest('hex'); }
+  antwort(status, daten) { return { status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: typeof daten === 'string' ? daten : JSON.stringify(daten) }; }
+  async route(r) {
+    const q = r.request(), u = new URL(q.url()), kopf = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: kopf });
+    return r.fulfill(this.bearbeite(q.method(), decodeURIComponent(u.pathname), q.postDataJSON?.(), (await q.allHeaders()).authorization));
+  }
+  bearbeite(m, p, daten, auth) {
+    const fremd = /^\/repos\/([^/]+\/[^/]+)$/.exec(p)?.[1];
+    if (fremd && this.repos[fremd]) return this.antwort(200, { private: false, pushed_at: this.repos[fremd] });
+    if (auth !== 'Bearer ' + this.token) return this.antwort(401, { message: 'Bad credentials' });
+    const rest = p.replace(/^\/repos\/[^/]+\/[^/]+/, '');
+    if (rest === '') return this.antwort(200, { private: true, permissions: { push: true }, pushed_at: '2027-03-10T08:00:00Z' });
+    if (rest === '/commits') return this.antwort(200, this.commits.map(([t, d]) => ({ commit: { message: t, committer: { date: d } } })));
+    if (rest.startsWith('/git/trees/')) return this.antwort(200, { tree: Object.entries(this.dateien).map(([path, t]) => ({ path, type: 'blob', sha: this.sha(t) })) });
+    if (rest.startsWith('/git/blobs/')) { const t = Object.values(this.dateien).find(x => this.sha(x) === rest.split('/').pop()); return t == null ? this.antwort(404, {}) : { ...this.antwort(200, t), contentType: 'text/plain;charset=utf-8' }; }
+    const datei = rest.replace('/contents/', '');
+    if (m === 'GET') {
+      const l = Object.entries(this.dateien).filter(([k]) => k.startsWith(datei + '/')).map(([k, t]) => ({ type: 'file', name: k.slice(datei.length + 1), sha: this.sha(t) }));
+      return l.length ? this.antwort(200, l) : this.antwort(404, { message: 'Not Found' });
+    }
+    this.vorSchreiben?.(datei);
+    const da = this.dateien[datei];
+    if (da != null && daten.sha !== this.sha(da)) return this.antwort(409, { message: 'sha passt nicht' });
+    if (da == null && daten.sha) return this.antwort(409, { message: 'gibt es nicht' });
+    const text = Buffer.from(daten.content, 'base64').toString('utf8');
+    this.dateien[datei] = text;
+    this.schreiben.push([datei, daten.message]);
+    return this.antwort(200, { content: { sha: this.sha(text) } });
+  }
+  json(name) { return JSON.parse(this.dateien[`dashboard-daten/${name}.json`]); }
+}
+
+export function falschesWetter({ tag, temp = 6, gefuehlt = 3, regenAb = null, code = 0, wind = 10 }) {
+  const time = [], t = [], g = [], p = [], mm = [], c = [], w = [];
+  for (let i = 0; i < 72; i++) {
+    const d = new Date(`${tag}T00:00`); d.setHours(i);
+    time.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:00`);
+    const nass = regenAb != null && i >= regenAb && i < regenAb + 4;
+    t.push(temp); g.push(gefuehlt); p.push(nass ? 80 : 5); mm.push(nass ? 1 : 0); c.push(nass ? 61 : code); w.push(wind);
+  }
+  return { hourly: { time, temperature_2m: t, apparent_temperature: g, precipitation_probability: p, precipitation: mm, weather_code: c, wind_speed_10m: w } };
+}
+
+/**
+ * Seite mit fester Uhrzeit und vorbereiteten Daten.
+ * daten = { plan: {...}, … }, wetter = Antwort von Open-Meteo, github = FalschesGitHub
+ */
+export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, zeit, daten = {}, wetter, github, touch = false, token, sw = false, vorher } = {}) {
+  const k = await browser.newContext({ viewport: { width: groesse[0], height: groesse[1] }, deviceScaleFactor: dichte, hasTouch: touch, isMobile: touch, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: sw ? 'allow' : 'block' });
+  const s = await k.newPage();
+  s.fehler = [];
+  s.on('pageerror', e => s.fehler.push(String(e)));
+  s.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) s.fehler.push(m.text()); });
+  await k.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => {
+    const u = r.request().url();
+    if (u.startsWith('https://api.github.com')) return github ? github.route(r) : r.abort();
+    if (u.startsWith('https://api.open-meteo.com') && wetter) return r.fulfill({ json: wetter, headers: { 'access-control-allow-origin': '*' } });
+    return r.abort();
+  });
+  if (zeit) await s.clock.install({ time: new Date(zeit) });
+  await s.addInitScript(({ daten, token }) => {
+    if (localStorage.getItem('sz.test')) return;
+    localStorage.setItem('sz.test', '1');
+    for (const [n, d] of Object.entries(daten)) localStorage.setItem('sz.daten.' + n, JSON.stringify(d));
+    if (token) localStorage.setItem('sz.geraet.token', JSON.stringify(token));
+  }, { daten, token });
+  if (vorher) await vorher(s);
+  await s.goto(url);
+  await s.evaluate(() => document.fonts.ready);
+  if (zeit) await s.clock.runFor(600);
+  await s.waitForTimeout(250);
+  return s;
+}

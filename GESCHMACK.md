@@ -1,0 +1,32 @@
+# Geschmack und Regeln
+
+Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
+
+## Design
+- Dunkles iOS-Design: Hintergrund fast schwarz, Kacheln `#18181A`-artig mit feinem hellem Rand, Radius ca. 22 px, Schrift **Inter** (liegt in `fonts/`), Zahlen mit `tabular-nums`.
+- Farben: Blau `#0A84FF`, Grün `#30D158`, Orange `#FF9F0A`, Lila `#BF5AF2`, Rot `#FF453A`, Hellblau `#64D2FF`, Grau-Text `#8E8E93`.
+- Kachel-Überschriften klein, in Großbuchstaben, gesperrt.
+- Links sehen nicht wie Links aus: kein Unterstrich, nur ein grauer Pfeil `›`.
+- Rund, aufgeräumt, Apple-Stil, überall genug Luft. Wenig Text.
+- Kurze, weiche Animationen, sofortige Reaktion, kein Flackern, kein Springen.
+- Tippflächen mindestens 44 px. In dichten Listen der iPad-Queransicht zählt die ganze Zeile.
+- Mag Ruben nicht: verbuggt, unübersichtlich, Sachen suchen müssen, „zusammengebastelte KI-Web-App“, Ruckeln, Zoomen aus Versehen, Seiten, die sich seitlich verschieben, abgeschnittene Beschriftungen.
+
+## Zielgeräte
+- **iPad quer (1366 × 1024 und 1180 × 820)** ist die Hauptansicht: alles ohne Scrollen auf einem Bildschirm, wie der Entwurf.
+- iPad hoch: 2 Spalten. iPhone (393 × 852 und 393 × 793): 1 Spalte. Nichts abgeschnitten.
+
+## Arbeiten
+- Immer zuerst `git pull`. Nie zwei Agenten gleichzeitig am selben Repo.
+- Kleinkram selbst entscheiden. Große Änderungen und alles, was Geld kostet, als Frage in `FORTSCHRITT.md`.
+- Selbst gründlich testen, Ursache messen statt raten. Ehrlich sagen, was nur im Emulator getestet ist.
+- Bei jeder Änderung die Version in `js/version.js` **und** `sw.js` hochzählen, sonst kommt sie nicht auf dem iPad an.
+- Pakete nur, wenn seriös und nötig. Alles in `FORTSCHRITT.md` protokollieren.
+- Mit Ruben: Deutsch, kurz, direkt. Anleitungen Schritt für Schritt.
+
+## Sicherheit
+- Dieses Repo ist **öffentlich**. Keine Termine, To-dos, Gesundheitswerte, Noten, Orte oder Notizen hinein, auch nicht als Beispiel oder Screenshot. Tests benutzen nur `tests/platzhalter.mjs`.
+- Persönliche Daten liegen nur auf dem Gerät und im privaten Repo `zentrale` (Ordner `dashboard-daten/`).
+- Zugangsschlüssel nie in Code, Chat oder Commit. Er liegt nur im `localStorage` des Geräts.
+- Alle Apps unter `rubexskill.github.io` teilen sich den Gerätespeicher. Dort nie fremden Code einbauen.
+- Texte aus Dateien immer über `html` aus `js/hilfe.js` einsetzen (maskiert automatisch), Links immer durch `sichererLink`.

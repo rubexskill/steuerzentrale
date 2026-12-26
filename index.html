@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Steuerzentrale</title>
+<meta name="description" content="Tagesplan, To-dos und Projekte auf einen Blick">
+<meta name="theme-color" content="#0B0B0D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zentrale">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header id="kopf">
+    <button id="gruss" data-akt="einstellungen" aria-label="Einstellungen öffnen"></button>
+    <div id="kopfrechts">
+      <div id="pille" role="group" aria-label="Claude-Limits und Status"></div>
+      <button id="mikro" aria-label="Kopf leeren – reinsprechen"></button>
+    </div>
+  </header>
+  <main id="raster">
+    <section class="karte" id="schritt" aria-label="Nächster Schritt"></section>
+    <section class="karte" id="termine" aria-label="Termine heute"></section>
+    <section class="karte" id="todos" aria-label="To-dos"></section>
+    <section class="karte" id="plan" aria-label="Tagesplan"></section>
+    <section class="karte" id="projekte" aria-label="Projekte"></section>
+    <section class="karte" id="schule" aria-label="Schule"></section>
+    <section class="karte" id="gym" aria-label="Gym und Health"></section>
+    <section class="karte" id="gewohnheiten" aria-label="Gewohnheiten"></section>
+    <section class="karte" id="inbox" aria-label="Ideen-Inbox"></section>
+    <section class="karte" id="zentrale" aria-label="Zentrale"></section>
+    <section class="karte" id="wetter" aria-label="Wetter"></section>
+  </main>
+  <footer id="fuss"></footer>
+</div>
+<div id="meldung" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

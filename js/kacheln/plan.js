@@ -1,0 +1,307 @@
+// Tagesplan: zwei Zeilen, Blöcke per Halten & Ziehen verschieben, an den Rändern Länge ändern
+import { html, roh, zeige, $, $$, klemme, vibriere } from '../hilfe.js';
+import { hole, speichere, aendere, entferne } from '../speicher.js';
+import { tag, plusTage, inMinuten, alsZeit, kurzZeit, jetztMinuten, istTag, TAGE_LANG, datumVon } from '../zeit.js';
+import { flaeche } from '../farben.js';
+import { aktionen, schluckeKlick } from '../akt.js';
+import { formular, meldung } from '../blatt.js';
+
+export const dateien = ['plan'];
+export const VON = 8 * 60, BIS = 23 * 60, RASTER = 15;
+const SPANNE = BIS - VON;
+const HALTEN_MS = 300;
+
+let versatz = 0;        // 0 = Heute + Morgen, 1 = Morgen + Übermorgen
+let gewaehlt = null;    // id des Blocks mit sichtbaren Griffen
+let zug = null;         // laufende Geste
+let gezogen = false;    // echte Bewegung läuft → nicht neu zeichnen
+
+const pct = m => (m / SPANNE * 100).toFixed(3) + '%';
+const spanne = (a, e) => `${kurzZeit(alsZeit(a))}–${kurzZeit(alsZeit(e))}`;
+const raste = m => Math.round(m / RASTER) * RASTER;
+
+/** Blöcke eines Tages mit Lage; was sich zeitlich überschneidet, kommt in eigene Spuren. */
+export function anordnen(bloecke, t) {
+  const liste = bloecke.filter(b => b.datum === t)
+    .map(b => ({ b, a: inMinuten(b.start), e: inMinuten(b.ende) }))
+    .filter(x => x.a != null && x.e != null && x.e > x.a && x.e > VON && x.a < BIS)
+    .sort((x, y) => x.a - y.a || y.e - x.e);
+  let gruppe = [], ende = -1;
+  const schliesse = () => {
+    const spuren = [];
+    for (const x of gruppe) { let i = spuren.findIndex(e => e <= x.a); if (i < 0) i = spuren.length; spuren[i] = x.e; x.spur = i; }
+    gruppe.forEach(x => { x.spuren = spuren.length; });
+  };
+  for (const x of liste) {
+    if (x.a >= ende && gruppe.length) { schliesse(); gruppe = []; }
+    gruppe.push(x);
+    ende = Math.max(ende, x.e);
+  }
+  if (gruppe.length) schliesse();
+  return liste;
+}
+
+const lage = (a, e) => `left:calc(${pct(klemme(a, VON, BIS) - VON)} + 1px);width:calc(${pct(klemme(e, VON, BIS) - klemme(a, VON, BIS))} - 2px)`;
+
+function block({ b, a, e, spur, spuren }) {
+  const f = flaeche(b.farbe), min = klemme(e, VON, BIS) - klemme(a, VON, BIS);
+  const hoehe = spuren > 1 ? `;top:calc(3px + (100% - 6px) * ${spur} / ${spuren});bottom:auto;height:calc((100% - 6px) / ${spuren} - 1px)` : '';
+  const klasse = ['block', spuren > 1 && 'lane', min < 60 && 'eng', min < 35 && 'mini', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
+  // Kurze Blöcke zeigen nur, was wirklich hineinpasst – nie halbe Zeiten.
+  const zeit = min >= 60 ? spanne(a, e) : min >= 30 ? kurzZeit(alsZeit(a)) : '';
+  return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lage(a, e)}${roh(hoehe)};background:${f.f};color:${f.t}"><b>${b.titel}</b>${zeit ? html`<small>${zeit}</small>` : ''}<span class="griff l" data-griff="l"></span><span class="griff r" data-griff="r"></span></div>`;
+}
+
+const zeilenName = t => {
+  const n = [0, 1, 2].find(i => plusTage(tag(), i) === t);
+  return ['Heute', 'Morgen'][n] ?? TAGE_LANG[datumVon(t).getDay()].slice(0, 2);
+};
+
+export function zeichne() {
+  if (gezogen) return;
+  const { bloecke } = hole('plan'), tage = [versatz, versatz + 1].map(n => plusTage(tag(), n));
+  if (gewaehlt && !bloecke.some(b => b.id === gewaehlt)) gewaehlt = null;
+  const el = $('#plan'), rollen = $('.prollen', el)?.scrollLeft;
+  const stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i);
+  const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p><span class="tipps eine">Halten &amp; ziehen = verschieben · Rand ziehen = Länge · 15-Min-Raster</span></div>
+    <div class="reiter"><button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
+    <div class="prollen"><div class="pfeld">
+      <div class="pstunden" aria-hidden="true">${stunden.slice(0, -1).map(i => html`<span style="left:${pct(i * 60)}">${i + VON / 60}:00</span>`)}</div>
+      <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="left:${pct(i * 60)}"></i>${i * 60 < SPANNE ? html`<i class="halb" style="left:${pct(i * 60 + 30)}"></i>` : ''}`)}</div>
+      ${tage.map(t => html`<div class="pzeile"><b>${zeilenName(t)}</b><div class="pspur" data-tag="${t}">${anordnen(bloecke, t).map(block)}</div></div>`)}
+      <span class="jetzt" hidden></span>
+    </div></div>`);
+  if (neu && rollen != null) $('.prollen', el).scrollLeft = rollen;
+  jetztLinie();
+}
+
+function jetztLinie() {
+  const j = $('#plan .jetzt');
+  if (!j) return;
+  const m = jetztMinuten();
+  j.hidden = versatz !== 0 || m < VON || m > BIS;
+  const links = 'var(--links)';
+  j.style.left = `calc(${links} + (100% - ${links}) * ${((m - VON) / SPANNE).toFixed(5)})`;
+}
+/** Auf schmalen Bildschirmen zur aktuellen Zeit rollen. */
+export function zuJetzt() {
+  const r = $('#plan .prollen'), j = $('#plan .jetzt');
+  if (r && j && !j.hidden && r.scrollWidth > r.clientWidth + 4) r.scrollLeft = j.offsetLeft - r.clientWidth * .35;
+}
+
+aktionen.planTag = el => { versatz = Number(el.dataset.n); gewaehlt = null; zeichne(); };
+
+// ── Gesten ───────────────────────────────────────────────
+const feld = $('#plan');
+const el = id => $(`[data-block="${CSS.escape(id)}"]`, feld);
+
+function waehle(id) {
+  gewaehlt = id;
+  $$('.block', feld).forEach(b => b.classList.toggle('gewaehlt', b.dataset.block === id));
+}
+
+feld.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button || zug) return;
+  const b = e.target.closest('[data-block]'), spur = e.target.closest('.pspur');
+  if (!b && !spur) { if (gewaehlt && !e.target.closest('button')) waehle(null); return; }
+  if (!b) { zug = { art: 'tippen', x: e.clientX, y: e.clientY, spur, pid: e.pointerId }; return; }
+  const daten = hole('plan').bloecke.find(x => x.id === b.dataset.block);
+  if (!daten) return;
+  const breite = b.offsetWidth, griff = e.target.closest('[data-griff]')?.dataset.griff;
+  // Bei schmalen, nicht gewählten Blöcken würden die Griffe alles bedecken – dort zählt das Tippen als Mitte.
+  const darf = griff && (gewaehlt === daten.id || breite >= 48);
+  zug = {
+    art: darf ? 'griff' : 'warten', griff, x: e.clientX, y: e.clientY, pid: e.pointerId, maus: e.pointerType === 'mouse',
+    b: daten, el: b, spur: b.parentElement, start: b.parentElement,
+    a0: inMinuten(daten.start), e0: inMinuten(daten.ende), a: inMinuten(daten.start), e: inMinuten(daten.ende),
+    proPixel: SPANNE / b.parentElement.getBoundingClientRect().width,
+    roll0: $('.prollen', feld).scrollLeft,
+  };
+  zug.uhr = setTimeout(() => hebeAn(), HALTEN_MS);
+});
+
+function hebeAn() {
+  if (!zug?.el) return;
+  clearTimeout(zug.uhr);
+  gezogen = true;
+  zug.aktiv = zug.art === 'griff' ? 'laenge' : 'ziehen';
+  vibriere(15);
+  schluckeKlick();
+  waehle(zug.b.id);
+  zug.el.classList.add('zieht');
+  zug.el.classList.toggle('laenge', zug.aktiv === 'laenge');
+  try { feld.setPointerCapture(zug.pid); } catch { /* Zeiger schon weg */ }
+  zug.blase = Object.assign(document.createElement('div'), { className: 'pblase' });
+  $('.pfeld', feld).append(zug.blase);
+  zeigeZug();
+  requestAnimationFrame(randRollen);
+}
+
+function zeigeZug() {
+  const { el: b, a, e, blase } = zug;
+  b.style.left = `calc(${pct(a - VON)} + 1px)`;
+  b.style.width = `calc(${pct(e - a)} - 2px)`;
+  const klein = $('small', b);
+  if (klein) klein.textContent = e - a >= 60 ? spanne(a, e) : kurzZeit(alsZeit(a));
+  blase.textContent = spanne(a, e);
+  const pf = $('.pfeld', feld).getBoundingClientRect(), sp = b.parentElement.getBoundingClientRect();
+  const mitte = sp.left - pf.left + (((a + e) / 2 - VON) / SPANNE) * sp.width;
+  blase.style.left = klemme(mitte, blase.offsetWidth / 2, pf.width - blase.offsetWidth / 2) + 'px';
+  blase.style.top = sp.top - pf.top - 8 + 'px';
+}
+
+function bewege(x, y) {
+  const rollen = $('.prollen', feld);
+  const dx = x - zug.x + (rollen.scrollLeft - zug.roll0), dm = dx * zug.proPixel;
+  let { a0, e0, a, e } = zug;
+  if (zug.aktiv === 'ziehen') {
+    const dauer = e0 - a0;
+    a = klemme(raste(a0 + dm), VON, Math.max(VON, BIS - dauer));
+    e = a + dauer;
+    const ziel = $$('.pspur', feld).reduce((n, s) => {
+      const r = s.getBoundingClientRect(), d = Math.abs(y - (r.top + r.height / 2));
+      return d < n.d ? { d, s } : n;
+    }, { d: Infinity }).s;
+    if (ziel !== zug.spur) {
+      zug.spur = ziel;
+      vibriere(8);
+      Object.assign(zug.el.style, { top: '', bottom: '', height: '' });
+      zug.el.classList.remove('lane');
+      ziel.append(zug.el);
+    }
+    $$('.pspur', feld).forEach(s => s.classList.toggle('ziel', s === ziel && ziel !== zug.start));
+  } else if (zug.griff === 'l') a = klemme(raste(a0 + dm), Math.min(VON, a0), e0 - RASTER);
+  else e = klemme(raste(e0 + dm), a0 + RASTER, Math.max(BIS, e0));
+  if (a !== zug.a || e !== zug.e) { zug.a = a; zug.e = e; vibriere(4); }
+  zeigeZug();
+}
+
+function randRollen() {
+  if (!zug?.aktiv) return;
+  const r = $('.prollen', feld), box = r.getBoundingClientRect();
+  if (r.scrollWidth > r.clientWidth + 4 && zug.lx != null) {
+    const v = zug.lx < box.left + 46 ? -7 : zug.lx > box.right - 46 ? 7 : 0;
+    if (v) { r.scrollLeft += v; bewege(zug.lx, zug.ly); }
+  }
+  requestAnimationFrame(randRollen);
+}
+
+addEventListener('pointermove', e => {
+  if (!zug || e.pointerId !== zug.pid) return;
+  const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
+  if (zug.aktiv) { zug.lx = e.clientX; zug.ly = e.clientY; bewege(e.clientX, e.clientY); return; }
+  const weit = Math.hypot(dx, dy);
+  if (zug.art === 'griff' && Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy)) { hebeAn(); bewege(e.clientX, e.clientY); } // Griff: sofort
+  else if (zug.art === 'warten' && zug.maus && weit > 5) { hebeAn(); bewege(e.clientX, e.clientY); }     // Maus: sofort
+  else if (weit > 9) { clearTimeout(zug.uhr); zug = null; }                                                // war ein Wischen
+});
+
+function ende(e, abbruch) {
+  if (!zug || (e && e.pointerId !== zug.pid)) return;
+  const z = zug;
+  clearTimeout(z.uhr);
+  zug = null;
+  if (!z.aktiv) {
+    if (abbruch) return;
+    if (z.art === 'tippen') return neuAn(z);
+    waehle(null);
+    schluckeKlick();
+    return blockForm(z.b);
+  }
+  gezogen = false;
+  z.blase.remove();
+  $$('.pspur', feld).forEach(s => s.classList.remove('ziel'));
+  schluckeKlick();
+  const datum = z.spur.dataset.tag;
+  const neu = !abbruch && (z.a !== z.a0 || z.e !== z.e0 || datum !== z.b.datum);
+  // Die DOM-Knoten wurden von Hand bewegt: Kachel sicher neu aufbauen.
+  const rollen = $('.prollen', feld).scrollLeft;
+  zeige(feld, '');
+  if (neu) aendere('plan', 'bloecke', z.b.id, { datum, start: alsZeit(z.a), ende: alsZeit(z.e) });
+  zeichne();
+  $('.prollen', feld).scrollLeft = rollen;
+}
+addEventListener('pointerup', e => ende(e, false));
+addEventListener('pointercancel', e => ende(e, true));
+addEventListener('blur', () => zug && ende(null, true));
+addEventListener('keydown', e => { if (e.key === 'Escape' && zug?.aktiv) ende(null, true); });
+// Während des Ziehens darf iOS nicht scrollen. Muss nicht-passiv sein.
+document.addEventListener('touchmove', e => { if (zug?.aktiv) e.preventDefault(); }, { passive: false });
+document.addEventListener('pointerdown', e => { if (gewaehlt && !e.target.closest('#plan')) waehle(null); });
+
+// Tastatur: Enter öffnet, Pfeile verschieben, Umschalt+Pfeile ändern die Länge
+feld.addEventListener('keydown', e => {
+  const id = e.target.dataset?.block, b = id && hole('plan').bloecke.find(x => x.id === id);
+  if (!b) return;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return blockForm(b); }
+  const r = { ArrowLeft: -RASTER, ArrowRight: RASTER }[e.key];
+  if (!r) return;
+  e.preventDefault();
+  let a = inMinuten(b.start), z = inMinuten(b.ende);
+  if (e.shiftKey) z = klemme(z + r, a + RASTER, BIS);
+  else { const d = z - a; a = klemme(a + r, VON, BIS - d); z = a + d; }
+  aendere('plan', 'bloecke', id, { start: alsZeit(a), ende: alsZeit(z) });
+  el(id)?.focus();
+});
+
+// ── Anlegen und Bearbeiten ───────────────────────────────
+function neuAn(z) {
+  if (gewaehlt) return waehle(null);
+  const r = z.spur.getBoundingClientRect(), datum = z.spur.dataset.tag;
+  const m = VON + klemme((z.x - r.left) / r.width, 0, 1) * SPANNE;
+  const a = klemme(Math.floor(m / 30) * 30, VON, BIS - RASTER);
+  schluckeKlick();
+  freierBlock(datum, a);
+}
+/** Neuer Block ab a, höchstens bis zum nächsten Block. */
+function freierBlock(datum, a) {
+  const danach = anordnen(hole('plan').bloecke, datum).map(x => x.a).filter(x => x > a);
+  const vorher = anordnen(hole('plan').bloecke, datum).filter(x => x.a <= a && x.e > a).map(x => x.e);
+  if (vorher.length) a = Math.max(...vorher);
+  a = klemme(a, VON, BIS - RASTER);
+  blockForm({ datum, start: alsZeit(a), ende: alsZeit(Math.max(a + RASTER, Math.min(a + 60, BIS, ...danach.filter(x => x > a)))), farbe: 'blau' });
+}
+aktionen.blockNeu = () => {
+  const m = jetztMinuten();
+  if (m > BIS - 30) return freierBlock(plusTage(tag(), 1), 10 * 60);
+  freierBlock(tag(), Math.max(VON, Math.ceil(m / RASTER) * RASTER));
+};
+
+const schritteText = l => (l ?? []).map(s => (s.erledigt ? '✓ ' : '') + s.titel + (s.minuten ? ` (${s.minuten})` : '')).join('\n');
+export function schritteAus(text, alt = []) {
+  return text.split('\n').map(z => z.trim()).filter(Boolean).map(z => {
+    const erledigt = z.startsWith('✓'), m = /^(.*?)(?:\s*\((\d+)\s*(?:min\.?)?\))?$/i.exec(z.replace(/^✓\s*/, ''));
+    const hinweis = alt.find(s => s.titel === m[1])?.hinweis;
+    return { titel: m[1], ...(m[2] && { minuten: +m[2] }), ...(hinweis && { hinweis }), ...(erledigt && { erledigt: true }) };
+  });
+}
+
+export function blockForm(b) {
+  const neu = !b.id;
+  formular({
+    titel: neu ? 'Neuer Block' : 'Block',
+    felder: [
+      { name: 'titel', text: 'Was?', platz: 'z. B. Mathe lernen' },
+      { name: 'datum', text: 'Tag', art: 'date' },
+      [{ name: 'start', text: 'Von', art: 'time' }, { name: 'ende', text: 'Bis', art: 'time' }],
+      { name: 'farbe', text: 'Farbe', art: 'farbe' },
+      { name: 'schritte', text: 'Schritte (einer pro Zeile, Minuten in Klammern)', art: 'lang', zeilen: 3, platz: 'Heft rausholen (5)\nAufgabe 1 (20)' },
+      { name: 'notiz', text: 'Notiz', art: 'lang', zeilen: 2 },
+    ],
+    werte: { ...b, schritte: schritteText(b.schritte) },
+    extra: neu ? [] : [{ text: b.erledigt ? 'Wieder offen' : 'Erledigt ✓', tu: () => aendere('plan', 'bloecke', b.id, { erledigt: b.erledigt ? null : new Date().toISOString(), begonnen: null }) }],
+    speichern(w) {
+      const [a, e] = [inMinuten(w.start), inMinuten(w.ende)];
+      if (!w.titel) return 'Wie heißt der Block?';
+      if (!istTag(w.datum)) return 'Welcher Tag?';
+      if (a == null || e == null || e <= a) return 'Das Ende muss nach dem Anfang liegen.';
+      const { schritte: _, ...rest } = b;
+      const schritte = schritteAus(w.schritte, b.schritte);
+      speichere('plan', 'bloecke', { ...rest, ...w, schritte });
+    },
+    loeschen: neu ? null : () => {
+      const alt = entferne('plan', 'bloecke', b.id);
+      meldung('Block gelöscht', { text: 'Rückgängig', tu: () => speichere('plan', 'bloecke', alt) });
+    },
+  });
+}

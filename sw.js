@@ -1,0 +1,34 @@
+// Service Worker: App startet offline. Version immer zusammen mit js/version.js hochzählen.
+const VERSION = 1;
+const CACHE = `steuerzentrale-v${VERSION}`;
+const DATEIEN = [
+  './', 'index.html', 'manifest.json', 'css/app.css', 'fonts/inter.woff2',
+  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
+  ...['akt', 'anziehen', 'app', 'blatt', 'einstellungen', 'farben', 'figur', 'github', 'hilfe', 'koerper', 'koerper-pfade', 'mischen', 'netz', 'speicher', 'sprache', 'sync', 'version', 'woche', 'zeit'].map(n => `js/${n}.js`),
+  ...['gewohnheiten', 'gym', 'inbox', 'kopf', 'plan', 'projekte', 'schritt', 'schule', 'termine', 'todos', 'wetter', 'zentrale'].map(n => `js/kacheln/${n}.js`),
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(ks => Promise.all(ks.filter(k => k.startsWith('steuerzentrale-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  // Nur die eigenen Dateien. GitHub und Wetter gehen immer direkt ins Netz und werden hier nie gespeichert.
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  const schluessel = e.request.mode === 'navigate' ? './' : e.request;
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE), da = await c.match(schluessel, { ignoreSearch: true });
+    if (da) return da;
+    // Kommt vor, wenn eine andere App auf derselben Adresse den Cache geleert hat.
+    const a = await fetch(e.request);
+    if (a.ok) c.put(schluessel, a.clone()).catch(() => {});
+    return a;
+  })());
+});
