@@ -2,7 +2,7 @@
 // Gilt für alles mit data-wisch (siehe zeile() in eintraege.js) und für die Blöcke im Tagesplan.
 import { vibriere, klemme } from './hilfe.js';
 import { schluckeKlick } from './akt.js';
-import { loesche } from './eintraege.js';
+import { loesche, arten, finde } from './eintraege.js';
 
 const KNOPF = 84;                        // Breite des Knopfs, wenn er stehen bleibt
 let geste = null, auf = null;            // laufendes Wischen; Zeile, deren Knopf gerade zu sehen ist
@@ -31,7 +31,7 @@ function beginne(el, art, id, block) {
   Object.assign(knopf.style, { top: el.offsetTop + 'px', height: el.offsetHeight + 'px', right: feld.clientWidth - el.offsetLeft - el.offsetWidth + 'px' });
   const w = { el, knopf, art, id, block, x: 0, breite: el.offsetWidth };
   // Bei kurzen Blöcken wäre „ganz durch“ sonst schon ein Zucken.
-  w.durch = block ? klemme(w.breite, 170, 240) : Math.max(w.breite * .55, KNOPF + 50);
+  w.durch = block ? klemme(w.breite * .55, 170, 240) : Math.max(w.breite * .55, KNOPF + 50);
   knopf.addEventListener('click', () => loescheSanft(w));
   el.classList.add('gewischt');
   feld.append(knopf);
@@ -50,7 +50,9 @@ function loescheSanft(w) {
 document.addEventListener('pointerdown', e => {
   if (!e.isPrimary || e.button || geste || e.target.closest?.('.wischweg')) return;
   if (auf && !auf.el.isConnected) auf = null;
-  const zeile = e.target.closest?.('[data-wisch]');
+  let zeile = e.target.closest?.('[data-wisch]');
+  // Nur echte Einträge, nie Kacheln wie Wetter oder Gym
+  if (zeile && !(arten[zeile.dataset.art] && finde(zeile.dataset.art, zeile.dataset.id))) zeile = null;
   if (auf) {
     const offen = auf, selbe = zeile === offen.el;
     if (!selbe) zu(offen);
@@ -100,7 +102,6 @@ addEventListener('pointerup', e => ende(e, false));
 addEventListener('pointercancel', e => ende(e, true));
 // Sobald quer gewischt wird, darf die Seite nicht mehr mitrollen. Muss nicht-passiv sein.
 document.addEventListener('touchmove', e => { if (geste?.an && e.cancelable) e.preventDefault(); }, { passive: false });
-document.addEventListener('dragstart', e => { if (e.target.closest?.('[data-wisch],.block')) e.preventDefault(); });
 document.addEventListener('scroll', () => { if (auf) zu(); }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape') zu(); });
 

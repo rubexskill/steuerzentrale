@@ -30,7 +30,7 @@ document.addEventListener('pointermove', e => { if (uhr && Math.hypot(e.clientX 
 document.addEventListener('pointerup', () => { ab(); if (lang) { lang = false; schluckeKlick(); } });
 document.addEventListener('pointercancel', ab);
 document.addEventListener('contextmenu', e => {
-  if (e.target.closest?.('input,textarea,.md')) return;
+  if (e.target.closest?.('input,textarea')) return;
   e.preventDefault();
   // Rechtsklick mit Maus = langes Drücken
   const el = e.target.closest?.('[data-halten]');

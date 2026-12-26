@@ -128,6 +128,8 @@ const los = (e, abbruch) => {
 };
 document.addEventListener('pointerup', e => los(e, false));
 document.addEventListener('pointercancel', e => los(e, true));
+// Über dem Knopf darf man die Seite rollen, aber nicht mehr, sobald aufgenommen wird
+document.addEventListener('touchmove', e => { if (auf && druck && e.cancelable) e.preventDefault(); }, { passive: false });
 // Kurz angetippt → schreiben
 document.addEventListener('click', e => {
   const k = e.target.closest('[data-sprich],#mikro');

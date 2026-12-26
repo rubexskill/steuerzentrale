@@ -35,10 +35,10 @@ const zeitText = (d, jetzt) => {
 
 const ring = (p, blass) => {
   const farbe = p >= 90 ? '#FF453A' : p >= 75 ? '#FF9F0A' : '#4A8CF7';
-  return roh(`<svg viewBox="0 0 24 24" aria-hidden="true" style="opacity:${blass}"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="3.5"/>${p ? `<circle cx="12" cy="12" r="9" fill="none" stroke="${farbe}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${(p * .5655).toFixed(1)} 56.5" transform="rotate(-90 12 12)"/>` : ''}</svg>`);
+  return roh(`<svg viewBox="0 0 24 24" aria-hidden="true" style="opacity:${blass}"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="3.5"/>${p ? `<circle cx="12" cy="12" r="9" fill="none" stroke="${farbe}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${(p * .5655).toFixed(1)} 56.5" transform="rotate(-90 12 12)"/>` : ''}<text x="12" y="12.300" text-anchor="middle" dominant-baseline="central" fill="#F5F5F7" font-size="7.6" font-weight="700">${p ?? '–'}</text></svg>`);
 };
 
-const limitKnopf = (name, titel, l, mitZurueck) => html`<button data-akt="limits" aria-label="${titel} eintragen">${ring(l.p, l.blass)}<span><b>${titel} ${l.p == null ? '–' : l.p + ' %'}</b><small class="ziffern">${mitZurueck && l.uhr && l.blass > .55 ? 'zurück um ' : ''}${l.unter}</small></span></button>`;
+const limitKnopf = (name, titel, l, mitZurueck) => html`<button data-akt="limits" aria-label="${titel} eintragen">${ring(l.p, l.blass)}<em>${titel}</em><span><b>${titel} ${l.p == null ? '–' : l.p + ' %'}</b><small class="ziffern">${mitZurueck && l.uhr && l.blass > .55 ? 'zurück um ' : ''}${l.unter}</small></span></button>`;
 
 export function zeichne() {
   const d = new Date(), { profil, ferien } = hole('einstellungen');

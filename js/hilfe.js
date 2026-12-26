@@ -38,6 +38,8 @@ export const zahl = v => {
 };
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+/** iPhone hochkant: eigene Ansicht mit Leiste unten und senkrechtem Tagesplan (gleiche Grenze wie im CSS). */
+export const schmal = globalThis.matchMedia?.('(max-width:699.9px)') ?? { matches: false };
 export const vibriere = ms => { try { navigator.vibrate?.(ms); } catch { /* iOS kann das nicht */ } };
 
 /** Setzt innerHTML nur, wenn sich wirklich etwas geändert hat (kein Flackern). */

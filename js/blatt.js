@@ -58,7 +58,7 @@ export function menue(x, y, titel, punkte, beiZu) {
   m.setAttribute('role', 'menu');
   m.innerHTML = String(html`${titel ? html`<p class="eine">${titel}</p>` : ''}${punkte.map((p, i) => html`<button role="menuitem" class="${p.rot ? 'rot' : ''}" data-i="${i}">${p.text}</button>`)}`);
   document.body.append(fang, m);
-  const r = m.getBoundingClientRect();
+  const r = { width: m.offsetWidth, height: m.offsetHeight };   // echte Größe, nicht die der Einblendung
   m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
   m.style.top = Math.max(8, y + r.height + 8 > innerHeight ? y - r.height : y) + 'px';
   const weg = () => { if (!m.isConnected) return; fang.remove(); m.remove(); beiZu?.(); };

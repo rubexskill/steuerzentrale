@@ -14,7 +14,9 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 
 ## Zielgeräte
 - **iPad quer (1366 × 1024 und 1180 × 820)** ist die Hauptansicht: alles ohne Scrollen auf einem Bildschirm, wie der Entwurf.
-- iPad hoch: 2 Spalten. iPhone (393 × 852 und 393 × 793): 1 Spalte. Nichts abgeschnitten.
+- iPad hoch: 2 Spalten. iPhone 15 Pro (393 × 852) hat eine eigene Ansicht: fester Kopf, feste Leiste unten, senkrechter Tagesplan. Nichts abgeschnitten.
+- **Kein Gummiband:** Die Seite selbst rollt nie, beim Wischen bewegt sich nur, was rollen soll (`js/rand.js` und die Regeln oben in `css/app.css`). Neue Rollbereiche dort eintragen.
+- Immer mit Rändern für Notch und Home-Balken testen (`rand` in `tests/hilfen.mjs`).
 
 ## Arbeiten
 - Immer zuerst `git pull`. Nie zwei Agenten gleichzeitig am selben Repo.

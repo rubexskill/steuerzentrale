@@ -75,7 +75,7 @@ export function falschesWetter({ tag, temp = 6, gefuehlt = 3, regenAb = null, co
  * Seite mit fester Uhrzeit und vorbereiteten Daten.
  * daten = { plan: {...}, … }, wetter = Antwort von Open-Meteo, github = FalschesGitHub
  */
-export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, zeit, daten = {}, wetter, github, touch = false, token, sw = false, vorher, blur = true } = {}) {
+export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, zeit, daten = {}, wetter, github, touch = false, token, sw = false, vorher, blur = true, rand } = {}) {
   const k = await browser.newContext({ viewport: { width: groesse[0], height: groesse[1] }, deviceScaleFactor: dichte, hasTouch: touch, isMobile: touch, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: sw ? 'allow' : 'block' });
   const s = await k.newPage();
   s.fehler = []; s.setDefaultTimeout(8000);
@@ -95,6 +95,8 @@ export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, 
     if (token) localStorage.setItem('sz.geraet.token', JSON.stringify(token));
   }, { daten, token });
   if (vorher) await vorher(s);
+  // Notch und Home-Balken wie in der App vom Home-Bildschirm
+  if (rand) await (await k.newCDPSession(s)).send('Emulation.setSafeAreaInsetsOverride', { insets: rand });
   await s.goto(url);
   // Ohne Grafikchip kostet Weichzeichnen bis zu 1 s pro Bild und verfälscht alle Gesten
   if (!blur) await s.addStyleTag({ content: '*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' });

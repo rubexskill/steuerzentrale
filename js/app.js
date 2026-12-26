@@ -7,6 +7,8 @@ import { istOffen, meldung } from './blatt.js';
 import { zeichneFuss } from './einstellungen.js';
 import './woche.js';
 import './wischen.js';
+import './rand.js';
+import './leiste.js';
 import * as kopf from './kacheln/kopf.js';
 import * as schritt from './kacheln/schritt.js';
 import * as termine from './kacheln/termine.js';

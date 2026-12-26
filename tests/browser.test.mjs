@@ -25,16 +25,23 @@ async function stift(p) {
   return { ab: (x, y) => t('mousePressed', x, y), zu: async (x, y, von, n = 8) => { for (let i = 1; i <= n; i++) await t('mouseMoved', von[0] + (x - von[0]) * i / n, von[1] + (y - von[1]) * i / n); }, auf: (x, y) => t('mouseReleased', x, y) };
 }
 
+// Ränder in der App vom Home-Bildschirm: Statusleiste/Notch oben, Home-Balken unten
+const IPAD = { top: 24, bottom: 20 }, IPHONE = { top: 59, bottom: 34 };
+
 // ── Aussehen ─────────────────────────────────────────────
-for (const [w, h, touch] of [[1366, 1024], [1180, 820], [1366, 940], [1194, 834], [1024, 1366, true], [820, 1180, true], [393, 852, true], [393, 793, true], [852, 393, true]]) {
+for (const [w, h, touch, rand] of [[1366, 1024], [1180, 820], [1366, 940], [1194, 834], [1024, 1366, true], [820, 1180, true], [393, 852, true], [393, 793, true], [852, 393, true],
+  [1366, 1024, true, IPAD], [1376, 1032, true, IPAD], [1210, 834, true, IPAD], [1180, 820, true, IPAD], [1133, 744, true, IPAD], [820, 1180, true, IPAD], [1024, 1366, true, IPAD], [393, 852, true, IPHONE], [430, 932, true, IPHONE], [375, 812, true, IPHONE]]) {
   for (const [art, inhalt] of [['voll', daten()], ['leer', {}]]) {
-    test(`Layout ${w}×${h} ${art}: nichts ragt raus`, async () => {
+    test(`Layout ${w}×${h}${rand ? ' Home-Bildschirm' : ''} ${art}: nichts ragt raus`, async () => {
       const g = new FalschesGitHub(notizen(), { commits: COMMITS });
-      const p = await oeffne({ groesse: [w, h], touch, daten: inhalt, github: g, token: art === 'voll' ? 'github_pat_test' : undefined });
+      const p = await oeffne({ groesse: [w, h], touch, rand, daten: inhalt, github: g, token: art === 'voll' ? 'github_pat_test' : undefined });
       await p.clock.runFor(2000); await p.waitForTimeout(300);
       const m = await p.evaluate(() => {
         const aus = [];
-        if (document.documentElement.scrollWidth > innerWidth) aus.push('Seite scrollt seitlich');
+        for (const e of document.querySelectorAll('html,body,#app,#raster')) if (e.scrollWidth > e.clientWidth) aus.push(`${e.id || e.tagName} zu breit`);
+        if (document.documentElement.scrollHeight > innerHeight) aus.push('Die Seite selbst rollt');
+        // Figur und Körper ragen nie aus ihrem Feld (sonst lassen sie sich auf dem iPad verschieben)
+        for (const e of document.querySelectorAll('.figur svg,.koerper svg')) if (e.getBoundingClientRect().bottom > e.closest('.karte').getBoundingClientRect().bottom - 8) aus.push('Bild ragt unten raus');
         for (const k of document.querySelectorAll('.karte')) {
           const r = k.getBoundingClientRect(), st = getComputedStyle(k);
           if (k.scrollHeight > k.clientHeight + 1) aus.push(`${k.id} zu hoch: ${k.scrollHeight - k.clientHeight}`);
@@ -42,7 +49,7 @@ for (const [w, h, touch] of [[1366, 1024], [1180, 820], [1366, 940], [1194, 834]
             if (!e.offsetParent || e.closest('.pfeld,svg,[hidden]')) continue;
             const q = e.getBoundingClientRect();
             if (!q.width) continue;
-            if (q.right > r.right - 6 || q.left < r.left + 6 || q.bottom > r.bottom - 6 || q.top < r.top + 6) if (!e.classList.contains('prollen')) aus.push(`${k.id}: ${e.className || e.tagName} zu nah am Rand (${[q.left - r.left, r.right - q.right, q.top - r.top, r.bottom - q.bottom].map(Math.round)})`);
+            if (q.right > r.right - 6 || q.left < r.left + 6 || q.bottom > r.bottom - 6 || q.top < r.top + 6) if (!e.matches('.prollen,.phoch')) aus.push(`${k.id}: ${e.className || e.tagName} zu nah am Rand (${[q.left - r.left, r.right - q.right, q.top - r.top, r.bottom - q.bottom].map(Math.round)})`);
             if (e.childNodes.length && !e.children.length && e.textContent.trim()) {
               const bereich = document.createRange(); bereich.selectNodeContents(e); const tx = bereich.getBoundingClientRect(), cs = getComputedStyle(e);
               if (cs.display !== 'inline' && cs.textOverflow !== 'ellipsis' && (tx.right > q.right + 1.5 || (cs.overflowY === 'hidden' && !cs.webkitLineClamp.match(/\d/) && tx.bottom > q.bottom + 3))) aus.push(`${k.id}: Text abgeschnitten „${e.textContent}“`);
@@ -56,10 +63,11 @@ for (const [w, h, touch] of [[1366, 1024], [1180, 820], [1366, 940], [1194, 834]
         const range = document.createRange(); range.selectNodeContents(document.querySelector('#gruss h1'));
         if (range.getBoundingClientRect().right > pi.left && g.bottom > pi.top && pi.left > g.left + 5) aus.push('Kopf überlappt');
         if (document.querySelector('#pille').scrollWidth > document.querySelector('#pille').clientWidth + 1) aus.push('Pille zu voll');
-        return { aus, scrollt: document.documentElement.scrollHeight - innerHeight };
+        const app = document.querySelector('#app');
+        return { aus, scrollt: app.scrollHeight - app.clientHeight };
       });
       assert.deepEqual(m.aus, []);
-      if (w > h && h >= 800) assert.ok(m.scrollt <= 0, 'muss ohne Scrollen passen, zu viel: ' + m.scrollt);
+      if (w > h && h >= 700) assert.ok(m.scrollt <= 0, 'muss ohne Scrollen passen, zu viel: ' + m.scrollt);
       return p;
     });
   }
@@ -139,8 +147,8 @@ test('Plan: freie Stelle antippen legt neuen Block an (bis zum nächsten Block)'
   assert.equal(await p.locator('.pspur >> nth=0 >> text=Neuer Block').count(), 1);
   return p;
 });
-test('Plan auf dem iPhone: ziehen ohne dass die Seite scrollt, wischen rollt weiter', async () => {
-  const p = await oeffne({ groesse: [393, 852], touch: true }), f = await finger(p);
+test('Plan auf dem iPad hochkant: ziehen ohne dass die Seite scrollt', async () => {
+  const p = await oeffne({ groesse: [820, 1180], touch: true }), f = await finger(p);
   await p.locator('#plan').scrollIntoViewIfNeeded();
   const [x, y] = await mitte(p, '[data-block=b2]'), planY = () => p.evaluate(() => Math.round(document.querySelector('#plan').getBoundingClientRect().top)), y0 = await planY(), roll = () => p.evaluate(() => document.querySelector('.prollen').scrollLeft), r0 = await roll();
   await f.ab(x, y); await p.clock.runFor(350); await f.zu(x + 40, y + 60, [x, y]); await f.auf();
@@ -496,12 +504,13 @@ test('Löschen: Meldung bleibt genau 5 Sekunden', async () => {
 });
 test('Löschen: nach rechts, senkrecht und halb zurück löscht nichts', async () => {
   const p = await oeffne({ touch: true, groesse: [393, 793] }), f = await finger(p), n = async () => (await datei(p, 'todos')).todos.length, vorher = await n();
+  await p.locator('#todos .todo[data-id=d2]').scrollIntoViewIfNeeded();
   const [x, y] = await mitte(p, '#todos .todo[data-id=d2]');
   await f.ab(x, y); await f.zu(x + 150, y, [x, y]); await f.auf(); await p.clock.runFor(300);
   assert.equal(await p.locator('.wischweg').count(), 0);
-  const y0 = await p.evaluate(() => scrollY);
+  const y0 = await p.evaluate(() => document.querySelector('#raster').scrollTop);
   await f.ab(x, y); await f.zu(x - 8, y - 200, [x, y], 12); await f.auf(); await p.clock.runFor(300); await p.waitForTimeout(150);
-  assert.ok(await p.evaluate(() => scrollY) > y0 + 50, 'Seite rollt senkrecht');
+  assert.ok(await p.evaluate(() => document.querySelector('#raster').scrollTop) > y0 + 50, 'Seite rollt senkrecht');
   await p.locator('#todos .todo[data-id=d2]').scrollIntoViewIfNeeded();
   const [a, c] = await mitte(p, '#todos .todo[data-id=d2]');
   await f.ab(a + 100, c); await f.zu(a - 150, c, [a + 100, c]); await f.zu(a + 90, c, [a - 150, c]); await f.auf(); await p.clock.runFor(400);
@@ -523,8 +532,8 @@ test('Löschen im Plan: Menü beim Stillhalten, losziehen verschiebt trotzdem', 
   assert.equal(await p.locator('.menue').count(), 0); assert.equal((await block(p, 'b4')).start, '15:00');
   return p;
 });
-test('Löschen im Plan (iPhone): wischen auf Block löscht, daneben rollt der Plan', async () => {
-  const p = await oeffne({ touch: true, groesse: [393, 793] }), f = await finger(p), roll = () => p.evaluate(() => document.querySelector('.prollen').scrollLeft);
+test('Löschen im Plan (iPad hochkant): wischen auf Block löscht, daneben rollt der Plan', async () => {
+  const p = await oeffne({ touch: true, groesse: [820, 1180] }), f = await finger(p), roll = () => p.evaluate(() => document.querySelector('.prollen').scrollLeft);
   await p.locator('#plan').scrollIntoViewIfNeeded();
   const s = await p.locator('.pstunden').boundingBox(), r0 = await roll();
   await f.ab(300, s.y + 6); await f.zu(150, s.y + 6, [300, s.y + 6], 12); await f.auf(); await p.waitForTimeout(200);
@@ -613,13 +622,188 @@ test('Löschen offline: kommt nach, Vorgaben (Gewohnheiten) bleiben auf neuem Ge
   return p;
 });
 
+// ── Kein Gummiband ───────────────────────────────────────
+for (const [name, groesse, rand] of [['iPad quer', [1366, 1024], IPAD], ['iPad 11 quer', [1210, 834], IPAD], ['iPhone', [393, 852], IPHONE]]) {
+  test(`Wischen (${name}): auf keiner Kachel bewegt sich etwas, nichts wird gelöscht oder geöffnet`, async () => {
+    const g = new FalschesGitHub(notizen(), { commits: COMMITS });
+    const p = await oeffne({ touch: true, groesse, rand, github: g, token: 'github_pat_test' }), f = await finger(p), hoch = groesse[0] < 700;
+    for (let i = 0; i < 4; i++) { await p.clock.runFor(700); await p.waitForTimeout(60); }
+    const vorher = await p.evaluate(() => ({ ...localStorage }));
+    // Lage relativ zum Inhalt: rollen darf auf dem iPhone nur der Inhalt als Ganzes
+    const lage = sel => p.evaluate(sel => { const q = document.querySelector(sel).getBoundingClientRect(), k = document.querySelector(sel).closest('.karte')?.getBoundingClientRect() ?? { left: 0, top: 0 }, a = document.querySelector('#app'), r = document.querySelector('#raster'); return [q.left - k.left, q.top - k.top, q.width, q.height, k.left, scrollX, scrollY, a.scrollLeft, a.scrollTop, r.scrollLeft].map(Math.round); }, sel);
+    const roll = () => p.evaluate(() => { const r = document.querySelector('#raster'); return [r.scrollTop, r.scrollHeight - r.clientHeight]; });
+    for (const sel of ['.figur', '.wetterlinks', '#wetter .titel', '.koerper', '.wert', '.netz', '.neuheit', '#schritt h2', '#schule .kopfzeile', '#inbox .kopfzeile', '#gewohnheiten .kopfzeile', '#gruss', '#pille', ...(hoch ? ['#leiste'] : ['#termine .titel', '.pstunden', '#fuss button'])]) {
+      const l = p.locator(sel).first();
+      await l.scrollIntoViewIfNeeded();
+      const q = await l.boundingBox(), x = q.x + q.width / 2, y = Math.min(q.y + q.height / 2, groesse[1] - 5);
+      const da = await lage(sel);
+      for (const [dx, dy] of [[-160, 0], [160, 0], [0, -160], [0, 160]]) {
+        const r0 = (await roll())[0];
+        await zuegig(p, async () => {
+          await f.ab(x, y); await f.zu(x + dx, y + dy, [x, y], 6);
+          assert.deepEqual(await lage(sel), da, `${sel} bewegt sich beim Wischen ${dx},${dy}`);
+          assert.equal(await p.locator('.wischweg').count(), 0, sel + ': Löschen-Knopf ohne Eintrag');
+          await f.auf();
+        });
+        const [r1, max] = await roll();
+        assert.ok(r1 >= 0 && r1 <= max + 1, 'nicht über den Rand');
+        if (!hoch || dx || ['#gruss', '#pille', '#leiste'].includes(sel)) assert.equal(r1, r0, `${sel}: Inhalt rollt bei ${dx},${dy}`);
+        if (hoch && dy) { for (let v = -1, n; (n = (await roll())[0]) !== v; v = n) await p.waitForTimeout(80); await p.evaluate(r0 => { document.querySelector('#raster').scrollTop = r0; }, r0); }   // Schwung abwarten, zurück
+      }
+      await p.clock.runFor(300);
+      assert.equal(await p.locator('.schleier,.menue').count(), 0, sel + ': Wischen hat etwas geöffnet');
+    }
+    assert.deepEqual(await p.evaluate(() => ({ ...localStorage })), vorher);
+    return p;
+  });
+}
+test('Wischen: Inhalt rollt auf dem iPhone, am Rand ist Schluss, Kopf und Leiste stehen', async () => {
+  const p = await oeffne({ touch: true, groesse: [393, 852], rand: IPHONE }), f = await finger(p);
+  const m = () => p.evaluate(() => { const r = document.querySelector('#raster'); return [r.scrollTop, document.querySelector('#kopf').getBoundingClientRect().top, document.querySelector('#leiste').getBoundingClientRect().bottom, document.querySelector('#schritt').getBoundingClientRect().top]; });
+  const [, k0, l0, s0] = await m();
+  await f.ab(200, 400); await f.zu(200, 700, [200, 400]); assert.deepEqual(await m(), [0, k0, l0, s0], 'ganz oben nach unten ziehen'); await f.auf();
+  await f.ab(200, 700); await f.zu(200, 300, [200, 700], 12);
+  const [r1, k1, l1] = await m(); assert.ok(r1 > 300, 'rollt: ' + r1); assert.deepEqual([k1, l1], [k0, l0]); await f.auf();
+  await p.evaluate(() => { const r = document.querySelector('#raster'); r.scrollTop = 1e6; }); await p.waitForTimeout(100);
+  const [r2] = await m(), fu = await p.locator('#fuss').boundingBox(), le = await p.locator('#leiste').boundingBox();
+  assert.ok(fu.y + fu.height <= le.y, 'letzte Zeile verschwindet nicht hinter der Leiste');
+  await f.ab(200, 600); await f.zu(200, 300, [200, 600]); assert.equal((await m())[0], r2); await f.auf();
+  // Regeln, die Safari braucht
+  const css = await p.evaluate(() => ['html', 'body', '#app', '#raster'].map(s => { const c = getComputedStyle(document.querySelector(s)); return [c.overscrollBehaviorY, c.touchAction]; }));
+  assert.deepEqual(css, [['none', 'none'], ['none', 'none'], ['none', 'none'], ['none', 'pan-y']]);
+  return p;
+});
+test('Fenster: Inhalt rollt, daneben und am Rand bewegt sich nichts', async () => {
+  const d = daten(); d.todos.todos = Array.from({ length: 40 }, (_, i) => ({ id: 'v' + i, titel: 'Beispielaufgabe ' + i, wann: 'heute' }));
+  const p = await oeffne({ touch: true, groesse: [1366, 1024], rand: IPAD, daten: d }), f = await finger(p);
+  await p.locator('#todos .titel').tap(); await p.clock.runFor(500); await steht(p);
+  const o = () => p.evaluate(() => [document.querySelector('.blattinhalt').scrollTop, Math.round(document.querySelector('.blatt').getBoundingClientRect().top), document.querySelector('#app').scrollTop, scrollY]), a = await o();
+  await zuegig(p, async () => { await f.ab(683, 300); await f.zu(683, 600, [683, 300]); await f.auf(); }); assert.deepEqual(await o(), a, 'oben ist Schluss');
+  await zuegig(p, async () => { await f.ab(100, 600); await f.zu(100, 300, [100, 600]); await f.auf(); }); assert.deepEqual(await o(), a, 'neben dem Fenster');
+  await zuegig(p, async () => { await f.ab(683, 700); await f.zu(683, 400, [683, 700], 10); await f.auf(); }); await p.waitForTimeout(100);
+  assert.ok((await o())[0] > 150, 'Liste rollt'); assert.deepEqual((await o()).slice(1), a.slice(1));
+  return p;
+});
+test('Bilder nicht ziehbar, Text nur in Eingabefeldern markierbar', async () => {
+  const g = new FalschesGitHub(notizen(), { commits: COMMITS });
+  const p = await oeffne({ touch: true, github: g, token: 'github_pat_test' }), f = await finger(p);
+  for (let i = 0; i < 4; i++) { await p.clock.runFor(700); await p.waitForTimeout(60); }
+  const falsch = () => p.evaluate(() => [...document.querySelectorAll('body *')].filter(e => { const c = getComputedStyle(e); return e.matches('input,textarea') ? c.userSelect !== 'text' : c.userSelect !== 'none' || (e.matches('img,svg,canvas') && c.webkitUserDrag !== 'none'); }).map(e => e.outerHTML.slice(0, 80)));
+  assert.deepEqual(await falsch(), []);
+  for (const sel of ['.wtipp b', '#schritt h2', '.projekt .was', '#gruss h1']) {
+    const [x, y] = await mitte(p, sel);
+    await f.ab(x, y); await p.clock.runFor(700); await p.waitForTimeout(650); await f.auf(); await p.clock.runFor(300);
+    assert.equal(await p.evaluate(() => String(getSelection())), '', sel);
+    await p.keyboard.press('Escape'); if (await p.locator('.menuefang').count()) await p.locator('.menuefang').click({ position: { x: 5, y: 5 } }); await p.clock.runFor(400);
+  }
+  await p.locator('.figur').tap(); await p.clock.runFor(400);
+  assert.deepEqual(await falsch(), []);
+  await p.locator('.blatt [name=ort]').fill('Teststadt'); await p.locator('.blatt [name=ort]').selectText();
+  assert.equal(await p.evaluate(() => { const e = document.querySelector('[name=ort]'); return e.selectionEnd - e.selectionStart; }), 9, 'im Feld geht Markieren');
+  return p;
+});
+
+// ── iPhone ───────────────────────────────────────────────
+const amTelefon = (o = {}) => oeffne({ touch: true, groesse: [393, 852], rand: IPHONE, ...o });
+test('iPhone: Reihenfolge, kompakter Kopf, Leiste springt', async () => {
+  const p = await amTelefon();
+  const folge = await p.evaluate(() => [...document.querySelectorAll('.karte')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(e => e.id));
+  assert.deepEqual(folge, ['schritt', 'termine', 'todos', 'plan', 'gewohnheiten', 'inbox', 'schule', 'gym', 'wetter', 'projekte', 'zentrale']);
+  assert.ok(await p.evaluate(() => [...document.querySelectorAll('.karte')].every(e => { const r = e.getBoundingClientRect(); return r.left === 14 && r.right === 379; })), 'volle Breite');
+  const kopf = await p.locator('#kopf').boundingBox(), schritt = await p.locator('#schritt').boundingBox();
+  assert.ok(kopf.y >= 59 && kopf.height <= 66 && schritt.y < 130, 'Kopf unter der Notch und kompakt');
+  assert.deepEqual(await p.locator('#pille em').allTextContents(), ['Sitzung', 'Woche']);
+  for (const s of ['#mikro', '#pille button >> nth=0', '#pille button >> nth=1', ...[0, 1, 2, 3].map(i => `#leiste button >> nth=${i}`)]) { const r = await p.locator(s).boundingBox(); assert.ok(r.width >= 44 && r.height >= 44 && r.y >= 59 && r.y + r.height <= 852 - 21, `${s} ${JSON.stringify(r)}`); }
+  const an = () => p.locator('#leiste [aria-current] span').allTextContents(), oben = id => p.evaluate(id => document.querySelector(id).getBoundingClientRect().top - document.querySelector('#raster').getBoundingClientRect().top, id);
+  const tippe = async t => { await p.locator(`[data-tab=${t}]`).tap(); await p.clock.runFor(400); for (let v = -1, n; (n = await oben('#schritt')) !== v; v = n) await p.waitForTimeout(150); await p.clock.runFor(50); };
+  assert.deepEqual(await an(), ['Heute']);
+  await tippe('plan'); assert.deepEqual(await an(), ['Plan']);
+  const j = await p.locator('.jetzt').boundingBox(), sch = await p.locator('#plan .reiter').boundingBox();
+  assert.ok(j.y > 200 && j.y < 600 && sch.y > 110 && sch.y < 160, 'aktuelle Uhrzeit im Bild, Umschalter bleibt oben');
+  await tippe('inbox'); assert.deepEqual(await an(), ['Inbox']); assert.ok(Math.abs(await oben('#inbox') - 4) < 2);
+  await tippe('mehr');
+  const m = await p.locator('.menue').boundingBox(); assert.ok(m.x >= 8 && m.x + m.width <= 385 && m.y + m.height <= 780, JSON.stringify(m));
+  assert.deepEqual(await p.locator('.menue button').allTextContents(), ['Gewohnheiten', 'Schule', 'Gym & Health', 'Wetter', 'Projekte', 'Zentrale', 'Einstellungen']);
+  await p.locator('.menue button', { hasText: 'Wetter' }).tap(); await p.waitForTimeout(700); await p.clock.runFor(50);
+  assert.ok(Math.abs(await oben('#wetter') - 4) < 2); assert.deepEqual(await an(), ['Mehr']);
+  await tippe('heute'); assert.equal(await p.evaluate(() => document.querySelector('#raster').scrollTop), 0); assert.deepEqual(await an(), ['Heute']);
+  return p;
+});
+test('iPhone-Plan: halten und ziehen verschiebt im 15-Min-Raster, Seite bleibt stehen', async () => {
+  const p = await amTelefon(), f = await finger(p), roll = () => p.evaluate(() => document.querySelector('#raster').scrollTop);
+  await p.locator('[data-tab=plan]').tap(); await p.waitForTimeout(700);
+  const std = (await p.locator('.pspur').boundingBox()).height / 15; assert.equal(std, 56);
+  const [x, y] = await mitte(p, '[data-block=b4]'), r0 = await roll();
+  await f.ab(x, y); await p.clock.runFor(350); assert.ok(await p.locator('[data-block=b4].zieht').count());
+  await f.zu(x + 30, y + std * 1.3, [x, y]); assert.equal(await p.locator('.pblase').textContent(), '15:15–16:45'); await f.auf();
+  assert.deepEqual(await block(p, 'b4').then(e => [e.datum, e.start, e.ende]), [HEUTE, '15:15', '16:45']); assert.equal(await roll(), r0);
+  // Ohne Halten rollt dieselbe Bewegung die Seite
+  const [x1, y1] = await mitte(p, '[data-block=b4]');
+  await zuegig(p, async () => { await f.ab(x1, y1); await f.zu(x1, y1 - 120, [x1, y1], 10); await f.auf(); }); await p.waitForTimeout(300);
+  assert.ok(await roll() > r0 + 60, 'rollt'); assert.equal((await block(p, 'b4')).start, '15:15');
+  return p;
+});
+test('iPhone-Plan: Länge am unteren Rand, auch kurze Blöcke', async () => {
+  const d = daten(); d.plan.bloecke.push({ id: 'kurz', datum: HEUTE, start: '16:00', ende: '16:15', titel: 'Kurz', farbe: 'rot' });
+  const p = await amTelefon({ daten: d }), f = await finger(p), roll = () => p.evaluate(() => document.querySelector('#raster').scrollTop);
+  await p.locator('[data-tab=plan]').tap(); await p.waitForTimeout(700);
+  const r = await p.locator('[data-block=b4]').boundingBox(), x = r.x + r.width / 2, y = r.y + r.height - 3, r0 = await roll();
+  await f.ab(x, y); await f.zu(x, y - 28, [x, y]); await f.auf();
+  assert.deepEqual(await block(p, 'b4').then(e => [e.start, e.ende]), ['14:00', '15:00']); assert.equal(await roll(), r0);
+  // 15 Minuten: erst halten (wählt aus), dann am Griff ziehen
+  const [a, b] = await mitte(p, '[data-block=kurz]');
+  await f.ab(a, b); await p.clock.runFor(350); await f.zu(a, b + 14, [a, b]); await f.auf(); await p.clock.runFor(100);
+  assert.equal((await block(p, 'kurz')).start, '16:15');
+  const k = await p.locator('[data-block=kurz]').boundingBox(), ky = k.y + k.height + 6;
+  await f.ab(a, ky); await f.zu(a, ky + 42, [a, ky]); await f.auf();
+  assert.deepEqual(await block(p, 'kurz').then(e => [e.start, e.ende]), ['16:15', '17:15']);
+  return p;
+});
+test('iPhone-Plan: am Bildschirmrand rollt der Tag beim Ziehen mit, Tagesende hält', async () => {
+  const p = await amTelefon(), f = await finger(p);
+  await p.locator('[data-tab=plan]').tap(); await p.waitForTimeout(700);
+  const [x, y] = await mitte(p, '[data-block=b4]');
+  await f.ab(x, y); await p.clock.runFor(350); await f.zu(x, 750, [x, y]);
+  for (let i = 0; i < 60; i++) await p.clock.runFor(32);
+  const m = await p.evaluate(() => { const r = document.querySelector('#raster').getBoundingClientRect(), b = document.querySelector('[data-block=b4]').getBoundingClientRect(); return b.top < r.bottom && b.bottom > r.top; });
+  assert.ok(m, 'Block bleibt im Bild');
+  await f.auf();
+  const e = await block(p, 'b4'); assert.ok(e.start >= '19:00' && e.ende <= '23:00', e.start + '–' + e.ende);
+  return p;
+});
+test('iPhone-Plan: Heute/Morgen, Tag wechseln übers Menü, freie Stelle, Überschneidung, leerer Tag', async () => {
+  const d = daten(); d.plan.bloecke.push({ id: 'z', datum: HEUTE, start: '14:30', ende: '16:00', titel: 'Doppelt', farbe: 'rot' });
+  const p = await amTelefon({ daten: d }), f = await finger(p);
+  await p.locator('[data-tab=plan]').tap(); await p.waitForTimeout(700);
+  const [a, z] = [await p.locator('[data-block=b4]').boundingBox(), await p.locator('[data-block=z]').boundingBox()];
+  assert.ok(a.x + a.width <= z.x + 1, 'nebeneinander'); assert.equal(await p.locator('.pspur').count(), 1);
+  const [x, y] = await mitte(p, '[data-block=b4]');
+  await f.ab(x, y); await p.clock.runFor(900); await f.auf(); await p.clock.runFor(300);
+  assert.deepEqual(await p.locator('.menue button').allTextContents(), ['Bearbeiten', 'Auf morgen verschieben', 'Löschen']);
+  await p.locator('.menue button', { hasText: 'Auf morgen' }).tap(); assert.equal((await block(p, 'b4')).datum, MORGEN);
+  await p.locator('[data-akt=planTag][data-n="1"]').tap(); await p.clock.runFor(100);
+  assert.ok(await p.locator('[data-block=b4]').count() && !await p.locator('[data-block=b5]').count()); assert.equal(await p.locator('.jetzt').isVisible(), false);
+  const s = await p.locator('.pspur').boundingBox();
+  await p.touchscreen.tap(s.x + 100, s.y + 56 * 5.6); await p.clock.runFor(400);
+  assert.deepEqual([await p.locator('.blatt [name=start]').inputValue(), await p.locator('.blatt [name=datum]').inputValue()], ['13:30', MORGEN]);
+  await p.locator('.blatt [data-zu]').first().tap(); await p.clock.runFor(400);
+  return p;
+});
+test('iPhone drehen und zurück: beide Pläne funktionieren', async () => {
+  const p = await amTelefon();
+  await p.setViewportSize({ width: 852, height: 393 }); await p.clock.runFor(200); assert.equal(await p.locator('.pspur').count(), 2);
+  await p.setViewportSize({ width: 393, height: 852 }); await p.clock.runFor(200); assert.equal(await p.locator('.pfeld.hoch .pspur').count(), 1);
+  return p;
+});
+
 // ── Installierte App ─────────────────────────────────────
-test('Startet offline', async () => {
-  const p = await seite(b, s.url, { daten: daten(), sw: true });
+for (const [name, groesse, rand] of [['iPad', [1366, 1024], IPAD], ['iPhone', [393, 852], IPHONE]]) test(`Startet offline (${name})`, async () => {
+  const p = await seite(b, s.url, { daten: daten(), sw: true, touch: true, groesse, rand });
   await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(400);
   await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(400);
   assert.equal(await p.locator('#raster .karte').count(), 11);
   assert.match(await p.locator('#projekte').textContent(), /Projekt Eins/);
+  assert.equal(await p.locator('#leiste').isVisible(), name === 'iPhone');
   return p;
 });
 test('Neue Version kommt von selbst an, Daten bleiben', async () => {

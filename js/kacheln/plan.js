@@ -1,7 +1,8 @@
-// Tagesplan: zwei Zeilen, Blöcke per Halten & Ziehen verschieben, an den Rändern Länge ändern
-import { html, roh, zeige, $, $$, klemme, vibriere } from '../hilfe.js';
+// Tagesplan: zwei Zeilen (iPad) oder ein Tag als senkrechte Zeitleiste (iPhone, schmal.matches).
+// Halten & ziehen verschiebt, am Rand ziehen ändert die Länge.
+import { html, roh, zeige, $, $$, klemme, vibriere, schmal } from '../hilfe.js';
 import { hole, speichere, aendere } from '../speicher.js';
-import { tag, plusTage, inMinuten, alsZeit, kurzZeit, jetztMinuten, istTag, TAGE_LANG, datumVon } from '../zeit.js';
+import { tag, plusTage, inMinuten, alsZeit, kurzZeit, jetztMinuten, uhr, istTag, TAGE_LANG, datumVon } from '../zeit.js';
 import { flaeche } from '../farben.js';
 import { aktionen, schluckeKlick } from '../akt.js';
 import { formular } from '../blatt.js';
@@ -13,7 +14,7 @@ export const VON = 8 * 60, BIS = 23 * 60, RASTER = 15;
 const SPANNE = BIS - VON;
 const HALTEN_MS = 300, MENUE_MS = 450;   // halten hebt an; weiter stillhalten öffnet das Menü
 
-let versatz = 0;        // 0 = Heute + Morgen, 1 = Morgen + Übermorgen
+let versatz = 0;        // 0 = Heute + Morgen, 1 = Morgen + Übermorgen (iPhone: nur der erste Tag)
 let gewaehlt = null;    // id des Blocks mit sichtbaren Griffen
 let zug = null;         // laufende Geste
 let gezogen = false;    // echte Bewegung läuft → nicht neu zeichnen
@@ -45,6 +46,21 @@ export function anordnen(bloecke, t) {
 
 const lage = (a, e) => `left:calc(${pct(klemme(a, VON, BIS) - VON)} + 1px);width:calc(${pct(klemme(e, VON, BIS) - klemme(a, VON, BIS))} - 2px)`;
 
+/** Was gerade rollt: auf dem iPhone der ganze Inhalt, sonst der Plan selbst (iPad hochkant, seitlich). */
+const rollbox = () => (schmal.matches ? $('#raster') : $('.prollen', feld));
+const rollt = () => (schmal.matches ? rollbox().scrollTop : rollbox().scrollLeft);
+const rolleUm = v => { if (schmal.matches) rollbox().scrollTop += v; else rollbox().scrollLeft += v; };
+
+/** iPhone: Block in der senkrechten Zeitleiste */
+const lageHoch = (a, e) => `top:calc(${pct(klemme(a, VON, BIS) - VON)} + 1px);height:calc(${pct(klemme(e, VON, BIS) - klemme(a, VON, BIS))} - 2px)`;
+function blockHoch({ b, a, e, spur, spuren }) {
+  const f = flaeche(b.farbe), min = klemme(e, VON, BIS) - klemme(a, VON, BIS);
+  const breite = `;left:calc(100% * ${spur} / ${spuren});width:calc(100% / ${spuren} - 2px)`;
+  const klasse = ['block', 'hoch', spuren > 1 && 'lane', min < 45 && 'eng', min < 30 && 'mini', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
+  const zeit = min >= 45 || (min >= 30 && spuren < 2) ? html`<small>${spanne(a, e)}</small>` : '';
+  return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lageHoch(a, e)}${roh(breite)};background:${f.f};color:${f.t}"><b>${b.titel}</b>${zeit}<span class="griff u" data-griff="r"></span></div>`;
+}
+
 function block({ b, a, e, spur, spuren }) {
   const f = flaeche(b.farbe), min = klemme(e, VON, BIS) - klemme(a, VON, BIS);
   const hoehe = spuren > 1 ? `;top:calc(3px + (100% - 6px) * ${spur} / ${spuren});bottom:auto;height:calc((100% - 6px) / ${spuren} - 1px)` : '';
@@ -63,6 +79,7 @@ export function zeichne() {
   if (gezogen) return;
   const { bloecke } = hole('plan'), tage = [versatz, versatz + 1].map(n => plusTage(tag(), n));
   if (gewaehlt && !bloecke.some(b => b.id === gewaehlt)) gewaehlt = null;
+  if (schmal.matches) return zeichneHoch(bloecke);
   const el = $('#plan'), rollen = $('.prollen', el)?.scrollLeft;
   const stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i);
   const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p><span class="tipps eine">Halten &amp; ziehen = verschieben · Rand ziehen = Länge · 15-Min-Raster</span></div>
@@ -77,19 +94,42 @@ export function zeichne() {
   jetztLinie();
 }
 
+function zeichneHoch(bloecke) {
+  const t = plusTage(tag(), versatz), stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i), l = anordnen(bloecke, t), d = datumVon(t);
+  zeige($('#plan'), html`<div class="kopfzeile phoch"><div><p class="titel">Tagesplan</p><small>${TAGE_LANG[d.getDay()].slice(0, 2)}, ${d.getDate()}.${d.getMonth() + 1}.</small></div>
+    <div class="reiter"><button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
+    <div class="pfeld hoch">
+      <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="top:${pct(i * 60)}"><span>${i + VON / 60}:00</span></i>`)}</div>
+      <div class="pspur" data-tag="${t}">${l.map(blockHoch)}</div>
+      <span class="jetzt" hidden><b></b></span>
+    </div>${l.length ? '' : html`<p class="pleer leer">Noch nichts geplant. Tipp auf eine Uhrzeit.</p>`}`);
+  jetztLinie();
+}
+
 function jetztLinie() {
   const j = $('#plan .jetzt');
   if (!j) return;
   const m = jetztMinuten();
   j.hidden = versatz !== 0 || m < VON || m > BIS;
+  if (schmal.matches) { j.style.top = pct(m - VON); $('b', j).textContent = uhr(new Date()); }
+  // Die Uhrzeit neben der roten Linie verdeckt sonst die volle Stunde
+  if (schmal.matches) return $$('#plan .plinien span').forEach((s, i) => { s.hidden = !j.hidden && Math.abs(i * 60 + VON - m) < 18; });
   const links = 'var(--links)';
   j.style.left = `calc(${links} + (100% - ${links}) * ${((m - VON) / SPANNE).toFixed(5)})`;
 }
 /** Auf schmalen Bildschirmen zur aktuellen Zeit rollen. */
 export function zuJetzt() {
+  if (schmal.matches) return;   // iPhone startet oben bei „Nächster Schritt“
   const r = $('#plan .prollen'), j = $('#plan .jetzt');
   if (r && j && !j.hidden && r.scrollWidth > r.clientWidth + 4) r.scrollLeft = j.offsetLeft - r.clientWidth * .35;
 }
+
+/** iPhone: Bildschirm-Höhe der Jetzt-Linie; ohne Linie der Anfang des Plans. */
+export function jetztImPlan() {
+  const j = $('#plan .jetzt');
+  return (j && !j.hidden ? j : $('#plan')).getBoundingClientRect().top;
+}
+schmal.addEventListener?.('change', () => { if (zug) ende(null, true); gewaehlt = null; zeichne(); });
 
 aktionen.planTag = el => { versatz = Number(el.dataset.n); gewaehlt = null; zeichne(); };
 
@@ -109,15 +149,15 @@ feld.addEventListener('pointerdown', e => {
   if (!b) { zug = { art: 'tippen', x: e.clientX, y: e.clientY, spur, pid: e.pointerId }; return; }
   const daten = hole('plan').bloecke.find(x => x.id === b.dataset.block);
   if (!daten) return;
-  const breite = b.offsetWidth, griff = e.target.closest('[data-griff]')?.dataset.griff;
+  const hoch = schmal.matches, breite = b.offsetWidth, griff = e.target.closest('[data-griff]')?.dataset.griff;
   // Bei schmalen, nicht gewählten Blöcken würden die Griffe alles bedecken – dort zählt das Tippen als Mitte.
-  const darf = griff && (gewaehlt === daten.id || breite >= 48);
+  const darf = griff && (gewaehlt === daten.id || (hoch ? b.offsetHeight >= 24 : breite >= 48));
   zug = {
     art: darf ? 'griff' : 'warten', griff, x: e.clientX, y: e.clientY, pid: e.pointerId, maus: e.pointerType === 'mouse',
     b: daten, el: b, spur: b.parentElement, start: b.parentElement,
     a0: inMinuten(daten.start), e0: inMinuten(daten.ende), a: inMinuten(daten.start), e: inMinuten(daten.ende),
-    proPixel: SPANNE / b.parentElement.getBoundingClientRect().width,
-    roll0: $('.prollen', feld).scrollLeft,
+    hoch, proPixel: SPANNE / b.parentElement.getBoundingClientRect()[hoch ? 'height' : 'width'],
+    roll0: rollt(),
   };
   zug.uhr = setTimeout(() => hebeAn(), HALTEN_MS);
 });
@@ -148,6 +188,18 @@ function zeigeMenue() {
 
 function zeigeZug() {
   const { el: b, a, e, blase } = zug;
+  if (zug.hoch) {
+    b.style.top = `calc(${pct(a - VON)} + 1px)`;
+    b.style.height = `calc(${pct(e - a)} - 2px)`;
+    const k = $('small', b);
+    if (k) k.textContent = spanne(a, e);
+    blase.textContent = spanne(a, e);
+    const pf = $('.pfeld', feld).getBoundingClientRect(), r = b.parentElement.getBoundingClientRect();
+    blase.style.left = r.left - pf.left + r.width / 2 + 'px';
+   
+    blase.style.top = r.top - pf.top + (a - VON) / SPANNE * r.height - 8 + 'px';
+    return;
+  }
   b.style.left = `calc(${pct(a - VON)} + 1px)`;
   b.style.width = `calc(${pct(e - a)} - 2px)`;
   const klein = $('small', b);
@@ -164,14 +216,13 @@ function bewege(x, y) {
   zug.bewegt = true;
   clearTimeout(zug.menueUhr);
   zug.menue?.();
-  const rollen = $('.prollen', feld);
-  const dx = x - zug.x + (rollen.scrollLeft - zug.roll0), dm = dx * zug.proPixel;
+  const dm = ((zug.hoch ? y - zug.y : x - zug.x) + rollt() - zug.roll0) * zug.proPixel;
   let { a0, e0, a, e } = zug;
   if (zug.aktiv === 'ziehen') {
     const dauer = e0 - a0;
     a = klemme(raste(a0 + dm), VON, Math.max(VON, BIS - dauer));
     e = a + dauer;
-    const ziel = $$('.pspur', feld).reduce((n, s) => {
+    const ziel = zug.hoch ? zug.spur : $$('.pspur', feld).reduce((n, s) => {
       const r = s.getBoundingClientRect(), d = Math.abs(y - (r.top + r.height / 2));
       return d < n.d ? { d, s } : n;
     }, { d: Infinity }).s;
@@ -191,8 +242,11 @@ function bewege(x, y) {
 
 function randRollen() {
   if (!zug?.aktiv) return;
-  const r = $('.prollen', feld), box = r.getBoundingClientRect();
-  if (r.scrollWidth > r.clientWidth + 4 && zug.lx != null) {
+  const r = rollbox(), box = r.getBoundingClientRect();
+  if (zug.hoch) {
+    const v = !zug.bewegt ? 0 : zug.ly < box.top + 80 ? -6 : zug.ly > box.bottom - 60 ? 6 : 0;
+    if (v) { rolleUm(v); bewege(zug.lx, zug.ly); }
+  } else if (r.scrollWidth > r.clientWidth + 4 && zug.lx != null) {
     const v = zug.lx < box.left + 46 ? -7 : zug.lx > box.right - 46 ? 7 : 0;
     if (v) { r.scrollLeft += v; bewege(zug.lx, zug.ly); }
   }
@@ -206,11 +260,12 @@ addEventListener('pointermove', e => {
   if (zug.wisch) return blockWischen.ziehe(zug.wisch, dx + 9);
   if (zug.rollt) { $('.prollen', feld).scrollLeft = zug.roll0 - dx; return; }
   const weit = Math.hypot(dx, dy);
-  if (zug.art === 'griff' && Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy)) { hebeAn(); bewege(e.clientX, e.clientY); } // Griff: sofort
+  const [laengs, quer] = zug.hoch ? [Math.abs(dy), Math.abs(dx)] : [Math.abs(dx), Math.abs(dy)];
+  if (zug.art === 'griff' && laengs > 4 && laengs > quer) { hebeAn(); bewege(e.clientX, e.clientY); } // Griff: sofort
   else if (zug.art === 'warten' && zug.maus && weit > 5) { hebeAn(); bewege(e.clientX, e.clientY); }     // Maus: sofort
   else if (weit > 9) {
     clearTimeout(zug.uhr);
-    if (zug.art !== 'warten' || Math.abs(dx) < Math.abs(dy) * 1.2) { zug = null; return; }
+    if (zug.art !== 'warten' || Math.abs(dx) < Math.abs(dy) * 1.2 || (zug.hoch && dx > 0)) { zug = null; return; }
     gezogen = true;
     waehle(null);
     if (dx < 0) zug.wisch = blockWischen.beginne(zug.el, zug.b.id);                                          // nach links: Löschen
@@ -245,11 +300,11 @@ function ende(e, abbruch) {
   const datum = z.spur.dataset.tag;
   const neu = !abbruch && (z.a !== z.a0 || z.e !== z.e0 || datum !== z.b.datum);
   // Die DOM-Knoten wurden von Hand bewegt: Kachel sicher neu aufbauen.
-  const rollen = $('.prollen', feld).scrollLeft;
+  const rollen = rollt();
   zeige(feld, '');
   if (neu) aendere('plan', 'bloecke', z.b.id, { datum, start: alsZeit(z.a), ende: alsZeit(z.e) });
   zeichne();
-  $('.prollen', feld).scrollLeft = rollen;
+  rolleUm(rollen - rollt());
   if (!z.bewegt && !abbruch && !z.menue) eintragMenue('block', z.b.id, z.x, z.y);
   if (abbruch) z.menue?.();
 }
@@ -270,7 +325,7 @@ feld.addEventListener('keydown', e => {
   const id = e.target.dataset?.block, b = id && hole('plan').bloecke.find(x => x.id === id);
   if (!b) return;
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return blockForm(b); }
-  const r = { ArrowLeft: -RASTER, ArrowRight: RASTER }[e.key];
+  const r = (schmal.matches ? { ArrowUp: -RASTER, ArrowDown: RASTER } : { ArrowLeft: -RASTER, ArrowRight: RASTER })[e.key];
   if (!r) return;
   e.preventDefault();
   let a = inMinuten(b.start), z = inMinuten(b.ende);
@@ -284,7 +339,7 @@ feld.addEventListener('keydown', e => {
 function neuAn(z) {
   if (gewaehlt) return waehle(null);
   const r = z.spur.getBoundingClientRect(), datum = z.spur.dataset.tag;
-  const m = VON + klemme((z.x - r.left) / r.width, 0, 1) * SPANNE;
+  const m = VON + klemme(schmal.matches ? (z.y - r.top) / r.height : (z.x - r.left) / r.width, 0, 1) * SPANNE;
   const a = klemme(Math.floor(m / 30) * 30, VON, BIS - RASTER);
   schluckeKlick();
   freierBlock(datum, a);
@@ -312,7 +367,9 @@ export function schritteAus(text, alt = []) {
   });
 }
 
-arten.block = { datei: 'plan', feld: 'bloecke', name: 'Block', titel: b => b.titel, bearbeite: blockForm };
+arten.block = { datei: 'plan', feld: 'bloecke', name: 'Block', titel: b => b.titel, bearbeite: blockForm,
+  // Auf dem iPhone ist nur ein Tag zu sehen, dort geht der Tageswechsel über das Menü.
+  mehr: b => { const n = b.datum === tag() ? 1 : 0; return schmal.matches ? [{ text: n ? 'Auf morgen verschieben' : 'Auf heute verschieben', tu: () => aendere('plan', 'bloecke', b.id, { datum: plusTage(tag(), n) }) }] : []; } };
 export function blockForm(b) {
   const neu = !b.id;
   formular({

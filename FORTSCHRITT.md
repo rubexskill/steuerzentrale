@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 2, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 3, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -34,7 +34,12 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
-- **Neu in Version 2 – Löschen überall** (Inbox, To-dos, Termine, Tagesplan, Hausaufgaben, Klausuren, Gewohnheiten, Projekte), auf den Kacheln und in den Listen dahinter:
+- **Neu in Version 3 – kein Gummiband, eigene iPhone-Ansicht:**
+  - Auf dem iPad quer rollt die Seite gar nicht mehr. Sonst rollt nur der Inhalt, am Rand ist Schluss. Bilder lassen sich nicht ziehen, Text nur in Eingabefeldern markieren.
+  - Gefunden: Mit dem Home-Balken war die Wetter-Figur höher als ihre Kachel und die Zeile „Einstellungen“ lag auf den Kacheln. Beides behoben, die Layout-Tests rechnen jetzt mit Notch und Home-Balken.
+  - iPhone: Kopf mit zwei Ringen und Mikro bleibt oben, Leiste mit Heute, Plan, Inbox und Mehr bleibt unten.
+  - iPhone-Tagesplan als senkrechte Zeitleiste: halten und ziehen verschiebt, der kleine Griff unten ändert die Länge. Lange drücken → „Auf morgen verschieben“.
+- **Version 2 – Löschen überall** (Inbox, To-dos, Termine, Tagesplan, Hausaufgaben, Klausuren, Gewohnheiten, Projekte), auf den Kacheln und in den Listen dahinter:
   - Nach links wischen zeigt „Löschen“, ganz durchwischen löscht direkt.
   - Lange drücken öffnet „Bearbeiten“ und „Löschen“ (am PC: Rechtsklick).
   - Danach steht 5 Sekunden „Gelöscht · Rückgängig“ unten.
@@ -43,16 +48,18 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - `werkzeuge/melden.mjs`: Claude Code trägt Limits und „baut gerade“ selbst ein (Anleitung in `werkzeuge/README.md`)
 
 ## Als Erstes testen (auf dem echten iPad)
-1. Tagesplan: Block halten, verschieben, in die Zeile „Morgen“ ziehen, am Rand länger machen.
-2. Mikro oben rechts halten, „Treffen Sonntag 14 Uhr“ sagen, loslassen. Steht es in der Inbox?
-3. Ein To-do abhaken, 10 Sekunden warten. Ist unten der Punkt grün?
-4. Ein To-do nach links wischen, löschen, „Rückgängig“ tippen. Dann einen Block im Tagesplan lange drücken.
-5. Flugmodus an, App ganz schließen, neu öffnen.
-6. Einem Claude-Chat sagen: „Lies `dashboard-daten/README.md` in der Zentrale und plan meinen Tag.“
+1. **iPad:** über die Wetter-Figur, das Körpermodell und den Rand wischen. Es darf sich nichts bewegen.
+2. **iPhone:** unten auf „Plan“ tippen, einen Block halten und verschieben, dann am Griff unten länger ziehen.
+3. Tagesplan auf dem iPad: Block halten, verschieben, in die Zeile „Morgen“ ziehen, am Rand länger machen.
+4. Mikro oben rechts halten, „Treffen Sonntag 14 Uhr“ sagen, loslassen. Steht es in der Inbox?
+5. Ein To-do abhaken, 10 Sekunden warten. Ist unten der Punkt grün?
+6. Ein To-do nach links wischen, löschen, „Rückgängig“ tippen. Dann einen Block im Tagesplan lange drücken.
+7. Flugmodus an, App ganz schließen, neu öffnen.
+8. Einem Claude-Chat sagen: „Lies `dashboard-daten/README.md` in der Zentrale und plan meinen Tag.“
 
 ## Fehlt / noch nicht sicher
-- **Nur im Emulator getestet** (Chromium, alle Größen, Finger und Stift nachgestellt). Safari auf dem echten iPad noch nicht.
-- **Tagesplan, Wischen:** in der Mitte des Blocks ansetzen. Am Rand ändert Ziehen weiter die Länge. Auf dem iPhone rollt der Plan neben den Blöcken oder über die Stundenleiste.
+- **Nur im Emulator getestet** (Chromium, alle Größen, Finger und Stift nachgestellt). Safari auf dem echten iPad und iPhone noch nicht. Der Gummiband-Effekt selbst lässt sich in Chromium nicht nachstellen, geprüft ist nur, dass sich beim Wischen nichts bewegt.
+- **Tagesplan, Wischen:** in der Mitte des Blocks ansetzen. Am Rand ändert Ziehen weiter die Länge. Auf dem iPhone rollt senkrechtes Wischen über einen Block die Seite, erst Halten hebt ihn an.
 - **Beispieldaten** erkennt die App an eindeutigen Titeln wie „Test“, „Beispielaufgabe 2“ oder dem Testsatz „Treffen Sonntag 14 Uhr“. „Mathe-Test lernen“ bleibt stehen.
 - **Sprache in der Home-Bildschirm-App:** Apple schaltet das je nach iPadOS ab. Dann öffnet sich das Textfeld und das Mikro auf der Tastatur geht immer.
 - **Wetter:** mit nachgestellten Antworten getestet, der echte Dienst (Open-Meteo, kostenlos) war von hier aus gesperrt.
@@ -61,7 +68,7 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - Athlytic-Werte kommen nicht von allein: Screenshot an Claude schicken oder von Hand eintragen.
 
 ## Als Nächstes
-- Rückmeldung vom echten iPad einarbeiten
+- Rückmeldung von iPad und iPhone einarbeiten
 - Später: Kleiderschrank für genauere Anzieh-Tipps
 
 ## Fragen an Ruben
