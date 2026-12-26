@@ -77,13 +77,39 @@ export function ordne({ punkte, kanten }) {
   return { punkte, kanten, seiten: (x1 - x0 || 1) / (y1 - y0 || 1) };
 }
 
+/** Lage im Raum für das 3D-Netz: p.r = [x, y, z], das Ganze etwa im Radius 1. Immer gleich gerechnet. */
+export function raum(netz) {
+  const { punkte, kanten } = netz, n = punkte.length;
+  if (punkte.every(p => p.r)) return netz;
+  const o = punkte.map((_, i) => { const y = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - y * y), w = i * 2.39996, d = 40 + 12 * Math.cbrt(i); return [Math.cos(w) * r * d, y * d, Math.sin(w) * r * d]; });
+  const v = punkte.map(() => [0, 0, 0]), runden = n > 400 ? 90 : n > 200 ? 160 : 300;
+  for (let k = 0; k < runden; k++) {
+    const a = 1 - k / runden;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const p = o[i], q = o[j], x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], f = (punkte[i].gross && punkte[j].gross ? 2600 : 520) * a / (x * x + y * y + z * z + 6), s = v[i], t = v[j];
+      s[0] += x * f; s[1] += y * f; s[2] += z * f; t[0] -= x * f; t[1] -= y * f; t[2] -= z * f;
+    }
+    for (const [i, j] of kanten) {
+      const e = o[i].map((c, m) => o[j][m] - c), d = Math.hypot(...e) || 1, ruhe = punkte[i].gross && punkte[j].gross ? 90 : 34;
+      const f = (d - ruhe) / d * .2 * a / (Math.min(punkte[i].grad, punkte[j].grad) || 1);
+      e.forEach((c, m) => { v[i][m] += c * f; v[j][m] -= c * f; });
+    }
+    for (let i = 0; i < n; i++) for (let m = 0; m < 3; m++) { v[i][m] = (v[i][m] - o[i][m] * .014 * a) * .6; o[i][m] += klemme(v[i][m], -12, 12); }
+  }
+  const mitte = [0, 1, 2].map(m => o.reduce((s, p) => s + p[m], 0) / n), weit = o.map(p => Math.hypot(...p.map((c, m) => c - mitte[m])));
+  const rang = [...weit.keys()].sort((a, b) => weit[a] - weit[b]), ganz = Math.max(...weit) || 1;
+  // Halb nach Abstand, halb nach Rang: füllt die Kugel gleichmäßig, Ausreißer rücken heran
+  rang.forEach((i, k) => { const r = .5 * weit[i] / ganz + .5 * Math.cbrt((k + .5) / n); punkte[i].r = o[i].map((c, m) => (c - mitte[m]) / (weit[i] || 1) * r); });
+  return netz;
+}
+
 /** Alle Notizen laden. Unveränderte kommen aus dem Gerät (nach Blob-Kennung). */
 export async function ladeNetz() {
   const baum = await frage(`/repos/${zentrale()}/git/trees/${encodeURIComponent(zweig())}?recursive=1`);
   const md = baum.tree.filter(d => d.type === 'blob' && /\.md$/i.test(d.path) && !/(^|\/)\./.test(d.path));
   const stelle = 'v2' + md.map(d => d.sha).join() + md.map(d => d.path).join();
   const alt = await notizen.hole('netz').catch(() => null);
-  if (alt?.stelle === stelle) return alt.netz;
+  if (alt?.stelle === stelle) return Object.assign(alt.netz, { stelle });
   const texte = {}, offen = [...md];
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let d; (d = offen.pop());) texte[d.path] = await notiz(d.sha);
@@ -92,9 +118,9 @@ export async function ladeNetz() {
   const sha = Object.fromEntries(md.map(d => [d.path, d.sha]));
   netz.punkte.forEach(p => { p.sha = sha[p.pfad]; });
   await notizen.setze('netz', { stelle, netz }).catch(() => {});
-  return netz;
+  return Object.assign(netz, { stelle });
 }
-export const gemerktesNetz = () => notizen.hole('netz').then(n => n?.netz ?? null).catch(() => null);
+export const gemerktesNetz = () => notizen.hole('netz').then(n => (n?.netz ? Object.assign(n.netz, { stelle: n.stelle }) : null)).catch(() => null);
 
 export async function notiz(sha) {
   const da = await notizen.hole('b:' + sha).catch(() => null);
@@ -168,12 +194,12 @@ export function male(canvas, netz, zeit, sicht = { z: 1, dx: 0, dy: 0 }, opt = {
   return pos;
 }
 
-/** Ruhige Bildschleife (ca. 20 Bilder/s), pausiert im Hintergrund. Rückgabe: stopp() */
-export function schleife(f) {
+/** Bildschleife, pausiert im Hintergrund; abstand = Millisekunden zwischen zwei Bildern. Rückgabe: stopp() */
+export function schleife(f, abstand = 48) {
   let an = true, letzte = 0;
   const g = t => {
     if (!an) return;
-    if (!document.hidden && t - letzte > 48) { letzte = t; f(t); }
+    if (!document.hidden && t - letzte >= abstand) { letzte = t; f(t); }
     requestAnimationFrame(g);
   };
   requestAnimationFrame(g);

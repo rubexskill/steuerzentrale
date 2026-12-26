@@ -4,7 +4,7 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 
 ## Design
 - Dunkles iOS-Design: Hintergrund fast schwarz, Kacheln `#18181A`-artig mit feinem hellem Rand, Radius ca. 22 px, Schrift **Inter** (liegt in `fonts/`), Zahlen mit `tabular-nums`.
-- Farben: Blau `#0A84FF`, Grün `#30D158`, Orange `#FF9F0A`, Lila `#BF5AF2`, Rot `#FF453A`, Hellblau `#64D2FF`, Grau-Text `#8E8E93`.
+- Farben: Blau `#0A84FF`, Grün `#30D158`, Orange `#FF9F0A`, Lila `#BF5AF2`, Rot `#FF453A`, Hellblau `#64D2FF`, Türkis `#5FE3D0` (nur Lernen), Grau-Text `#8E8E93`.
 - Kachel-Überschriften klein, in Großbuchstaben, gesperrt.
 - Links sehen nicht wie Links aus: kein Unterstrich, nur ein grauer Pfeil `›`.
 - Rund, aufgeräumt, Apple-Stil, überall genug Luft. Wenig Text.
@@ -16,7 +16,9 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 - **iPad quer (1366 × 1024 und 1180 × 820)** ist die Hauptansicht: alles ohne Scrollen auf einem Bildschirm, wie der Entwurf.
 - iPad hoch: 2 Spalten. iPhone 15 Pro (393 × 852) hat eine eigene Ansicht: fester Kopf, feste Leiste unten, senkrechter Tagesplan. Nichts abgeschnitten.
 - **Kein Gummiband:** Die Seite selbst rollt nie, beim Wischen bewegt sich nur, was rollen soll (`js/rand.js` und die Regeln oben in `css/app.css`). Neue Rollbereiche dort eintragen.
-- Immer mit Rändern für Notch und Home-Balken testen (`rand` in `tests/hilfen.mjs`).
+- **Ränder:** Höhe und sichere Bereiche nur über `--hoehe`, `--oben` und `--unten` (`js/hoehe.js`), nie direkt `100vh` oder `env(…)`.
+- Immer mit Rändern für Notch und Home-Balken testen (`rand` in `tests/hilfen.mjs`): iPad oben 24 und 32, unten 20.
+- Was ganz zu sehen sein muss, bekommt `data-passend="alle"` (rückt zusammen, statt Zeilen auszublenden).
 
 ## Arbeiten
 - Immer zuerst `git pull`. Nie zwei Agenten gleichzeitig am selben Repo.

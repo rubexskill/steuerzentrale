@@ -1,4 +1,5 @@
 // Start: Kacheln zeichnen, auf Änderungen reagieren, Uhr, Abgleich, Service Worker
+import './hoehe.js';
 import { $, passend } from './hilfe.js';
 import { beiAenderung } from './speicher.js';
 import { tag } from './zeit.js';
@@ -52,7 +53,7 @@ setInterval(() => { if (!document.hidden) { zentrale.lade(); projekte.lade(); } 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { alle(); wetter.lade(); } });
 
 let groesse;
-addEventListener('resize', () => { clearTimeout(groesse); groesse = setTimeout(() => { passend($('#raster')); plan.zuJetzt(); }, 80); });
+for (const n of ['resize', 'masse']) addEventListener(n, () => { clearTimeout(groesse); groesse = setTimeout(() => { passend($('#raster')); plan.zuJetzt(); }, 80); });
 document.fonts?.ready.then(() => passend($('#raster')));
 
 starteSync().then(() => { projekte.lade(); zentrale.lade(); });

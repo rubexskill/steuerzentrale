@@ -107,6 +107,39 @@ test('Kaputte Lösch-Vermerke legen nichts lahm', () => {
   assert.deepEqual(pruefe('todos', { todos: [], geloescht: 'x' }).geloescht, []);
   assert.deepEqual(pruefe('todos', { todos: [], geloescht: [null, 1, {}, { id: 'a' }] }).geloescht, [{ id: 'a' }]);
 });
+test('Lernstand: steigt mit den Lernblöcken', async () => {
+  const { lernstand, themen, schrittUm, blockUm, material, materialText, materialAus, verpasst, schrittInfo } = await import('../js/lernen.js');
+  const b = (id, start, ende, mehr) => ({ id, art: 'lernen', klausur: 'k', datum: '2027-03-01', start, ende, ...mehr }), k = { id: 'k', lernstand: 20, themen: ['A', { titel: 'B' }, '', null] };
+  assert.equal(lernstand({ id: 'k' }, []).prozent, 0); assert.equal(lernstand(k, []).prozent, 20); assert.equal(lernstand({ id: 'k', lernstand: 'x' }, []).prozent, 0);
+  const P = [b('1', '10:00', '11:00', { schritte: [{ thema: 'a', minuten: 15, erledigt: true }, { thema: 'B', minuten: 45 }] }), b('2', '12:00', '13:00', { erledigt: 'x' }), { ...b('3', '14:00', '18:00'), art: undefined }, { ...b('4', '14:00', '18:00'), klausur: 'andere' }];
+  assert.deepEqual([lernstand(k, P).prozent, lernstand(k, P).fertig, lernstand(k, P).gesamt], [70, 1, 2]);
+  assert.deepEqual(themen(k, P).map(t => [t.titel, t.fertig, t.gesamt]), [['A', 1, 1], ['B', 0, 1]]);
+  assert.equal(lernstand(k, P.map(x => ({ ...x, erledigt: 'x' }))).prozent, 100);
+  assert.equal(lernstand(k, [b('1', '08:00', '23:00', { erledigt: 1 }), b('2', '10:00', '10:01')]).prozent, 99, 'nie 100, solange etwas offen ist');
+  assert.equal(schrittUm(P[0], 1, 'jetzt').erledigt, 'jetzt'); assert.equal(schrittUm(P[1], 0).schritte.length, 0);
+  assert.deepEqual(blockUm({ erledigt: 'x', schritte: [{ erledigt: true }] }).schritte, [{ erledigt: false }]);
+  const M = { material: ['Heft', 'https://example.com/a', { titel: 'Blatt', link: 'https://example.com/b' }, { titel: 'Böse', link: 'javascript:1' }, null] };
+  assert.deepEqual(material(M).map(m => m.link), ['', 'https://example.com/a', 'https://example.com/b', '']);
+  assert.deepEqual(material({ material: materialAus(materialText(M)) }), material(M), 'hin und zurück gleich');
+  assert.ok(verpasst(P[0], '2027-03-02', 0)); assert.ok(!verpasst(P[1], '2027-03-02', 0));
+  assert.deepEqual(schrittInfo({ thema: 'T', aufgabe: 'A', minuten: '5' }), { titel: 'A', hinweis: 'T', minuten: 5 }); assert.equal(schrittInfo({ thema: 'T' }).hinweis, '');
+});
+test('Tagesvorlage: Ferien, Schultag, Wochenende, einzelne Tage', async () => {
+  const { vorlageFuer } = await import('../js/vorlage.js');
+  const b = (titel, tage) => ({ start: '09:00', ende: '10:00', titel, tage }), e = { ferien: [{ von: '2027-03-25', bis: '2027-04-03' }], vorlagen: { ferien: { bloecke: [b('F')], notiz: 'x' }, schultag: { bloecke: [b('S'), b('Di', ['Di']), { titel: 'kaputt' }, null] }, geaendert: 'x' } };
+  const an = (t, x = e) => vorlageFuer(t, x).map(v => v.titel);
+  assert.deepEqual([an('2027-03-26'), an('2027-03-10'), an('2027-03-09'), an('2027-03-13')], [['F'], ['S'], ['S', 'Di'], ['F']]);
+  assert.deepEqual(an('2027-03-13', { vorlagen: { ...e.vorlagen, wochenende: { bloecke: [b('W')] } } }), ['W']);
+  for (const kaputt of [undefined, null, [], 'x', { schultag: [] }, { schultag: { bloecke: 'x' } }]) assert.deepEqual(an('2027-03-10', { vorlagen: kaputt }), []);
+});
+test('Netz im Raum: alle Punkte in der Kugel, keine zwei gleich, immer gleich', async () => {
+  const { raum } = await import('../js/netz.js'), t = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`n${i}.md`, `[[n${i % 7}]] [[n${(i * 3) % 11}]]`]));
+  const a = raum(baueNetz(t)).punkte.map(p => p.r), c = raum(baueNetz(t)).punkte.map(p => p.r);
+  assert.deepEqual(a, c); assert.ok(a.every(r => r.every(Number.isFinite) && Math.hypot(...r) <= 1.01));
+  assert.ok([0, 1, 2].every(m => Math.max(...a.map(r => r[m])) - Math.min(...a.map(r => r[m])) > .9), 'wirklich räumlich');
+  assert.ok(a.every((p, i) => a.every((q, j) => i === j || Math.hypot(...p.map((v, m) => v - q[m])) > .01)));
+  assert.equal(raum(baueNetz({ 'a.md': '' })).punkte[0].r.every(Number.isFinite), true);
+});
 test('Netz', { skip: !baueNetz && 'braucht Browser' }, () => {
   const n = ordne(baueNetz({ 'a.md': '[[b]] [[c|x]] [[fehlt]]', 'o/b.md': '[[a#x]]', 'c.md': '[[a]]', 'd.md': '[[A]]' }));
   assert.equal(n.kanten.length, 3);

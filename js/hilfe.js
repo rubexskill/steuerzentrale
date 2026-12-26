@@ -56,13 +56,17 @@ export function zeige(el, inhalt) {
 /**
  * Blendet in Listen mit [data-passend] so viele Zeilen aus, dass nichts abgeschnitten wird.
  * Zeilen mit data-weg (z. B. vergangene Termine) fliegen zuerst raus.
+ * data-passend="alle": Es muss alles zu sehen sein. Die Zeilen rücken in zwei Stufen zusammen, erst danach rollt die Liste.
  */
+const ENGER = ['eng1', 'eng2', 'rollt'];
 export function passend(wurzel) {
   for (const box of $$('[data-passend]', wurzel)) {
     const zeilen = [...box.children];
     zeilen.forEach(z => { z.hidden = false; });
+    box.classList.remove(...ENGER);
     const zuHoch = () => box.scrollHeight > box.clientHeight + 1;
     if (!box.clientHeight || !zuHoch()) continue;
+    if (box.dataset.passend === 'alle') { for (const k of ENGER) if (zuHoch()) box.classList.add(k); continue; }
     const reihenfolge = [
       ...zeilen.filter(z => 'weg' in z.dataset),
       ...zeilen.filter(z => !('weg' in z.dataset)).reverse(),

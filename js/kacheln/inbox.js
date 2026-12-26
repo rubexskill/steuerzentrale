@@ -4,12 +4,14 @@ import { hole, speichere, aendere, entferne } from '../speicher.js';
 import { aktionen, schluckeKlick } from '../akt.js';
 import { blatt, formular, meldung } from '../blatt.js';
 import { arten, loesche, zeile } from '../eintraege.js';
+import { klausurBlatt } from '../klausur.js';
 import { wannWar } from '../zeit.js';
 import { kannSprache, hoereZu } from '../sprache.js';
 
 export const dateien = ['inbox'];
-export const ETIKETTEN = { idee: 'IDEE', termin: 'TERMIN', todo: 'TO-DO' };
-const klasse = e => 'e-' + (e in ETIKETTEN ? e : 'idee');
+// „lernplan“ entsteht nur über den Knopf in der Klausur-Ansicht, dort steht auch die Klausur dabei.
+export const ETIKETTEN = { idee: 'IDEE', termin: 'TERMIN', todo: 'TO-DO', lernplan: 'LERNPLAN' };
+const WAHL = ['idee', 'termin', 'todo'], klasse = e => 'e-' + (e in ETIKETTEN ? e : 'idee');
 
 const TAGNAMEN = '(?:mo|di|mi|do|fr|sa|so)(?:ntag|enstag|ttwoch|nnerstag|eitag|mstag|nntag)';
 const UHRZEIT = /\b\d{1,2}(?::\d{2}|\.\d{2})?\s*uhr\b|\b\d{1,2}:\d{2}\b|\bum (?:\d{1,2}|halb \S+|viertel (?:vor|nach) \S+|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)\b/i;
@@ -46,19 +48,20 @@ export function merke(text) {
 }
 
 aktionen.etikett = el => {
-  const e = hole('inbox').eintraege.find(x => x.id === el.dataset.id), k = Object.keys(ETIKETTEN);
-  if (e) aendere('inbox', 'eintraege', e.id, { art: k[(k.indexOf(e.art) + 1) % k.length] });
+  const e = hole('inbox').eintraege.find(x => x.id === el.dataset.id);
+  if (e?.art === 'lernplan') return klausurBlatt(e.klausur);
+  if (e) aendere('inbox', 'eintraege', e.id, { art: WAHL[(WAHL.indexOf(e.art) + 1) % WAHL.length] });
 };
 arten.inbox = {
   datei: 'inbox', feld: 'eintraege', name: 'Inbox', titel: e => e.text,
-  bearbeite: e => formular({
+  bearbeite: e => (e.art === 'lernplan' ? klausurBlatt(e.klausur) : formular({
     titel: 'Eintrag',
     felder: [{ name: 'text', text: 'Text', art: 'lang' }, { name: 'art', text: 'Etikett', art: 'wahl', optionen: [['idee', 'Idee'], ['termin', 'Termin'], ['todo', 'To-do']] }],
-    werte: { ...e, art: e.art in ETIKETTEN ? e.art : 'idee' },
+    werte: { ...e, art: WAHL.includes(e.art) ? e.art : 'idee' },
     speichern: w => (w.text ? void speichere('inbox', 'eintraege', { ...e, ...w }) : 'Das Feld ist leer.'),
     loeschen: () => loesche([['inbox', e.id]]),
-  }),
-  mehr: e => (istNeu(e) ? [{ text: 'Direkt zu den To-dos (heute)', tu: () => { speichere('todos', 'todos', { titel: e.text, wann: 'heute', erledigt: null }); aendere('inbox', 'eintraege', e.id, { status: 'erledigt' }); meldung('Steht jetzt bei den To-dos'); } }] : []),
+  })),
+  mehr: e => (istNeu(e) && e.art !== 'lernplan' ? [{ text: 'Direkt zu den To-dos (heute)', tu: () => { speichere('todos', 'todos', { titel: e.text, wann: 'heute', erledigt: null }); aendere('inbox', 'eintraege', e.id, { status: 'erledigt' }); meldung('Steht jetzt bei den To-dos'); } }] : []),
 };
 
 // ── Schnell-Eingabe zum Tippen/Diktieren ─────────────────

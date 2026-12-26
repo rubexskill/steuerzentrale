@@ -1,5 +1,5 @@
 // Gemeinsam für alle Einträge: langes Drücken = Menü, Löschen mit „Rückgängig“, Beispieldaten finden.
-// Jede Kachel meldet ihre Art hier an: arten.todo = { datei, feld, titel(e), bearbeite(e), mehr?(e) → [{ text, tu }] }
+// Jede Kachel meldet ihre Art hier an: arten.todo = { datei, feld, titel(e), bearbeite(e), mehr?(e) → [{ text, tu }], wieder?(alteId, neueId) }
 import { html } from './hilfe.js';
 import { hole, entferne } from './speicher.js';
 import { gehalten } from './akt.js';
@@ -14,7 +14,10 @@ export const zeile = (art, id, wischen = true) => html`data-halten="eintrag" dat
 const FUENF = 5000;
 /** liste: [[art, id], …] – alles auf einmal weg, ein „Rückgängig“ holt alles zurück. */
 export function loesche(liste) {
-  const zurueck = liste.map(([art, id]) => entferne(arten[art].datei, arten[art].feld, id)).filter(Boolean);
+  const zurueck = liste.map(([art, id]) => {
+    const f = entferne(arten[art].datei, arten[art].feld, id);
+    return f && (() => { const neu = f(); arten[art].wieder?.(id, neu.id); });
+  }).filter(Boolean);
   if (!zurueck.length) return;
   meldung(zurueck.length > 1 ? `${zurueck.length} gelöscht` : 'Gelöscht', { text: 'Rückgängig', tu: () => zurueck.reverse().forEach(f => f()) }, FUENF);
 }

@@ -7,6 +7,7 @@ export const FARBEN = {
   rot: { f: '#FF453A', t: '#fff', name: 'Rot' },
   hellblau: { f: '#64D2FF', t: '#00283A', name: 'Hellblau' },
   gelb: { f: '#FFD60A', t: '#1C1C1E', name: 'Gelb' },
+  tuerkis: { f: '#5FE3D0', t: '#04302A', name: 'Türkis' },
   indigo: { f: '#5E5CE6', t: '#F5F5F7', name: 'Indigo' },
   grau: { f: 'rgba(255,255,255,0.16)', t: '#F5F5F7', name: 'Grau', punkt: '#8E8E93' },
   frei: { f: 'rgba(255,255,255,0.10)', t: '#F5F5F7', name: 'Frei', punkt: '#636366' },
@@ -24,5 +25,7 @@ export function flaeche(name) {
   if (HEX.test(name ?? '')) return { f: name, t: hell(name) ? '#1C1C1E' : '#fff', name };
   return FARBEN.blau;
 }
+/** Lernblöcke haben ihre eigene Farbe, solange keine andere eingetragen ist. */
+export const blockFarbe = b => b.farbe || (b.art === 'lernen' ? 'tuerkis' : '');
 /** Kräftige Farbe für Punkte und Striche. */
 export const punkt = name => { const f = flaeche(name); return f.punkt ?? f.f; };

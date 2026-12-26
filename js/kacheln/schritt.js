@@ -4,6 +4,7 @@ import { hole, aendere, geraet } from '../speicher.js';
 import { tag, plusTage, inMinuten, jetztMinuten, kurzZeit, dauerText } from '../zeit.js';
 import { aktionen } from '../akt.js';
 import { meldung } from '../blatt.js';
+import { schrittInfo } from '../lernen.js';
 
 export const dateien = ['plan', 'todos'];
 
@@ -19,7 +20,7 @@ export function dran(bloecke, heute, min) {
 export function teil(block) {
   const alle = Array.isArray(block.schritte) ? block.schritte : [];
   const i = alle.findIndex(s => !s.erledigt);
-  return i < 0 ? null : { ...alle[i], nr: i + 1, von: alle.length };
+  return i < 0 ? null : { ...alle[i], ...schrittInfo(alle[i]), nr: i + 1, von: alle.length };
 }
 
 // "Was Kleineres" gilt nur auf diesem Gerät und nur für heute

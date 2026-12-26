@@ -1,12 +1,14 @@
-// Schule: Hausaufgaben (antippen = Whiteboard), Klausuren mit Countdown, Lehrer-Link
+// Schule: Hausaufgaben (antippen = Whiteboard), Klausuren mit Countdown und Lernstand, Lehrer-Link
 import { html, zeige, $, PFEIL, ICON, sichererLink, vibriere } from '../hilfe.js';
 import { hole, aendere, speichere, setze } from '../speicher.js';
 import { tag, tageBis, frist, istTag, kurzesDatum } from '../zeit.js';
 import { aktionen } from '../akt.js';
 import { blatt, formular } from '../blatt.js';
 import { arten, loesche, zeile } from '../eintraege.js';
+import { lernstand } from '../lernen.js';
+import { klausurBlatt, klausurForm, haengeUm } from '../klausur.js';
 
-export const dateien = ['schule'];
+export const dateien = ['schule', 'plan'];
 
 const offene = heute => hole('schule').hausaufgaben
   .filter(h => !h.erledigt || tag(new Date(h.erledigt)) === heute)
@@ -17,7 +19,7 @@ const text = h => [h.fach, h.aufgabe].filter(Boolean).join(': ');
 
 export function zeichne() {
   const heute = tag(), H = offene(heute), K = kommende(heute), { lehrer } = hole('schule');
-  const l = sichererLink(lehrer.link);
+  const l = sichererLink(lehrer.link), { bloecke } = hole('plan');
   zeige($('#schule'), html`<div class="kopfzeile"><button class="titel gross" data-akt="schuleListe">Schule</button>
     ${l ? html`<a class="lehrer gross" href="${l}" target="_blank" rel="noopener">Lehrer fragen →</a>` : html`<button class="lehrer gross" data-akt="lehrer">Lehrer fragen →</button>`}</div>
     <p class="ueber eine">Hausaufgaben · antippen = Whiteboard</p>
@@ -30,7 +32,7 @@ export function zeichne() {
     }) : html`<button class="aufgabe leer" data-akt="aufgabeNeu">Nichts auf. Antippen zum Eintragen.</button>`}
     ${K.length ? html`<p class="ueber k">Klausuren</p>` : ''}${K.map(k => {
       const n = tageBis(k.datum, heute);
-      return html`<button class="klausur" data-akt="klausur" ${zeile('klausur', k.id)}><span class="chip ${n < 10 ? 'bald' : ''}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} T.`}</span><span class="eine" style="flex:1">${k.fach}</span><span class="bis">${k.lernplan ? 'Lernplan läuft' : kurzesDatum(k.datum)}</span></button>`;
+      return html`<button class="klausur" data-akt="klausur" ${zeile('klausur', k.id)}><span class="chip ${n < 10 ? 'bald' : ''}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} T.`} · ${lernstand(k, bloecke).prozent} %</span><span class="eine" style="flex:1">${k.fach}</span><span class="bis">${kurzesDatum(k.datum)}</span></button>`;
     })}</div>`);
 }
 
@@ -56,25 +58,12 @@ function aufgabeForm(h = {}) {
     loeschen: neu ? null : () => loesche([['aufgabe', h.id]]),
   });
 }
-function klausurForm(k = {}) {
-  const neu = !k.id;
-  formular({
-    titel: neu ? 'Neue Klausur' : 'Klausur',
-    felder: [[{ name: 'fach', text: 'Fach' }, { name: 'datum', text: 'Wann?', art: 'date' }], { name: 'lernplan', text: 'Lernplan', art: 'wahl', optionen: [['ja', 'Läuft'], ['', 'Noch nicht']] }, { name: 'notiz', text: 'Themen', art: 'lang' }],
-    werte: { ...k, lernplan: k.lernplan ? 'ja' : '' },
-    speichern(w) {
-      if (!w.fach || !istTag(w.datum)) return 'Fach und Datum fehlen noch.';
-      speichere('schule', 'klausuren', { ...k, ...w, lernplan: w.lernplan === 'ja' });
-    },
-    loeschen: neu ? null : () => loesche([['klausur', k.id]]),
-  });
-}
 const finde = (art, id) => hole('schule')[art].find(x => x.id === id);
 arten.aufgabe = { datei: 'schule', feld: 'hausaufgaben', name: 'Hausaufgabe', titel: text, bearbeite: aufgabeForm };
-arten.klausur = { datei: 'schule', feld: 'klausuren', name: 'Klausur', titel: k => k.fach, bearbeite: klausurForm };
+arten.klausur = { datei: 'schule', feld: 'klausuren', name: 'Klausur', titel: k => k.fach, bearbeite: klausurForm, wieder: haengeUm };
 aktionen.aufgabe = el => aufgabeForm(finde('hausaufgaben', el.dataset.id));
 aktionen.aufgabeNeu = () => aufgabeForm();
-aktionen.klausur = el => klausurForm(finde('klausuren', el.dataset.id));
+aktionen.klausur = el => klausurBlatt(el.dataset.id);
 aktionen.lehrer = () => formular({
   titel: 'Schul-Links',
   oben: html`<p class="hinweis">„Lehrer fragen“ öffnet den ersten Link, eine Hausaufgabe den zweiten (falls sie keinen eigenen hat).</p>`,
@@ -88,9 +77,9 @@ aktionen.lehrer = () => formular({
 
 aktionen.schuleListe = () => {
   const b = blatt({
-    titel: 'Schule', dateien: ['schule'],
+    titel: 'Schule', dateien: ['schule', 'plan'],
     inhalt: () => { const heute = tag(); return html`<h3>Hausaufgaben</h3>${offene(heute).length ? html`<div class="gruppe">${offene(heute).map(h => html`<button class="gzl" data-h="${h.id}" ${zeile('aufgabe', h.id)}><span class="links">${text(h)}</span><small>${frist(h.bis, heute)}</small></button>`)}</div>` : html`<p class="hinweis">Nichts auf.</p>`}
-      <h3>Klausuren</h3>${kommende(heute).length ? html`<div class="gruppe">${kommende(heute).map(k => html`<button class="gzl" data-k="${k.id}" ${zeile('klausur', k.id)}><span class="links">${k.fach}<small>${k.notiz}</small></span><small>${kurzesDatum(k.datum)}</small></button>`)}</div>` : html`<p class="hinweis">Keine eingetragen.</p>`}
+      <h3>Klausuren</h3>${kommende(heute).length ? html`<div class="gruppe">${kommende(heute).map(k => html`<button class="gzl" data-k="${k.id}" ${zeile('klausur', k.id)}><span class="links">${k.fach}<small>${kurzesDatum(k.datum)}</small></span><small>${lernstand(k, hole('plan').bloecke).prozent} %</small></button>`)}</div>` : html`<p class="hinweis">Keine eingetragen.</p>`}
       <div class="knoepfe"><button class="knopf blau" data-h="">Hausaufgabe</button><button class="knopf zweit" data-k="">Klausur</button><button class="knopf zweit" data-links>Links</button></div>`; },
   });
   b.el.addEventListener('click', e => {
@@ -99,6 +88,7 @@ aktionen.schuleListe = () => {
     b.zu();
     if ('links' in k.dataset) aktionen.lehrer();
     else if ('h' in k.dataset) aufgabeForm(k.dataset.h ? finde('hausaufgaben', k.dataset.h) : {});
-    else klausurForm(k.dataset.k ? finde('klausuren', k.dataset.k) : {});
+    else if (k.dataset.k) klausurBlatt(k.dataset.k);
+    else klausurForm();
   });
 };

@@ -1,10 +1,10 @@
 // Service Worker: App startet offline. Version immer zusammen mit js/version.js hochzählen.
-const VERSION = 3;
+const VERSION = 4;
 const CACHE = `steuerzentrale-v${VERSION}`;
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'fonts/inter.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['akt', 'anziehen', 'app', 'blatt', 'einstellungen', 'eintraege', 'farben', 'figur', 'github', 'hilfe', 'koerper', 'koerper-pfade', 'leiste', 'mischen', 'netz', 'rand', 'speicher', 'sprache', 'sync', 'version', 'wischen', 'woche', 'zeit'].map(n => `js/${n}.js`),
+  ...['akt', 'anziehen', 'app', 'blatt', 'einstellungen', 'eintraege', 'farben', 'figur', 'github', 'hilfe', 'hoehe', 'klausur', 'koerper', 'koerper-pfade', 'leiste', 'lernen', 'mischen', 'netz', 'netz3d', 'rand', 'speicher', 'sprache', 'sync', 'version', 'vorlage', 'wischen', 'woche', 'zeit'].map(n => `js/${n}.js`),
   ...['gewohnheiten', 'gym', 'inbox', 'kopf', 'plan', 'projekte', 'schritt', 'schule', 'termine', 'todos', 'wetter', 'zentrale'].map(n => `js/kacheln/${n}.js`),
 ];
 

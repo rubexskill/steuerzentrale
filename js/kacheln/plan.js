@@ -3,13 +3,16 @@
 import { html, roh, zeige, $, $$, klemme, vibriere, schmal } from '../hilfe.js';
 import { hole, speichere, aendere } from '../speicher.js';
 import { tag, plusTage, inMinuten, alsZeit, kurzZeit, jetztMinuten, uhr, istTag, TAGE_LANG, datumVon } from '../zeit.js';
-import { flaeche } from '../farben.js';
+import { flaeche, blockFarbe } from '../farben.js';
 import { aktionen, schluckeKlick } from '../akt.js';
 import { formular } from '../blatt.js';
 import { arten, loesche, eintragMenue } from '../eintraege.js';
 import { blockWischen, schliesstNur } from '../wischen.js';
+import { schrittInfo, blockUm } from '../lernen.js';
+import { klausurBlatt, oeffneBlock } from '../klausur.js';
+import { vorlageFuer } from '../vorlage.js';
 
-export const dateien = ['plan'];
+export const dateien = ['plan', 'einstellungen'];
 export const VON = 8 * 60, BIS = 23 * 60, RASTER = 15;
 const SPANNE = BIS - VON;
 const HALTEN_MS = 300, MENUE_MS = 450;   // halten hebt an; weiter stillhalten öffnet das Menü
@@ -51,23 +54,58 @@ const rollbox = () => (schmal.matches ? $('#raster') : $('.prollen', feld));
 const rollt = () => (schmal.matches ? rollbox().scrollTop : rollbox().scrollLeft);
 const rolleUm = v => { if (schmal.matches) rollbox().scrollTop += v; else rollbox().scrollLeft += v; };
 
+/**
+ * Zeile auf dem iPad: Passt ein Name nicht in sein kurzes Feld, steht er daneben, wo der Plan frei ist.
+ * Gerechnet wird in Minuten: 1 Stunde ist rund 5 rem breit, ein Buchstabe braucht je nach Schrift 4 bis 5,5 Minuten.
+ * Ergebnis je Eintrag: name = { wo: 'innen' | 'rechts' | 'links' | '', platz }.
+ */
+export function benenne(liste, vorlagen) {
+  const belegt = liste.map(x => [x.a, x.e]);
+  const daneben = (x, braucht) => {
+    const rechts = Math.min(BIS, ...belegt.filter(([a]) => a >= x.e).map(([a]) => a)) - x.e, links = x.a - Math.max(VON, ...belegt.filter(([, e]) => e <= x.a).map(([, e]) => e));
+    const wo = rechts >= braucht ? 'rechts' : links >= braucht ? 'links' : rechts >= 60 ? 'rechts' : links >= 60 ? 'links' : '';
+    const platz = wo === 'rechts' ? rechts : links, nimmt = Math.min(platz, braucht);
+    if (wo) belegt.push(wo === 'rechts' ? [x.e, x.e + nimmt] : [x.a - nimmt, x.a]);
+    return { wo, platz };
+  };
+  for (const x of liste) {
+    const min = x.e - x.a, braucht = String(x.b.titel ?? '').length * 5.4 + 8;
+    x.name = min > 30 || x.spuren > 1 || braucht <= min ? { wo: 'innen' } : daneben(x, braucht);
+    if (!x.name.wo && min >= 30) x.name = { wo: 'innen' };
+  }
+  const frei = vorlagen.map(v => !belegt.some(([a, e]) => a < v.e && e > v.a));
+  vorlagen.forEach(v => belegt.push([v.a, v.e]));
+  vorlagen.forEach((v, i) => {
+    const min = v.e - v.a, wort = Math.max(0, ...v.titel.split(/[\s-]+/).map(w => w.length));
+    v.name = !frei[i] ? { wo: '' } : min >= 30 && wort * 4 + 9 <= min ? { wo: 'innen' } : daneben(v, v.titel.length * 5 + 8);
+  });
+  return { liste, vorlagen };
+}
+const neben = (n, titel, min) => html`<b class="neben-${n.wo}" style="max-width:${Math.floor(n.platz / min * 100)}%">${titel}</b>`;
+
+/** Feste Zeiten aus der Tagesvorlage, schwach hinter den Blöcken. Der Name steht nur da, wo nichts darüber liegt. */
+const vorlagen = t => vorlageFuer(t, hole('einstellungen')).filter(v => v.e > VON && v.a < BIS).map(v => ({ ...v, a: Math.max(v.a, VON), e: Math.min(v.e, BIS) }));
+const vorlage = v => html`<span class="vorlage" style="${lage(v.a, v.e)}">${v.name.wo === 'innen' ? v.titel : v.name.wo ? neben(v.name, v.titel, v.e - v.a) : ''}</span>`;
+const vorlageHoch = l => v => html`<span class="vorlage ${v.e - v.a < 30 ? 'kurz' : ''}" style="${lageHoch(v.a, v.e)}">${l.some(x => x.a < v.e && x.e > v.a) ? '' : v.titel}</span>`;
+const zeileVon = (t, bloecke) => { const { liste, vorlagen: V } = benenne(anordnen(bloecke, t), vorlagen(t)); return html`${V.map(vorlage)}${liste.map(block)}`; };
+
 /** iPhone: Block in der senkrechten Zeitleiste */
 const lageHoch = (a, e) => `top:calc(${pct(klemme(a, VON, BIS) - VON)} + 1px);height:calc(${pct(klemme(e, VON, BIS) - klemme(a, VON, BIS))} - 2px)`;
 function blockHoch({ b, a, e, spur, spuren }) {
-  const f = flaeche(b.farbe), min = klemme(e, VON, BIS) - klemme(a, VON, BIS);
+  const f = flaeche(blockFarbe(b)), min = klemme(e, VON, BIS) - klemme(a, VON, BIS);
   const breite = `;left:calc(100% * ${spur} / ${spuren});width:calc(100% / ${spuren} - 2px)`;
   const klasse = ['block', 'hoch', spuren > 1 && 'lane', min < 45 && 'eng', min < 30 && 'mini', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
   const zeit = min >= 45 || (min >= 30 && spuren < 2) ? html`<small>${spanne(a, e)}</small>` : '';
   return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lageHoch(a, e)}${roh(breite)};background:${f.f};color:${f.t}"><b>${b.titel}</b>${zeit}<span class="griff u" data-griff="r"></span></div>`;
 }
 
-function block({ b, a, e, spur, spuren }) {
-  const f = flaeche(b.farbe), min = klemme(e, VON, BIS) - klemme(a, VON, BIS);
+function block({ b, a, e, spur, spuren, name }) {
+  const f = flaeche(blockFarbe(b)), min = klemme(e, VON, BIS) - klemme(a, VON, BIS);
   const hoehe = spuren > 1 ? `;top:calc(3px + (100% - 6px) * ${spur} / ${spuren});bottom:auto;height:calc((100% - 6px) / ${spuren} - 1px)` : '';
   const klasse = ['block', spuren > 1 && 'lane', min < 60 && 'eng', min < 35 && 'mini', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
   // Kurze Blöcke zeigen nur, was wirklich hineinpasst – nie halbe Zeiten.
-  const zeit = min >= 60 ? spanne(a, e) : min >= 30 ? kurzZeit(alsZeit(a)) : '';
-  return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lage(a, e)}${roh(hoehe)};background:${f.f};color:${f.t}"><b>${b.titel}</b>${zeit ? html`<small>${zeit}</small>` : ''}<span class="griff l" data-griff="l"></span><span class="griff r" data-griff="r"></span></div>`;
+  const zeit = min >= 60 ? spanne(a, e) : min >= 30 && name.wo === 'innen' ? kurzZeit(alsZeit(a)) : '';
+  return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lage(a, e)}${roh(hoehe)};background:${f.f};color:${f.t}">${name.wo === 'innen' ? html`<b>${b.titel}</b>` : name.wo ? neben(name, b.titel, min) : ''}${zeit ? html`<small>${zeit}</small>` : ''}<span class="griff l" data-griff="l"></span><span class="griff r" data-griff="r"></span></div>`;
 }
 
 const zeilenName = t => {
@@ -87,7 +125,7 @@ export function zeichne() {
     <div class="prollen"><div class="pfeld">
       <div class="pstunden" aria-hidden="true">${stunden.slice(0, -1).map(i => html`<span style="left:${pct(i * 60)}">${i + VON / 60}:00</span>`)}</div>
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="left:${pct(i * 60)}"></i>${i * 60 < SPANNE ? html`<i class="halb" style="left:${pct(i * 60 + 30)}"></i>` : ''}`)}</div>
-      ${tage.map(t => html`<div class="pzeile"><b>${zeilenName(t)}</b><div class="pspur" data-tag="${t}">${anordnen(bloecke, t).map(block)}</div></div>`)}
+      ${tage.map(t => html`<div class="pzeile"><b>${zeilenName(t)}</b><div class="pspur" data-tag="${t}">${zeileVon(t, bloecke)}</div></div>`)}
       <span class="jetzt" hidden></span>
     </div></div>`);
   if (neu && rollen != null) $('.prollen', el).scrollLeft = rollen;
@@ -100,7 +138,7 @@ function zeichneHoch(bloecke) {
     <div class="reiter"><button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
     <div class="pfeld hoch">
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="top:${pct(i * 60)}"><span>${i + VON / 60}:00</span></i>`)}</div>
-      <div class="pspur" data-tag="${t}">${l.map(blockHoch)}</div>
+      <div class="pspur" data-tag="${t}">${vorlagen(t).map(vorlageHoch(l))}${l.map(blockHoch)}</div>
       <span class="jetzt" hidden><b></b></span>
     </div>${l.length ? '' : html`<p class="pleer leer">Noch nichts geplant. Tipp auf eine Uhrzeit.</p>`}`);
   jetztLinie();
@@ -291,7 +329,7 @@ function ende(e, abbruch) {
     if (z.art === 'tippen') return neuAn(z);
     waehle(null);
     schluckeKlick();
-    return blockForm(z.b);
+    return oeffneBlock(z.b);
   }
   gezogen = false;
   z.blase.remove();
@@ -324,7 +362,7 @@ document.addEventListener('pointerdown', e => { if (gewaehlt && !e.target.closes
 feld.addEventListener('keydown', e => {
   const id = e.target.dataset?.block, b = id && hole('plan').bloecke.find(x => x.id === id);
   if (!b) return;
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return blockForm(b); }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return oeffneBlock(b); }
   const r = (schmal.matches ? { ArrowUp: -RASTER, ArrowDown: RASTER } : { ArrowLeft: -RASTER, ArrowRight: RASTER })[e.key];
   if (!r) return;
   e.preventDefault();
@@ -358,18 +396,22 @@ aktionen.blockNeu = () => {
   freierBlock(tag(), Math.max(VON, Math.ceil(m / RASTER) * RASTER));
 };
 
-const schritteText = l => (l ?? []).map(s => (s.erledigt ? '✓ ' : '') + s.titel + (s.minuten ? ` (${s.minuten})` : '')).join('\n');
+const schritteText = l => (l ?? []).map(s => (s.erledigt ? '✓ ' : '') + schrittInfo(s).titel + (s.minuten ? ` (${s.minuten})` : '')).join('\n');
 export function schritteAus(text, alt = []) {
   return text.split('\n').map(z => z.trim()).filter(Boolean).map(z => {
     const erledigt = z.startsWith('✓'), m = /^(.*?)(?:\s*\((\d+)\s*(?:min\.?)?\))?$/i.exec(z.replace(/^✓\s*/, ''));
-    const hinweis = alt.find(s => s.titel === m[1])?.hinweis;
-    return { titel: m[1], ...(m[2] && { minuten: +m[2] }), ...(hinweis && { hinweis }), ...(erledigt && { erledigt: true }) };
+    // Was im Textfeld nicht steht (Hinweis, Thema, Aufgabe), bleibt am Schritt mit demselben Namen hängen.
+    const { minuten: _, erledigt: __, ...rest } = alt.find(s => schrittInfo(s).titel === m[1]) ?? { titel: m[1] };
+    return { ...rest, ...(m[2] && { minuten: +m[2] }), ...(erledigt && { erledigt: true }) };
   });
 }
 
 arten.block = { datei: 'plan', feld: 'bloecke', name: 'Block', titel: b => b.titel, bearbeite: blockForm,
   // Auf dem iPhone ist nur ein Tag zu sehen, dort geht der Tageswechsel über das Menü.
-  mehr: b => { const n = b.datum === tag() ? 1 : 0; return schmal.matches ? [{ text: n ? 'Auf morgen verschieben' : 'Auf heute verschieben', tu: () => aendere('plan', 'bloecke', b.id, { datum: plusTage(tag(), n) }) }] : []; } };
+  mehr: b => { const n = b.datum === tag() ? 1 : 0; return [
+    { text: b.erledigt ? 'Wieder offen' : 'Erledigt ✓', tu: () => aendere('plan', 'bloecke', b.id, blockUm(b)) },
+    ...(b.art === 'lernen' && hole('schule').klausuren.some(k => k.id === b.klausur) ? [{ text: 'Zur Klausur', tu: () => klausurBlatt(b.klausur) }] : []),
+    ...(schmal.matches ? [{ text: n ? 'Auf morgen verschieben' : 'Auf heute verschieben', tu: () => aendere('plan', 'bloecke', b.id, { datum: plusTage(tag(), n) }) }] : [])]; } };
 export function blockForm(b) {
   const neu = !b.id;
   formular({
@@ -382,8 +424,8 @@ export function blockForm(b) {
       { name: 'schritte', text: 'Schritte (einer pro Zeile, Minuten in Klammern)', art: 'lang', zeilen: 3, platz: 'Heft rausholen (5)\nAufgabe 1 (20)' },
       { name: 'notiz', text: 'Notiz', art: 'lang', zeilen: 2 },
     ],
-    werte: { ...b, schritte: schritteText(b.schritte) },
-    extra: neu ? [] : [{ text: b.erledigt ? 'Wieder offen' : 'Erledigt ✓', tu: () => aendere('plan', 'bloecke', b.id, { erledigt: b.erledigt ? null : new Date().toISOString(), begonnen: null }) }],
+    werte: { ...b, farbe: blockFarbe(b), schritte: schritteText(b.schritte) },
+    extra: neu ? [] : [{ text: b.erledigt ? 'Wieder offen' : 'Erledigt ✓', tu: () => aendere('plan', 'bloecke', b.id, blockUm(b)) }],
     speichern(w) {
       const [a, e] = [inMinuten(w.start), inMinuten(w.ende)];
       if (!w.titel) return 'Wie heißt der Block?';

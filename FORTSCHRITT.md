@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 3, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 4, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -34,7 +34,16 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
-- **Neu in Version 3 – kein Gummiband, eigene iPhone-Ansicht:**
+- **Neu in Version 4 – iPad-Layout, 3D-Netz, Lernen planen, Tagesvorlagen:**
+  - **Oben und unten:** Kopf liegt mit Luft unter der Statusleiste, die Kacheln gehen bis knapp über den Home-Balken, die Zeile „Abgeglichen · Einstellungen · Version“ steht klein darunter. Vermutliche Ursache: iOS meldet Apps vom Home-Bildschirm eine zu kurze Fensterhöhe. `js/hoehe.js` gleicht das aus.
+  - **Gewohnheiten:** Bis 6 passen ganz in die Kachel (sie rücken zusammen), ab 7 rollt die Liste.
+  - **Wetter:** „morgen ab 11 Uhr Regen“ steht ganz da, „morgen“ klein davor.
+  - **Zentrale-Netz in 3D:** dreht sich selbst, ein Finger dreht, zwei Finger zoomen. In groß mit Namen, Antippen zeigt Dateiname und Inhalt. Ohne WebGL bleibt das flache Netz.
+  - **Klausur antippen:** Lernstand, Countdown, Lernblöcke zum Abhaken, Themen, Material. „Lernplan erstellen“ legt einen Auftrag in die Inbox, Claude schreibt die Blöcke. In der Schule-Kachel steht „in 23 T. · 30 %“.
+  - **Lernblöcke** sind türkis im Tagesplan, lassen sich verschieben und Schritt für Schritt abhaken. Der Lernstand steigt mit.
+  - **Tagesvorlagen** (Ferien, Schultag) liegen schwach gestreift hinter dem Tagesplan. Claude füllt sie.
+  - **Kurze Einträge** im Tagesplan (15 Minuten): Der Name steht daneben, wenn dort Platz ist. Sonst bleibt das Feld leer, Antippen zeigt ihn.
+- **Version 3 – kein Gummiband, eigene iPhone-Ansicht:**
   - Auf dem iPad quer rollt die Seite gar nicht mehr. Sonst rollt nur der Inhalt, am Rand ist Schluss. Bilder lassen sich nicht ziehen, Text nur in Eingabefeldern markieren.
   - Gefunden: Mit dem Home-Balken war die Wetter-Figur höher als ihre Kachel und die Zeile „Einstellungen“ lag auf den Kacheln. Beides behoben, die Layout-Tests rechnen jetzt mit Notch und Home-Balken.
   - iPhone: Kopf mit zwei Ringen und Mikro bleibt oben, Leiste mit Heute, Plan, Inbox und Mehr bleibt unten.
@@ -48,6 +57,14 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - `werkzeuge/melden.mjs`: Claude Code trägt Limits und „baut gerade“ selbst ein (Anleitung in `werkzeuge/README.md`)
 
 ## Als Erstes testen (auf dem echten iPad)
+**Neu in Version 4** (App einmal ganz schließen und neu öffnen, unten muss „Version 4“ stehen)
+1. Ist die Datumszeile oben gut lesbar und unten kein leerer Streifen mehr? Wenn nicht: Einstellungen öffnen und die kleine Zeile mit den Maßen an Claude schicken.
+2. Netz in der Zentrale-Kachel mit dem Finger drehen. Die Seite darf sich nicht bewegen. Dann antippen, mit zwei Fingern zoomen, einen Punkt antippen.
+3. Bei „Schule“ eine Klausur antippen → „Bearbeiten“ → Themen eintragen → „Lernplan erstellen“.
+4. Einem Claude-Chat mit Zugriff auf die Zentrale sagen: „Hol meine Inbox ab und erstell den Lernplan.“ Danach stehen die Blöcke im Tagesplan.
+5. Einen Lernblock antippen und einen Schritt abhaken. Steigt der Lernstand?
+
+**Weiterhin**
 1. **iPad:** über die Wetter-Figur, das Körpermodell und den Rand wischen. Es darf sich nichts bewegen.
 2. **iPhone:** unten auf „Plan“ tippen, einen Block halten und verschieben, dann am Griff unten länger ziehen.
 3. Tagesplan auf dem iPad: Block halten, verschieben, in die Zeile „Morgen“ ziehen, am Rand länger machen.
@@ -59,6 +76,9 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 
 ## Fehlt / noch nicht sicher
 - **Nur im Emulator getestet** (Chromium, alle Größen, Finger und Stift nachgestellt). Safari auf dem echten iPad und iPhone noch nicht. Der Gummiband-Effekt selbst lässt sich in Chromium nicht nachstellen, geprüft ist nur, dass sich beim Wischen nichts bewegt.
+- **iPad-Höhe:** Die zu kurze Fensterhöhe ist nachgestellt und behoben. Ob es auf dem echten Gerät genau diese Ursache ist, zeigt erst Test 1.
+- **3D-Netz:** Die Bedienung ist im Emulator geprüft. Wie flüssig es auf iPhone und iPad läuft, zeigt erst das Gerät.
+- **Lernplan kommt nicht von allein:** Der Knopf legt nur den Auftrag ab. Du musst einem Claude-Chat sagen, dass er ihn abholen soll.
 - **Tagesplan, Wischen:** in der Mitte des Blocks ansetzen. Am Rand ändert Ziehen weiter die Länge. Auf dem iPhone rollt senkrechtes Wischen über einen Block die Seite, erst Halten hebt ihn an.
 - **Beispieldaten** erkennt die App an eindeutigen Titeln wie „Test“, „Beispielaufgabe 2“ oder dem Testsatz „Treffen Sonntag 14 Uhr“. „Mathe-Test lernen“ bleibt stehen.
 - **Sprache in der Home-Bildschirm-App:** Apple schaltet das je nach iPadOS ab. Dann öffnet sich das Textfeld und das Mikro auf der Tastatur geht immer.
@@ -80,5 +100,6 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 Claude Code macht nach dem Reset von allein weiter, wenn unter `/config` „Continue automatically at usage limit“ an ist. In der Cloud ist das nicht sicher, dort „mach weiter“ schreiben.
 
 ## Installiert / benutzt
+- 3D-Netz: eigener WebGL-Code (`js/netz3d.js`) statt three.js. Spart rund 700 KB und ein fremdes Paket.
 - Schrift Inter und Körper-Pfade (siehe `LIZENZEN.md`), beide liegen fest im Repo. Kein Paket nötig, um die App zu starten.
 - Nur zum Testen: Playwright (war schon da, nicht im Repo).

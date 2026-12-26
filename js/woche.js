@@ -2,10 +2,11 @@
 import { html, ICON, klemme, $ } from './hilfe.js';
 import { hole, beiAenderung } from './speicher.js';
 import { tag, plusTage, wochentage, inMinuten, alsZeit, kurzZeit, datumVon, TAGE, MONATE, jetztMinuten } from './zeit.js';
-import { flaeche, punkt } from './farben.js';
+import { flaeche, blockFarbe, punkt } from './farben.js';
 import { aktionen } from './akt.js';
 import { blatt } from './blatt.js';
 import { zeile } from './eintraege.js';
+import { oeffneBlock } from './klausur.js';
 import { VON, BIS, anordnen, blockForm } from './kacheln/plan.js';
 import { amTag, terminForm } from './kacheln/termine.js';
 
@@ -30,7 +31,7 @@ aktionen.woche = () => {
       ${tage.map((t, i) => html`<div class="wtag ${t === tag() ? 'heute' : ''}"><div class="wtagkopf">${TAGE[(i + 1) % 7]}<b>${datumVon(t).getDate()}</b></div>
         <div class="wspur" data-tag="${t}">
         ${anordnen([...bloecke, ...alsBloecke(termine, bloecke, t)], t).map(({ b, a, e, spur, spuren }) => {
-          const f = flaeche(b.farbe), termin = !!b.termin;
+          const f = flaeche(blockFarbe(b)), termin = !!b.termin;
           return html`<button class="${termin ? 'wt' : ''}" data-${termin ? 'wt' : 'wb'}="${b.id}" ${zeile(termin ? 'termin' : 'block', b.id, false)} style="top:${pct(a)};height:calc((${pct(e)} - ${pct(a)}) - 2px);${termin ? `border-left-color:${punkt(b.farbe ?? 'grau')}` : `background:${f.f};color:${f.t}`};${spuren > 1 ? `left:calc(${spur / spuren * 100}% + 2px);right:calc(${100 - (spur + 1) / spuren * 100}% + 1px)` : ''};${b.erledigt ? 'opacity:.45' : ''}"><b>${b.titel}</b>${e - a >= 60 ? html`<small>${kurzZeit(b.start)}${spuren > 1 ? '' : '–' + kurzZeit(b.ende)}</small>` : ''}</button>`;
         })}
         ${t === tag() ? html`<span class="wjetzt" style="top:${pct(jetztMinuten())}"></span>` : ''}
@@ -43,7 +44,7 @@ aktionen.woche = () => {
   b.el.addEventListener('click', e => {
     const k = e.target.closest('[data-woche],[data-wb],[data-wt],[data-neutermin]');
     if (k?.dataset.woche) { start = plusTage(start, Number(k.dataset.woche)); return b.neu(); }
-    if (k?.dataset.wb) return blockForm(hole('plan').bloecke.find(x => x.id === k.dataset.wb));
+    if (k?.dataset.wb) return oeffneBlock(hole('plan').bloecke.find(x => x.id === k.dataset.wb));
     if (k?.dataset.wt) return terminForm(hole('termine').termine.find(x => x.id === k.dataset.wt));
     if (k) return terminForm({});
     const s = e.target.closest('.wspur');

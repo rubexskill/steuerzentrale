@@ -1,17 +1,13 @@
 // Kopfzeile: Datum, Begrüßung, Claude-Limits, Claude-Code-Status
 import { html, roh, zeige, $, ICON, PFEIL, sichererLink, zahl, klemme } from '../hilfe.js';
 import { hole, setze } from '../speicher.js';
-import { langesDatum, tag, uhr, TAGE, tageBis, plusTage, istTag } from '../zeit.js';
+import { langesDatum, tag, uhr, TAGE, tageBis, plusTage } from '../zeit.js';
+import { tagesTyp } from '../vorlage.js';
 import { aktionen } from '../akt.js';
 import { formular } from '../blatt.js';
 
 export const dateien = ['einstellungen', 'limits', 'status'];
 
-export function tagesArt(t, ferien) {
-  const f = ferien.find(x => istTag(x.von) && istTag(x.bis) && t >= x.von && t <= x.bis);
-  if (f) return f.name || 'Ferien';
-  return [0, 6].includes(new Date(t + 'T12:00').getDay()) ? 'Wochenende' : 'Schultag';
-}
 export const gruss = h => (h >= 5 && h < 12 ? 'Guten Morgen' : h >= 12 && h < 18 ? 'Guten Tag' : 'Guten Abend');
 
 /** Zustand eines Limits: Prozent, Text darunter und wie blass der Ring wird (Alter des Werts). */
@@ -42,7 +38,7 @@ const limitKnopf = (name, titel, l, mitZurueck) => html`<button data-akt="limits
 
 export function zeichne() {
   const d = new Date(), { profil, ferien } = hole('einstellungen');
-  zeige($('#gruss'), html`<p>${langesDatum(d)} · ${tagesArt(tag(d), ferien)}</p><h1>${gruss(d.getHours())}, ${profil.name || 'Ruben'}</h1>`);
+  zeige($('#gruss'), html`<p>${langesDatum(d)} · ${tagesTyp(tag(d), ferien).name}</p><h1>${gruss(d.getHours())}, ${profil.name || 'Ruben'}</h1>`);
 
   const L = hole('limits'), s = hole('status');
   // Wenn ein Agent vergisst, sich abzumelden, gilt er nach 24 Stunden als fertig.

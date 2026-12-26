@@ -24,5 +24,8 @@ node tests/screenshots.mjs              # Bilder in screenshots/ neu machen
 | `js/speicher.js` | Daten im Gerät |
 | `js/sync.js`, `js/mischen.js`, `js/github.js` | Abgleich mit dem privaten Repo |
 | `js/koerper.js`, `js/figur.js` | Körpermodell und Wetterfigur (SVG) |
-| `js/netz.js` | Notiz-Netz |
+| `js/hoehe.js`, `js/rand.js` | Bildschirmhöhe und Ränder auf iOS, kein Gummiband |
+| `js/lernen.js`, `js/klausur.js` | Lernstand rechnen, Klausur-Ansicht und Lernblöcke |
+| `js/vorlage.js` | Tagesvorlagen hinter dem Plan |
+| `js/netz.js`, `js/netz3d.js` | Notiz-Netz: Daten und flache Ansicht, 3D-Ansicht (WebGL) |
 | `sw.js` | Offline-Start und Updates |

@@ -8,6 +8,7 @@ import { aktionen } from './akt.js';
 import { blatt, meldung } from './blatt.js';
 import { beispiele, loesche } from './eintraege.js';
 import { VERSION } from './version.js';
+import { masseText } from './hoehe.js';
 import * as zentraleKachel from './kacheln/zentrale.js';
 
 const TOKEN_SEITE = 'https://github.com/settings/personal-access-tokens/new?name=Steuerzentrale&description=Dashboard+auf+dem+iPad&target_name=rubexskill&expires_in=365&contents=write';
@@ -49,7 +50,7 @@ aktionen.einstellungen = () => {
             <p class="hinweis">Er wird nur auf diesem Gerät gespeichert und geht nur an GitHub. Nie in einen Chat schicken.</p></form>`}
         <h3>Name</h3><form class="anlegen" data-name><input class="eingabe" name="name" value="${hole('einstellungen').profil.name || 'Ruben'}" autocomplete="off" aria-label="Name"><button class="knopf zweit kurz">Sichern</button></form>
         <h3>Daten</h3><div class="gruppe"><button class="gzl" data-beispiele><span class="links" style="color:#FF6961">Beispiel- und Testdaten löschen</span></button></div>
-        <p class="hinweis" style="text-align:center">Steuerzentrale · Version ${VERSION}</p>`;
+        <p class="hinweis" style="text-align:center">Steuerzentrale · Version ${VERSION}<br><small>${masseText()}</small></p>`;
     },
   });
   const b = offen;

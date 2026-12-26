@@ -42,15 +42,18 @@ export function auswerten(d, jetzt = new Date()) {
   const naechste = stunden.slice(0, 3), heute = tag(jetzt);
   const wort = x => (istSchnee(x.code) ? 'Schnee' : x.code >= 95 ? 'Gewitter' : 'Regen');
   const i = stunden.findIndex(nass);
-  let regen;
+  let regen, vor = '';
   if (i < 0) regen = 'heute trocken';
   else if (i === 0) {
     const e = stunden.findIndex(x => !nass(x));
     regen = e < 0 ? `${wort(stunden[0])} den ganzen Tag` : `${wort(stunden[0])} bis ${stunden[e].zeit.getHours()} Uhr`;
-  } else regen = `${tag(stunden[i].zeit) === heute ? '' : 'morgen '}ab ${stunden[i].zeit.getHours()} Uhr ${wort(stunden[i])}`;
-  if (i > 0 && tag(stunden[i].zeit) !== heute && stunden[i].zeit.getHours() < 5) regen = `nachts ab ${stunden[i].zeit.getHours()} Uhr ${wort(stunden[i])}`;
+  } else {
+    const std = stunden[i].zeit.getHours();
+    regen = `ab ${std} Uhr ${wort(stunden[i])}`;
+    if (tag(stunden[i].zeit) !== heute) vor = std < 5 ? 'nachts' : 'morgen';
+  }
   return {
-    grad: Math.round(naechste[0].t), code: naechste[0].code, regen, trocken: i < 0,
+    grad: Math.round(naechste[0].t), code: naechste[0].code, vor, regen, trocken: i < 0,
     tipp: anziehen({
       gefuehlt: Math.min(...naechste.map(x => x.g)), wind: Math.max(...naechste.map(x => x.wind)),
       regen: naechste.some(nass), schnee: naechste.some(x => nass(x) && istSchnee(x.code)),
@@ -102,7 +105,7 @@ export function zeichne() {
   const zeit = new Date(w.zeit), naechstes = new Date(w.zeit + ALLE_MS), std = new Date().getHours();
   zeige(el, html`${kopf}<div class="wetterinnen"><div class="wetterlinks">
       <div class="wgross">${BILD[bildFuer(x.code, std >= 7 && std < 19)]}<span>${x.grad}°</span></div>
-      <div class="wregen">${x.trocken ? TROCKEN : REGEN_KLEIN}<span class="eine">${x.regen}</span></div>
+      <div class="wregen">${x.trocken ? TROCKEN : REGEN_KLEIN}<span>${x.vor ? html`<small>${x.vor}</small> ` : ''}${x.regen}</span></div>
       <div class="wtipp"><small>Anziehen · ${x.von}–${x.bis} Uhr</small><b>${x.tipp.text}</b>${x.tipp.extra ? html`<span>${x.tipp.extra}</span>` : ''}</div>
       <p class="wstand">Stand ${uhr(zeit)} · ${fehler ? fehler : `neu um ${uhr(naechstes)}`}</p></div>
     <button class="figur" data-akt="wetter" aria-label="Outfits und Ort">${figur(x.tipp)}</button></div>`);
