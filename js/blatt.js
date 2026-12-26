@@ -1,5 +1,5 @@
 // Fenster ("Blätter"), Kontextmenü, Meldungen und einfache Formulare.
-import { $, $$, html, roh, ICON } from './hilfe.js';
+import { $, $$, html, roh, ICON, passend } from './hilfe.js';
 import { FARBEN, punkt } from './farben.js';
 import { beiAenderung } from './speicher.js';
 
@@ -20,7 +20,7 @@ export function blatt({ titel, inhalt, art = '', kopf = '', dateien = [], beimZu
   const flaeche = $('.blattinhalt', s);
   const b = {
     el: $('.blatt', s), flaeche,
-    neu() { const y = flaeche.scrollTop; flaeche.innerHTML = String(typeof inhalt === 'function' ? inhalt() : inhalt); flaeche.scrollTop = y; b.beiNeu?.(); },
+    neu() { const y = flaeche.scrollTop; flaeche.innerHTML = String(typeof inhalt === 'function' ? inhalt() : inhalt); flaeche.scrollTop = y; passend(flaeche); b.beiNeu?.(); },
     /** Neu zeichnen, aber nie jemandem den Text unterm Finger wegziehen. */
     sanft() { const a = document.activeElement; if (!(flaeche.contains(a) && a.value && a.matches('input,textarea'))) b.neu(); },
     zu() {
@@ -40,6 +40,7 @@ export function blatt({ titel, inhalt, art = '', kopf = '', dateien = [], beimZu
   s.addEventListener('click', e => { if (e.target.closest('[data-zu]') || (e.target === s && unten === s)) b.zu(); });
   b.neu();
   document.body.append(s);
+  passend(s);
   offen.push(b);
   return b;
 }
@@ -85,7 +86,7 @@ const feldHtml = (f, w) => {
   const v = w ?? '';
   if (f.art === 'farbe') return html`<div class="feld"><span>${f.text}</span><div class="farbwahl" data-feld="${f.name}" data-wert="${v || 'blau'}">
     ${Object.entries(FARBEN).map(([k, x]) => html`<button type="button" data-farbe="${k}" aria-label="${x.name}" aria-pressed="${(v || 'blau') === k ? 'true' : 'false'}"><i style="background:${punkt(k)}"></i></button>`)}</div></div>`;
-  if (f.art === 'wahl') return html`<div class="feld"><span>${f.text}</span><div class="auswahl" data-feld="${f.name}" data-wert="${v}">
+  if (f.art === 'wahl') return html`<div class="feld"><span>${f.text}</span><div class="auswahl ${f.optionen.length === 7 ? 'gleich' : ''}" data-feld="${f.name}" data-wert="${v}">
     ${f.optionen.map(([k, t]) => html`<button type="button" data-wahl="${k}" aria-pressed="${String(v) === k ? 'true' : 'false'}">${t}</button>`)}</div></div>`;
   if (f.art === 'lang') return html`<label class="feld"><span>${f.text}</span><textarea name="${f.name}" rows="${f.zeilen ?? 3}" placeholder="${f.platz ?? ''}">${v}</textarea></label>`;
   return html`<label class="feld"><span>${f.text}</span><input name="${f.name}" type="${f.art ?? 'text'}" value="${v}" placeholder="${f.platz ?? ''}" ${f.art === 'time' ? roh('step="300"') : ''} ${f.zahl ? roh('inputmode="decimal"') : ''} autocomplete="off" ${f.art === 'password' ? roh('autocapitalize="off" spellcheck="false"') : ''}></label>`;

@@ -96,10 +96,27 @@ export function raum(netz) {
     }
     for (let i = 0; i < n; i++) for (let m = 0; m < 3; m++) { v[i][m] = (v[i][m] - o[i][m] * .014 * a) * .6; o[i][m] += klemme(v[i][m], -12, 12); }
   }
+  // Die Kräfte sagen, wer zu wem gehört. Jetzt daraus eine gleichmäßig gefüllte Kugel machen:
+  // Abstand zur Mitte nach Rang (außen ist mehr Platz), dann rücken zu nahe Punkte auseinander.
   const mitte = [0, 1, 2].map(m => o.reduce((s, p) => s + p[m], 0) / n), weit = o.map(p => Math.hypot(...p.map((c, m) => c - mitte[m])));
-  const rang = [...weit.keys()].sort((a, b) => weit[a] - weit[b]), ganz = Math.max(...weit) || 1;
-  // Halb nach Abstand, halb nach Rang: füllt die Kugel gleichmäßig, Ausreißer rücken heran
-  rang.forEach((i, k) => { const r = .5 * weit[i] / ganz + .5 * Math.cbrt((k + .5) / n); punkte[i].r = o[i].map((c, m) => (c - mitte[m]) / (weit[i] || 1) * r); });
+  const r = o.map(() => [0, 0, 0]);
+  [...weit.keys()].sort((a, b) => weit[a] - weit[b]).forEach((i, k) => { const f = Math.cbrt((k + .5) / n) / (weit[i] || 1); r[i] = o[i].map((c, m) => (c - mitte[m]) * f); });
+  const luft = 1.75 / Math.cbrt(n);
+  for (let k = 0; k < (n > 400 ? 40 : 120); k++) {
+    const a = .5 * (1 - k / 160);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const p = r[i], q = r[j], x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], d = Math.hypot(x, y, z) || 1e-6, soll = luft * (punkte[i].gross && punkte[j].gross ? 1.5 : 1);
+      if (d >= soll) continue;
+      const f = (soll - d) / d * .5 * a;
+      p[0] += x * f; p[1] += y * f; p[2] += z * f; q[0] -= x * f; q[1] -= y * f; q[2] -= z * f;
+    }
+    for (const [i, j] of kanten) {                                  // Verbundenes bleibt beieinander
+      const d = Math.hypot(...r[i].map((c, m) => c - r[j][m])) || 1;
+      if (d > luft * 1.6) r[i].forEach((c, m) => { const f = (r[j][m] - c) * .012 * a; r[i][m] += f; r[j][m] -= f; });
+    }
+    for (const p of r) { const d = Math.hypot(...p); if (d > 1) p.forEach((c, m) => { p[m] = c / d; }); }
+  }
+  punkte.forEach((p, i) => { p.r = n > 1 ? r[i] : [0, 0, 0]; });
   return netz;
 }
 
@@ -107,7 +124,7 @@ export function raum(netz) {
 export async function ladeNetz() {
   const baum = await frage(`/repos/${zentrale()}/git/trees/${encodeURIComponent(zweig())}?recursive=1`);
   const md = baum.tree.filter(d => d.type === 'blob' && /\.md$/i.test(d.path) && !/(^|\/)\./.test(d.path));
-  const stelle = 'v2' + md.map(d => d.sha).join() + md.map(d => d.path).join();
+  const stelle = 'v3' + md.map(d => d.sha).join() + md.map(d => d.path).join();
   const alt = await notizen.hole('netz').catch(() => null);
   if (alt?.stelle === stelle) return Object.assign(alt.netz, { stelle });
   const texte = {}, offen = [...md];

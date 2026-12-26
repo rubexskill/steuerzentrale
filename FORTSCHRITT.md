@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 5, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 6, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -34,7 +34,15 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
-- **Neu in Version 5 – Lern-Pool, der sich selbst verteilt:**
+- **Neu in Version 6 – Fehler und Politur:**
+  - **Datumszeile:** Der graue Schleier kommt von iOS 26 selbst, nicht aus der App. Das System legt ihn bei Apps vom Home-Bildschirm über den oberen Rand. Gruß und Datum stehen jetzt in einer Zeile darunter, das Datum ist heller. Fenster beginnen auch tiefer.
+  - **Wetter:** groß „ab 11 Uhr Regen“, klein darunter „morgen“. Uhrzeiten werden nie getrennt.
+  - **Zentrale-Netz:** Punkte starten als Kugel und halten Abstand. Das Netz füllt die Kachel, bleibt beim Drehen ganz im Bild und in der Mitte. Namen liegen nicht mehr auf Kugeln.
+  - **Kurze Blöcke:** schmaler Strich in der Block-Farbe, Name daneben. Zwei hintereinander schreiben ihre Namen übereinander. Ist kein Platz, bleibt nur die Farbe.
+  - **Texte:** enden nach einem ganzen Wort. Lange Blocknamen bekommen zwei Zeilen statt der Uhrzeit. In der Woche steht bei drei Einträgen nebeneinander nur noch die Farbe, Antippen zeigt den Namen.
+  - **Einheitlich:** alle Kachel-Überschriften auf dem iPad auf einer Höhe, kleine Schrift etwas größer, leere Kacheln alle gleich aufgebaut („Nichts offen“ + was du tun kannst). Leere Klausuren und Gewohnheiten haben jetzt auch einen Hinweis.
+  - **Fenster:** Knöpfe auf dem iPhone in einer Reihe statt umgebrochen, Farben und Wochentage gleichmäßig verteilt.
+- **Version 5 – Lern-Pool, der sich selbst verteilt:**
   - **Einfügen:** „Lernblöcke einfügen“ in der Schule-Kachel und in jeder Klausur. Block „LERNPLAN … ENDE“ aus dem Lern-Chat hinein, Vorschau, übernehmen. Fehlt die Klausur, wird sie angelegt. Steht sie schon da, auch unter etwas längerem Namen, wird sie erkannt. Schon Eingefügtes wird übersprungen.
   - **Verteilen:** Vorschlag „So würde ich es verteilen“, dann „Übernehmen“. Rechnet im Gerät, ohne KI. Freie Zeit = Lernzeiten minus Tagesvorlage, Termine und Blöcke. Höchstens 60 Minuten am Stück, 10 Minuten Pause, Fächer im Wechsel, am Tag vor der Klausur nur Wiederholung. Was nicht passt, steht mit Grund darunter.
   - **Neu verteilen:** Überlappt ein offener Lernblock, erscheint der Knopf im Tagesplan, bei „Schule“ und in der Klausur. Nur diese Blöcke ziehen um. Selbst verschobene bleiben fest (lange drücken → „Darf wieder umziehen“).
@@ -65,7 +73,13 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - `werkzeuge/melden.mjs`: Claude Code trägt Limits und „baut gerade“ selbst ein (Anleitung in `werkzeuge/README.md`)
 
 ## Als Erstes testen (auf dem echten iPad)
-**Neu in Version 5** (App einmal ganz schließen und neu öffnen, unten muss „Version 5“ stehen)
+**Neu in Version 6** (App einmal ganz schließen und neu öffnen, unten muss „Version 6“ stehen)
+1. **iPad quer:** Ist die Datumszeile oben jetzt normal lesbar? Wenn sie noch grau ist: Screenshot an Claude.
+2. **iPhone:** Ist die Datumszeile dort auch lesbar?
+3. **Netz:** Füllt es die Kachel, und dreht es sich flüssig? Groß öffnen, drehen, zoomen, einen Punkt antippen.
+4. **Tagesplan:** einen 15-Minuten-Strich antippen, dann halten und verschieben. Triffst du ihn gut mit dem Finger?
+
+**Aus Version 5**
 1. Im Lern-Chat den Block „LERNPLAN … ENDE“ ausgeben lassen und kopieren.
 2. Bei „Schule“ auf „Lernblöcke einfügen“ → einsetzen → „Weiter“. Stimmt, was erkannt wurde?
 3. „… Aufgaben übernehmen“ → Vorschlag ansehen → „Übernehmen“. Stehen die türkisen Blöcke im Tagesplan?
@@ -107,9 +121,10 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - Später: Kleiderschrank für genauere Anzieh-Tipps
 
 ## Fragen an Ruben
-1. **Welche Whiteboard-App** nimmst du für Hausaufgaben (Goodnotes, Freeform, Notability …)? Den Link kannst du selbst eintragen: auf „Schule“ tippen → „Links“. Oder sag es mir.
-2. **Wohin soll „Lehrer fragen“ führen?** Zu einem bestimmten Claude-Projekt oder Chat? Dann brauche ich den Link.
-3. Persönliche Fragen stehen in der Zentrale in `projekte/dashboard.md`, weil dieses Repo öffentlich ist.
+1. **Schleier von iOS 26 ganz loswerden?** Vielleicht geht es, wenn die App eine feste schwarze Leiste oben bekommt. Dafür müsstest du das Symbol löschen, neu hinzufügen und den Schlüssel neu eintragen. Mein Vorschlag: nur, wenn dich oben noch etwas stört.
+2. **Welche Whiteboard-App** nimmst du für Hausaufgaben (Goodnotes, Freeform, Notability …)? Den Link kannst du selbst eintragen: auf „Schule“ tippen → „Links“. Oder sag es mir.
+3. **Wohin soll „Lehrer fragen“ führen?** Zu einem bestimmten Claude-Projekt oder Chat? Dann brauche ich den Link.
+4. Persönliche Fragen stehen in der Zentrale in `projekte/dashboard.md`, weil dieses Repo öffentlich ist.
 
 ## Limit erreicht?
 Claude Code macht nach dem Reset von allein weiter, wenn unter `/config` „Continue automatically at usage limit“ an ist. In der Cloud ist das nicht sicher, dort „mach weiter“ schreiben.

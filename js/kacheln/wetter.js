@@ -46,10 +46,10 @@ export function auswerten(d, jetzt = new Date()) {
   if (i < 0) regen = 'heute trocken';
   else if (i === 0) {
     const e = stunden.findIndex(x => !nass(x));
-    regen = e < 0 ? `${wort(stunden[0])} den ganzen Tag` : `${wort(stunden[0])} bis ${stunden[e].zeit.getHours()} Uhr`;
+    regen = e < 0 ? `${wort(stunden[0])} den ganzen Tag` : `${wort(stunden[0])} bis ${stunden[e].zeit.getHours()}\u00a0Uhr`;
   } else {
     const std = stunden[i].zeit.getHours();
-    regen = `ab ${std} Uhr ${wort(stunden[i])}`;
+    regen = `ab\u00a0${std}\u00a0Uhr ${wort(stunden[i])}`;
     if (tag(stunden[i].zeit) !== heute) vor = std < 5 ? 'nachts' : 'morgen';
   }
   return {
@@ -98,15 +98,15 @@ async function fotoUrl(name) {
 export function zeichne() {
   const { ort } = hole('einstellungen'), el = $('#wetter');
   const kopf = html`<div class="kopfzeile"><button class="titel gross" data-akt="wetter">Wetter</button><button class="frisch ${laedt ? 'dreht' : ''}" data-akt="wetterNeu" aria-label="Wetter aktualisieren">${ICON.neu}</button></div>`;
-  if (ort.lat == null) return void zeige(el, html`${kopf}<button class="leer" data-akt="wetter" style="text-align:left"><b>Ort fehlt</b>Kommt mit dem Zugangsschlüssel automatisch aus der Zentrale. Oder hier antippen und eintragen.</button>`);
+  if (ort.lat == null) return void zeige(el, html`${kopf}<button class="leer" data-akt="wetter" style="text-align:left"><b>Ort fehlt</b>Antippen, um ihn einzutragen.</button>`);
   const w = geraet.hole('wetter');
   const passt = w?.stelle === `${ort.lat},${ort.lon}`, x = passt ? auswerten(w.daten) : null;
   if (!x) return void zeige(el, html`${kopf}<p class="leer"><b>${laedt ? 'Lädt …' : 'Kein Wetter da'}</b>${laedt ? '' : fehler || 'Tipp oben rechts zum Aktualisieren.'}</p>`);
   const zeit = new Date(w.zeit), naechstes = new Date(w.zeit + ALLE_MS), std = new Date().getHours();
   zeige(el, html`${kopf}<div class="wetterinnen"><div class="wetterlinks">
       <div class="wgross">${BILD[bildFuer(x.code, std >= 7 && std < 19)]}<span>${x.grad}°</span></div>
-      <div class="wregen">${x.trocken ? TROCKEN : REGEN_KLEIN}<span>${x.vor ? html`<small>${x.vor}</small> ` : ''}${x.regen}</span></div>
-      <div class="wtipp"><small>Anziehen · ${x.von}–${x.bis} Uhr</small><b>${x.tipp.text}</b>${x.tipp.extra ? html`<span>${x.tipp.extra}</span>` : ''}</div>
+      <div class="wregen">${x.trocken ? TROCKEN : REGEN_KLEIN}<span>${x.regen}${x.vor ? html`<small>${x.vor}</small>` : ''}</span></div>
+      <div class="wtipp"><small>Anziehen · ${x.von}–${x.bis}\u00a0Uhr</small><b>${x.tipp.text}</b>${x.tipp.extra ? html`<span>${x.tipp.extra}</span>` : ''}</div>
       <p class="wstand">Stand ${uhr(zeit)} · ${fehler ? fehler : `neu um ${uhr(naechstes)}`}</p></div>
     <button class="figur" data-akt="wetter" aria-label="Outfits und Ort">${figur(x.tipp)}</button></div>`);
   const name = outfitName(x.tipp);
@@ -130,7 +130,7 @@ aktionen.wetter = async () => {
       ${treffer ? html`<div class="gruppe">${treffer.length ? treffer.map((t, i) => html`<button class="gzl" data-ort="${i}"><span class="links">${t.name}<small>${[t.admin1, t.country].filter(Boolean).join(', ')}</small></span></button>`) : html`<p class="gzl">Nichts gefunden.</p>`}</div>` : ''}
       <h3>Eigene Fotos pro Outfit</h3><div class="fotos">${OUTFITS.map(([k, n, t]) => html`<div><div class="bild">${bildUrl.get(k) ? html`<img src="${bildUrl.get(k)}" alt="${n}">` : figur(t)}</div>${n}
         <label>${bildUrl.get(k) ? 'Ändern' : 'Foto wählen'}<input type="file" accept="image/*" data-foto="${k}"></label>${bildUrl.get(k) ? html`<button data-ohne="${k}">Entfernen</button>` : ''}</div>`)}</div>
-      <p class="hinweis">Fotos bleiben nur auf diesem Gerät. Wetterdaten: Open-Meteo.com</p>`; },
+      <p class="hinweis">Fotos bleiben nur auf diesem Gerät. Wetterdaten: Open‑Meteo</p>`; },
   });
   b.el.addEventListener('submit', async e => {
     e.preventDefault();

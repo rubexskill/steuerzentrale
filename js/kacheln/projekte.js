@@ -27,7 +27,7 @@ export function zeichne() {
         ${l ? html`<a class="name" href="${l}" target="_blank" rel="noopener">${name}</a>` : html`<button class="name" data-akt="projekt" data-id="${p.id}">${name}</button>`}
         <button class="was eine" data-akt="projekt" data-id="${p.id}">${p.naechster || 'Nächster Schritt fehlt'}</button>
         <span class="wann">${jetzt(p) ? 'jetzt' : wannWar(zuletzt(p))}</span></div>`;
-    })}</div>` : html`<button class="leer" data-akt="projektNeu" style="text-align:left;margin-top:.75rem"><b>Noch keine Projekte</b>Antippen, um das erste anzulegen – oder Claude trägt sie ein.</button>`}`);
+    })}</div>` : html`<button class="leer" data-akt="projektNeu" style="text-align:left"><b>Noch keine Projekte</b>Antippen, um das erste anzulegen.</button>`}`);
 }
 
 /** Letzten Push der verknüpften Repos holen (höchstens alle 5 Minuten pro Repo). */

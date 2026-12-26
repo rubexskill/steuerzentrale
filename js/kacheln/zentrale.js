@@ -15,7 +15,7 @@ let netz = null, fehler = '', offen = false, klein = null;   // klein: { stelle,
 export function zeichne() {
   const neues = geraet.hole('neues', []), da = !!schluessel();
   zeige($('#zentrale'), html`<div class="kopfzeile"><p class="titel">Zentrale</p>${netz ? html`<button class="oeffnen gross" data-akt="netz">Netz öffnen ›</button>` : ''}</div>
-    <button class="netz" data-akt="${da || netz ? 'netz' : 'einstellungen'}" aria-label="Ganzes Netz öffnen">${netz ? '' : html`<span class="leer">${da ? fehler || 'Netz wird geladen …' : 'Trag deinen Zugangsschlüssel ein, dann siehst du hier deine Notizen als Netz.'}</span>`}</button>
+    <button class="netz" data-akt="${da || netz ? 'netz' : 'einstellungen'}" aria-label="Ganzes Netz öffnen">${netz ? '' : html`<span class="leer">${da ? fehler || 'Netz wird geladen …' : html`<b>Noch nicht verbunden</b>Antippen, um deinen Zugangsschlüssel einzutragen.`}</span>`}</button>
     ${neues.length ? html`<div class="neuheiten"><span class="neben" style="font-size:var(--t11)">Neu dazugekommen</span>${neues.map(n => html`<div class="neuheit"><i></i><span class="eine">${n.text}</span><small>${wannWar(n.zeit)}</small></div>`)}</div>` : ''}`);
   if (klein && klein.stelle !== netz?.stelle) { klein.ansicht.weg(); klein = null; }
   if (!netz) return;

@@ -23,7 +23,7 @@ export function zeichne() {
   zeige($('#todos'), html`<div class="kopfzeile"><button class="titel gross" data-akt="todoListe">To-dos</button>
     <div class="reiter"><button data-akt="todoReiter" data-r="heute" aria-pressed="${String(reiter === 'heute')}">Heute</button><button data-akt="todoReiter" data-r="irgendwann" aria-pressed="${String(reiter === 'irgendwann')}">Irgendwann${irgendwann ? ` · ${irgendwann}` : ''}</button></div></div>
     ${liste.length ? html`<div class="liste" data-passend>${liste.map(t => html`<div ${t.erledigt ? 'data-weg' : ''}>${zeile(t)}</div>`)}</div>`
-    : html`<button class="leer" data-akt="todoListe" style="text-align:left"><b>${reiter === 'heute' ? 'Nichts offen' : 'Leer'}</b>Antippen, um etwas aufzuschreiben.</button>`}`);
+    : html`<button class="leer" data-akt="todoListe" style="text-align:left"><b>${reiter === 'heute' ? 'Nichts offen' : 'Nichts gemerkt'}</b>Antippen, um etwas aufzuschreiben.</button>`}`);
   offen?.sanft();
 }
 

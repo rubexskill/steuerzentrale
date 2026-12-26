@@ -26,7 +26,7 @@ export function zeichne() {
   zeige($('#termine'), html`<div class="kopfzeile"><p class="titel">Termine heute</p><button class="neben gross" data-akt="woche">Kalender ${PFEIL}</button></div>
     ${liste.length ? html`<div class="liste" data-passend>${liste.map(t => html`<button class="termin" data-akt="termin" ${zeile('termin', t.id)} ${t.vorbei ? 'data-weg' : ''}>
       <time>${t.zeit ? kurzZeit(t.zeit) : 'ganzt.'}</time><i style="background:${punkt(t.farbe ?? 'grau')}"></i><span class="eine">${t.titel}</span></button>`)}</div>`
-    : html`<p class="leer"><b>Heute nichts</b>Sag Claude deine Termine oder sprich sie in die Inbox.</p>`}`);
+    : html`<p class="leer"><b>Heute nichts</b>Sprich Termine einfach in die Inbox.</p>`}`);
 }
 
 export function terminForm(t = {}) {

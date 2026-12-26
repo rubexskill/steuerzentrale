@@ -20,6 +20,9 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 - **Ränder:** Höhe und sichere Bereiche nur über `--hoehe`, `--oben` und `--unten` (`js/hoehe.js`), nie direkt `100vh` oder `env(…)`.
 - Immer mit Rändern für Notch und Home-Balken testen (`rand` in `tests/hilfen.mjs`): iPad oben 24 und 32, unten 20.
 - Was ganz zu sehen sein muss, bekommt `data-passend="alle"` (rückt zusammen, statt Zeilen auszublenden).
+- **iOS 26 legt oben einen Schleier** über Apps vom Home-Bildschirm, bis gut 40 px unter die Statusleiste. Dort steht nie etwas Wichtiges (`--luft` in `css/app.css`).
+- Texte nie mitten im Wort kürzen oder trennen, Uhrzeiten nie umbrechen. Kurze Blöcke im Tagesplan sind Striche in ihrer Farbe, nie graue Pillen.
+- Leere Kacheln: kurze fette Zeile, darunter ein Satz, was man tun kann.
 
 ## Arbeiten
 - Immer zuerst `git pull`. Nie zwei Agenten gleichzeitig am selben Repo.

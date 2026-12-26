@@ -42,7 +42,7 @@ function zeichner(canvas, netz) {
   const dicke = punkte.map(p => (p.gross ? .062 + Math.min(p.grad, 24) * .0011 : .021 + Math.min(p.grad, 6) * .0018));
   const folge = new Uint16Array(n), tiefe = new Float32Array(n);
   for (let i = 0; i < n; i++) folge[i] = i;
-  let L, K, puffer, verloren = false;
+  let L, K, puffer, verloren = false, passt = [0, 0, 0, 0], passtFuer = '';
 
   function farben(wahl) {
     const nah = wahl == null ? null : new Set(kanten.filter(k => k.includes(wahl)).flat());
@@ -72,20 +72,37 @@ function zeichner(canvas, netz) {
     waehle(i) { gewaehlt = i; if (!verloren) farben(i); },
     weg() { gl.getExtension('WEBGL_lose_context')?.loseContext(); },
     /** Rückgabe: [x, y, Radius, Nähe 0–1] je Punkt, in CSS-Pixeln */
-    male({ gier, nick, zoom, sx, sy, ziel }, gross) {
+    male({ gier, nick, zoom, sx, sy, ziel, mittig = 1 }, gross, dt = 16) {
       const b = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
       if (!b || !h) return [];
       const [w, hh] = [Math.round(b * dpr), Math.round(h * dpr)];
       if (canvas.width !== w || canvas.height !== hh) { canvas.width = w; canvas.height = hh; }
-      // So groß, dass die Kugel in die kürzere Seite passt; in breiten oder hohen Feldern etwas gestreckt
-      const seite = Math.min(b, h), brenn = seite * (gross ? 1.32 : 1.5) * zoom, breit = klemme(b / h, 1, gross ? 1.45 : 2.1), hoch = klemme(h / b, 1, 1.35);
-      const [fx, fy] = [brenn * breit, brenn * hoch], [cg, sg, cn, sn] = [Math.cos(gier), Math.sin(gier), Math.cos(nick), Math.sin(nick)];
-      const m = [cg, sn * sg, -cn * sg, 0, cn, sn, sg, -sn * cg, cn * cg];          // spaltenweise: erst um die Hochachse, dann kippen
+      // In breiten Feldern wird die Kugel zur Linse, in hohen zum Ei. Beim Drehen um die Hochachse bleibt der Umriss gleich.
+      const form = b > h ? 1 / (gross ? klemme(b / h * .92, 1, 1.5) : klemme(b / h * .6, 1, 1.8)) : klemme(h / b, 1, 1.4), [cg, sg, cn, sn] = [Math.cos(gier), Math.sin(gier), Math.cos(nick), Math.sin(nick)];
+      const m = [cg, sn * sg, -cn * sg, 0, cn * form, sn * form, sg, -sn * cg, cn * cg];          // spaltenweise: erst um die Hochachse, dann kippen
+      // Die Kamera passt sich an: Alle Punkte liegen immer ganz im Feld, mit Platz für Leuchten und (groß) Namen.
+      const randX = gross ? Math.min(90, b * .12) : 10, randO = gross ? 72 : 10, randU = gross ? 64 : 10;
+      let [links, rechts, unten, oben] = [-.2, .2, -.2, .2];
+      for (const { r } of punkte) {
+        const w = Math.max(ABSTAND - (m[2] * r[0] + m[5] * r[1] + m[8] * r[2]), .5);
+        const x = (m[0] * r[0] + m[3] * r[1] + m[6] * r[2]) / w, y = (m[1] * r[0] + m[4] * r[1] + m[7] * r[2]) / w;
+        links = Math.min(links, x); rechts = Math.max(rechts, x); unten = Math.min(unten, y); oben = Math.max(oben, y);
+      }
+      // Mitte des Umrisses, und in Breite und Höhe so groß wie möglich (höchstens leicht verschieden, die Kugeln bleiben rund)
+      let px = (b - 2 * randX) / (rechts - links), py = (h - randO - randU) / (oben - unten);
+      const mehr = gross ? 1.3 : 2.2, dach = Math.max(b, h) * 2.4;
+      px = Math.min(px, py * mehr, dach); py = Math.min(py, px * mehr, dach);
+      const neu = [px, py, (links + rechts) / 2, (unten + oben) / 2], groesse = `${b}×${h}`, weich = Math.min(1, dt / 900);
+      // Zu groß wird sofort kleiner, sonst geht alles weich: Dann pumpt beim Drehen nichts.
+      passt = passtFuer !== groesse ? neu : passt.map((alt, i) => (i < 2 && neu[i] < alt ? neu[i] : alt + (neu[i] - alt) * (i < 2 ? weich : Math.min(1, dt / 250))));
+      passtFuer = groesse;
+      const fx = passt[0] * zoom, fy = passt[1] * zoom, dick = Math.min(b, h) * (gross ? 1.08 : 1.7) * zoom;
+      sx -= passt[2] * fx * mittig; sy += passt[3] * fy * mittig;
       const pos = punkte.map((p, i) => {
         const [x, y, z] = [p.r[0] - ziel[0], p.r[1] - ziel[1], p.r[2] - ziel[2]];
         const qw = Math.max(ABSTAND - (m[2] * x + m[5] * y + m[8] * z), .12);
         tiefe[i] = qw;
-        return [b / 2 + sx + (m[0] * x + m[3] * y + m[6] * z) * fx / qw, h / 2 + sy - (m[1] * x + m[4] * y + m[7] * z) * fy / qw, dicke[i] * brenn * (gross ? .82 : 1.25) / qw, klemme((ABSTAND + 1.1 - qw) / 2.2, 0, 1)];
+        return [b / 2 + sx + (m[0] * x + m[3] * y + m[6] * z) * fx / qw, h / 2 + sy - (m[1] * x + m[4] * y + m[7] * z) * fy / qw, dicke[i] * dick / qw, klemme((ABSTAND + 1.1 - qw) / 2.2, 0, 1)];
       });
       if (verloren) return pos;
       gl.viewport(0, 0, w, hh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -99,7 +116,7 @@ function zeichner(canvas, netz) {
           an = [feld(P, 'a', puffer.a, 3), feld(P, 'b', puffer.b, 3), feld(P, 'e', puffer.ecke, 3)];
           gl.drawArrays(gl.TRIANGLES, 0, kanten.length * 6);
         } else {
-          gl.uniform1f(P.u('masz'), brenn * (gross ? .82 : 1.25) * 6 * dpr);           // Hof ist dreimal so breit wie die Kugel
+          gl.uniform1f(P.u('masz'), dick * 6 * dpr);           // Hof ist dreimal so breit wie die Kugel
           an = [feld(P, 'r', puffer.ort, 3), feld(P, 'gross', puffer.gross, 1), feld(P, 'farbe', puffer.farbe, 4)];
           folge.sort((x, y) => tiefe[y] - tiefe[x]);                                     // hinten zuerst
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, puffer.folge); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, folge, gl.DYNAMIC_DRAW);
@@ -124,14 +141,14 @@ function beschrifter(canvas, netz) {
     c.textAlign = 'center'; c.textBaseline = 'top'; c.lineJoin = 'round';
     const nah = wahl == null ? null : new Set(kanten.filter(k => k.includes(wahl)).flat());
     const rang = i => (i === wahl ? 100 : 0) + (nah?.has(i) ? 20 : 0) + (punkte[i].gross ? 10 : 0) + pos[i][3] * 2 + (sicht[i] > .3 ? .6 : 0);
-    const belegt = [];
+    const belegt = pos.map(([x, y, r], i) => [x - r, y - r, x + r, y + r, i]).filter(q => q[2] - q[0] > 14);   // auch dicke Kugeln: kein Name liegt darauf
     for (const i of punkte.map((_, i) => i).sort((x, y) => rang(y) - rang(x))) {
       const p = punkte[i], [x, y, r, naehe] = pos[i], g = p.gross || i === wahl;
       c.font = `${g ? 600 : 500} ${g ? 14 : 12}px Inter, system-ui, sans-serif`;
       const t = name(p), k = t + g;
       if (!breiten.has(k)) breiten.set(k, c.measureText(t).width);
       const w = breiten.get(k), kasten = [x - w / 2 - 4, y + r + 3, x + w / 2 + 4, y + r + (g ? 21 : 18)];
-      const frei = !belegt.some(q => kasten[0] < q[2] && q[0] < kasten[2] && kasten[1] < q[3] && q[1] < kasten[3]);
+      const frei = !belegt.some(q => q[4] !== i && kasten[0] < q[2] && q[0] < kasten[2] && kasten[1] < q[3] && q[1] < kasten[3]);
       if (frei) belegt.push(kasten);
       const soll = !frei ? 0 : nah && !nah.has(i) && i !== wahl ? .12 : g ? 1 : .35 + naehe * .6;
       sicht[i] += (soll - sicht[i]) * Math.min(1, dt / 140);
@@ -159,7 +176,7 @@ export function netzAnsicht(netz, { gross = false, tipp = () => {}, gezogen = ()
   const namen = z && gross ? document.createElement('canvas') : null;
   if (namen) { namen.className = 'namen'; el.append(namen); }
   const schreibe = namen ? beschrifter(namen, netz) : null;
-  const s = { gier: .5, nick: .28, zoom: 1, sx: 0, sy: 0, ziel: [0, 0, 0] }, flach = { z: 1, dx: 0, dy: 0 };
+  const neigung = gross ? .28 : .15, s = { mittig: 1, gier: .5, nick: neigung, zoom: 1, sx: 0, sy: 0, ziel: [0, 0, 0] }, flach = { z: 1, dx: 0, dy: 0 };
   const will = { ziel: [0, 0, 0], sx: 0, sy: 0 };
   let pos = [], wahl = null, schwung = [0, 0], pause = 0, letzte = 0, gleitet = false;
   const finger = new Map();
@@ -178,14 +195,15 @@ export function netzAnsicht(netz, { gross = false, tipp = () => {}, gezogen = ()
       s.gier += schwung[0] * dt; s.nick = klemme(s.nick + schwung[1] * dt, -1.35, 1.35);
       const bremse = Math.exp(-dt / 320);
       schwung = schwung.map(v => v * bremse);
-      if (t > pause && wahl == null && !ruhig.matches) { s.gier += dt * (gross ? .00007 : .00016); if (!gross) s.nick += (.28 - s.nick) * dt / 2500; }
+      if (t > pause && wahl == null && !ruhig.matches) { s.gier += dt * (gross ? .00007 : .00016); if (!gross) s.nick += (neigung - s.nick) * dt / 2500; }
     }
     if (gleitet) {
       const k = 1 - Math.exp(-dt / 170);
       s.ziel = s.ziel.map((v, i) => v + (will.ziel[i] - v) * k); s.sx += (will.sx - s.sx) * k; s.sy += (will.sy - s.sy) * k;
       if (Math.hypot(...s.ziel.map((v, i) => v - will.ziel[i]), (s.sx - will.sx) / 300, (s.sy - will.sy) / 300) < .001) gleitet = false;
     }
-    pos = z.male(s, gross); c.punkte = pos;
+    s.mittig += ((wahl == null ? 1 : 0) - s.mittig) * (1 - Math.exp(-dt / 170));   // eine gewählte Notiz steht selbst in der Mitte
+    pos = z.male(s, gross, dt); c.punkte = pos;
     schreibe?.(pos, wahl, dt);
   };
   const stopp = schleife(bild, 0);

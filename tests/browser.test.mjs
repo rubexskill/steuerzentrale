@@ -306,7 +306,7 @@ test('Kopf: Begrüßung, Limits, Status', async () => {
 });
 test('Wetter: Anzieh-Tipp, Regen, Figur, Ort fehlt', async () => {
   let p = await oeffne();
-  assert.match(await p.locator('#wetter').textContent(), /3°\s*ab 16 Uhr Regen\s*Anziehen · 11–14 UhrDaunenjacke, Mütze, Schal\+ Regenjacke einpacken\s*Stand 11:50 · neu um 14:50/);
+  assert.match(await p.locator('#wetter').textContent(), /3°\s*ab\s16\sUhr\sRegen\s*Anziehen · 11–14\sUhrDaunenjacke, Mütze, Schal\+ Regenjacke einpacken\s*Stand 11:50 · neu um 14:50/);
   assert.deepEqual(await p.locator('.figur [data-ebene]').evaluateAll(l => l.map(e => e.dataset.ebene)), ['haende', 'langeHose', 'schuhe', 'hals', 'daunenjacke', 'kopf', 'schal', 'muetze']);
   await p.context().close();
   p = await oeffne({ wetter: falschesWetter({ tag: HEUTE, temp: 27, gefuehlt: 27 }) });
@@ -431,7 +431,7 @@ for (const [name, groesse, rand] of [['iPad', [1366, 1024], IPAD], ['iPhone', [3
 });
 test('Netz ohne WebGL: flach, schieben, antippen', async () => {
   const p = await mitNetz({ vorher: p => p.addInitScript(() => { const alt = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (art, ...r) { return /webgl/.test(art) ? null : alt.call(this, art, ...r); }; }) });
-  await ruhe(p); assert.equal(await p.locator('.netzbild.raum').count(), 0); assert.ok(await leuchtet(p, '.netz') > 60);
+  await ruhe(p); await p.locator('.neuheit').first().waitFor(); await ruhe(p); assert.equal(await p.locator('.netzbild.raum').count(), 0); assert.ok(await leuchtet(p, '.netz') > 60);
   await p.locator('.netz').tap(); await p.clock.runFor(600); await steht(p);
   const [x, y] = await punktIm(p); await p.touchscreen.tap(x, y); await p.clock.runFor(400); await p.waitForTimeout(100);
   assert.equal(await p.locator('.notiz').count(), 1);
@@ -1027,7 +1027,42 @@ test('Tagesplan: Namen kurzer Einträge stehen daneben oder gar nicht, nie zerha
       const T = [...s.querySelectorAll('.vorlage,.block')].map(e => { const b = e.querySelector('b') ?? e, r = document.createRange(); r.selectNodeContents(b); const q = r.getBoundingClientRect(), k = e.getBoundingClientRect(); return { fest: e.matches('.block'), t: b.textContent.trim(), l: q.left, r: q.right, kl: k.left, kr: k.right, zu: b.scrollWidth > b.clientWidth + 1 }; });
       return { namen: T.map(x => x.t), schlecht: T.filter(x => x.t && (x.zu || x.l < s.getBoundingClientRect().left || x.r > s.getBoundingClientRect().right || T.some(y => y !== x && (y.fest || y.t) && y.kl < x.r - 1 && y.kr > x.l + 1 && !(y.kl <= x.kl && y.kr >= x.kr)))).map(x => x.t) };
     }));
-    assert.deepEqual(m, [{ namen: ['Aufwachen', '', '', 'Beispielabend', '', 'Zwei'], schlecht: [] }, { namen: ['', 'Abendzeug', 'Ruhe', 'Beispiel drei'], schlecht: [] }], groesse.join('×'));
+    assert.deepEqual(m, [{ namen: ['Aufwachen', '', '', 'Beispielabend', 'Beispiel', 'Zwei'], schlecht: [] }, { namen: ['', 'Abendzeug', 'Ruhe', 'Beispiel drei'], schlecht: [] }], groesse.join('×'));
+    await p.context().close();
+  }
+});
+
+test('Tagesplan: 15-Min-Block ist ein farbiger Strich, lässt sich antippen und ziehen', async () => {
+  const d = daten(); d.plan.bloecke = [{ id: 'kurz', datum: HEUTE, start: '15:00', ende: '15:15', titel: 'Anruf bei der Werkstatt', farbe: 'grau' }]; d.einstellungen.vorlagen = {};
+  const p = await oeffne({ groesse: [1180, 820], rand: IPAD, touch: true, daten: d }), f = await finger(p), b = p.locator('#plan [data-block=kurz]');
+  const s = await b.evaluate(e => { const v = getComputedStyle(e, '::before'); return [getComputedStyle(e).backgroundColor, v.backgroundColor, parseFloat(v.width), e.querySelector('b').textContent]; });
+  assert.deepEqual([s[0], s[1], s[2] >= 3 && s[2] <= 6], ['rgba(0, 0, 0, 0)', 'rgb(174, 174, 178)', true]); assert.match(s[3], /^Anruf/);
+  await b.tap(); assert.equal(await p.locator('.blatt h2').textContent(), 'Block'); await p.keyboard.press('Escape'); await p.clock.runFor(400);
+  const [x, y] = await mitte(p, '#plan [data-block=kurz]'), std = (await p.locator('.pspur').first().boundingBox()).width / 15;
+  await f.ab(x, y); await p.clock.runFor(600); await f.zu(x + std, y, [x, y]); await f.auf(); await p.clock.runFor(400);
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['sz.daten.plan']).bloecke.map(b => [b.start, b.ende])), [['16:00', '16:15']]);
+  return p;
+});
+test('Kopf: Gruß und Datum liegen unter dem Schleier von iOS 26, Überschriften aller Kacheln auf einer Höhe', async () => {
+  for (const [groesse, rand] of [[[1366, 1024], IPAD26], [[1180, 820], IPAD], [[1024, 1366], IPAD26]]) {
+    const p = await oeffne({ groesse, rand, touch: true });
+    const m = await p.evaluate(() => { const g = document.querySelector('#gruss p').getBoundingClientRect(), h = document.querySelector('#gruss h1').getBoundingClientRect();
+      return { oben: g.top, gruss: h.top, neben: g.left > h.right, farbe: getComputedStyle(document.querySelector('#gruss p')).color, titel: [...document.querySelectorAll('.karte')].map(k => { const t = k.querySelector('.titel').getBoundingClientRect(); return t.top + t.height / 2 - k.getBoundingClientRect().top; }) }; });
+    assert.ok(m.oben >= rand.top + 38 && m.gruss >= rand.top + 24 && m.neben, JSON.stringify(m)); assert.equal(m.farbe, 'rgb(199, 199, 204)');
+    assert.ok(Math.max(...m.titel) - Math.min(...m.titel) < 1, JSON.stringify(m.titel));
+    await p.context().close();
+  }
+});
+test('Netz in der Kachel füllt das Feld, bleibt ganz drin und hat Abstand zwischen den Punkten', async () => {
+  for (const groesse of [[1366, 1024], [1180, 820], [393, 852]]) {
+    const p = await oeffne({ groesse, touch: true, github: new FalschesGitHub(notizen(), { commits: COMMITS }), token: 'github_pat_test' });
+    await p.locator('#zentrale .neuheit').first().waitFor(); await p.locator('#zentrale').scrollIntoViewIfNeeded();
+    for (let i = 0; i < 6; i++) {
+      await p.clock.runFor(900); await p.waitForTimeout(60);
+      const m = await p.evaluate(() => { const c = [...document.querySelectorAll('#zentrale canvas')].find(c => c.punkte?.length), P = c.punkte, x = P.map(q => q[0]), y = P.map(q => q[1]); return { b: c.clientWidth, h: c.clientHeight, l: Math.min(...x), r: Math.max(...x), o: Math.min(...y), u: Math.max(...y) }; });
+      assert.ok(m.l >= 0 && m.o >= 0 && m.r <= m.b && m.u <= m.h, 'alles drin ' + JSON.stringify(m));
+      assert.ok((m.r - m.l) / m.b > .6 && (m.u - m.o) / m.h > .55, 'füllt ' + JSON.stringify(m));
+    }
     await p.context().close();
   }
 });
@@ -1040,7 +1075,7 @@ test('iPhone: Reihenfolge, kompakter Kopf, Leiste springt', async () => {
   assert.deepEqual(folge, ['schritt', 'termine', 'todos', 'plan', 'gewohnheiten', 'inbox', 'schule', 'gym', 'wetter', 'projekte', 'zentrale']);
   assert.ok(await p.evaluate(() => [...document.querySelectorAll('.karte')].every(e => { const r = e.getBoundingClientRect(); return r.left === 14 && r.right === 379; })), 'volle Breite');
   const kopf = await p.locator('#kopf').boundingBox(), schritt = await p.locator('#schritt').boundingBox();
-  assert.ok(kopf.y >= 59 && kopf.height <= 66 && schritt.y < 130, 'Kopf unter der Notch und kompakt');
+  assert.ok(kopf.y >= 59 && kopf.height <= 66 && schritt.y < 142, 'Kopf unter der Notch und kompakt');
   assert.deepEqual(await p.locator('#pille em').allTextContents(), ['Sitzung', 'Woche']);
   for (const s of ['#mikro', '#pille button >> nth=0', '#pille button >> nth=1', ...[0, 1, 2, 3].map(i => `#leiste button >> nth=${i}`)]) { const r = await p.locator(s).boundingBox(); assert.ok(r.width >= 44 && r.height >= 44 && r.y >= 59 && r.y + r.height <= 852 - 21, `${s} ${JSON.stringify(r)}`); }
   const an = () => p.locator('#leiste [aria-current] span').allTextContents(), oben = id => p.evaluate(id => document.querySelector(id).getBoundingClientRect().top - document.querySelector('#raster').getBoundingClientRect().top, id);

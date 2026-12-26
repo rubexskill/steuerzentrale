@@ -30,8 +30,8 @@ export function zeichne() {
         <button data-akt="aufgabeFertig" data-id="${h.id}" aria-pressed="${h.erledigt ? 'true' : 'false'}" aria-label="${text(h)} abhaken"><span class="kreis">${ICON.haken}</span></button>
         ${w ? html`<a class="auf" href="${w}" target="_blank" rel="noopener">${auf}</a>` : html`<button class="auf" data-akt="aufgabe" data-id="${h.id}">${auf}</button>`}
         <span class="bis ${h.bis < heute && !h.erledigt ? 'spaet' : ''}">${frist(h.bis, heute)}</span></div>`;
-    }) : html`<button class="aufgabe leer" data-akt="aufgabeNeu">Nichts auf. Antippen zum Eintragen.</button>`}
-    <div class="ueber k paar"><span>Klausuren</span><button class="einfuegen gross" data-akt="lernEinfuegen">Lernblöcke einfügen</button></div>${K.map(k => {
+    }) : html`<button class="leer" data-akt="aufgabeNeu"><b>Nichts auf</b>Antippen, um etwas einzutragen.</button>`}
+    <div class="ueber k paar"><span>Klausuren</span><button class="einfuegen gross" data-akt="lernEinfuegen">Lernblöcke einfügen</button></div>${K.length ? '' : html`<button class="leer" data-akt="klausurNeu">Keine geplant. Antippen zum Eintragen.</button>`}${K.map(k => {
       const n = tageBis(k.datum, heute);
       return html`<button class="klausur" data-akt="klausur" ${zeile('klausur', k.id)}><span class="chip ${n < 10 ? 'bald' : ''}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} T.`} · ${lernstand(k, bloecke, lage(k.id).minuten).prozent} %</span><span class="eine" style="flex:1">${k.fach}</span><span class="bis">${kurzesDatum(k.datum)}</span></button>`;
     })}</div>`);
@@ -64,6 +64,7 @@ arten.aufgabe = { datei: 'schule', feld: 'hausaufgaben', name: 'Hausaufgabe', ti
 arten.klausur = { datei: 'schule', feld: 'klausuren', name: 'Klausur', titel: k => k.fach, bearbeite: klausurForm, wieder: haengeUm };
 aktionen.aufgabe = el => aufgabeForm(finde('hausaufgaben', el.dataset.id));
 aktionen.aufgabeNeu = () => aufgabeForm();
+aktionen.klausurNeu = () => klausurForm();
 aktionen.klausur = el => klausurBlatt(el.dataset.id);
 aktionen.lehrer = () => formular({
   titel: 'Schul-Links',

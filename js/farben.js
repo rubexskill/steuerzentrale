@@ -9,8 +9,8 @@ export const FARBEN = {
   gelb: { f: '#FFD60A', t: '#1C1C1E', name: 'Gelb' },
   tuerkis: { f: '#5FE3D0', t: '#04302A', name: 'Türkis' },
   indigo: { f: '#5E5CE6', t: '#F5F5F7', name: 'Indigo' },
-  grau: { f: 'rgba(255,255,255,0.16)', t: '#F5F5F7', name: 'Grau', punkt: '#8E8E93' },
-  frei: { f: 'rgba(255,255,255,0.10)', t: '#F5F5F7', name: 'Frei', punkt: '#636366' },
+  grau: { f: 'rgba(255,255,255,0.16)', t: '#F5F5F7', name: 'Grau', punkt: '#AEAEB2' },
+  frei: { f: 'rgba(255,255,255,0.10)', t: '#F5F5F7', name: 'Frei', punkt: '#8E8E93' },
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;

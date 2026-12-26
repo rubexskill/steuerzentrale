@@ -58,8 +58,27 @@ export function zeige(el, inhalt) {
  * Zeilen mit data-weg (z. B. vergangene Termine) fliegen zuerst raus.
  * data-passend="alle": Es muss alles zu sehen sein. Die Zeilen rücken in zwei Stufen zusammen, erst danach rollt die Liste.
  */
+/** Zu lange einzeilige Texte enden nach einem ganzen Wort statt mitten darin. Der volle Text bleibt gemerkt. */
+const ganz = new WeakMap();
+function ganzeWoerter(wurzel) {
+  const zuLang = [];
+  for (const e of $$('.eine,.block>b:not(.zwei),.wspur>button>b:not(.zwei)', wurzel)) {
+    const t = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim()).sort((a, b) => b.data.length - a.data.length)[0];
+    if (!t) continue;
+    if (ganz.has(t)) t.data = ganz.get(t); else ganz.set(t, t.data);
+    zuLang.push([e, t]);
+  }
+  for (const [e, t] of zuLang.filter(([e]) => e.clientWidth && e.scrollWidth > e.clientWidth)) {
+    const w = t.data.trimEnd().split(' ');
+    let i = w.length;
+    while (--i > 0) { t.data = w.slice(0, i).join(' ').replace(/[\s,;:·+&–-]+$/, '') + '…'; if (e.scrollWidth <= e.clientWidth) break; }
+    if (i < 1) t.data = ganz.get(t);     // ein einziges langes Wort: normale Auslassungspunkte
+  }
+}
+
 const ENGER = ['eng1', 'eng2', 'rollt'];
 export function passend(wurzel) {
+  ganzeWoerter(wurzel);
   for (const box of $$('[data-passend]', wurzel)) {
     const zeilen = [...box.children];
     zeilen.forEach(z => { z.hidden = false; });

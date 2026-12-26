@@ -25,11 +25,11 @@ export function serie(g, heute = tag()) {
 export function zeichne() {
   const heute = tag(), woche = wochentage(heute), G = hole('gewohnheiten').gewohnheiten;
   const fertig = G.filter(g => g.erledigt?.includes(heute)).length;
-  zeige($('#gewohnheiten'), html`<div class="kopfzeile"><button class="titel gross" data-akt="gewohnheitListe">Gewohnheiten</button><span class="neben" style="font-weight:600;color:var(--grau3)">heute <span style="color:var(--gruen)">${fertig}</span>/${G.length}</span></div>
-    <div class="gtage" aria-hidden="true"><span></span><span></span>${woche.map((t, i) => html`<span class="${t === heute ? 'heute' : ''}">${'MDMDFSS'[i]}</span>`)}</div>
-    <div class="liste" data-passend="alle">${G.map(g => {
+  zeige($('#gewohnheiten'), html`<div class="kopfzeile"><button class="titel gross" data-akt="gewohnheitListe">Gewohnheiten</button><span class="neben" style="font-weight:600;color:var(--grau3)" ${G.length ? '' : 'hidden'}>heute <span style="color:var(--gruen)">${fertig}</span>/${G.length}</span></div>
+    <div class="gtage" aria-hidden="true" ${G.length ? '' : 'hidden'}><span></span><span></span>${woche.map((t, i) => html`<span class="${t === heute ? 'heute' : ''}">${'MDMDFSS'[i]}</span>`)}</div>
+    ${G.length ? '' : html`<button class="leer" data-akt="gewohnheitListe"><b>Noch keine Gewohnheiten</b>Antippen, um die erste anzulegen.</button>`}<div class="liste" data-passend="alle">${G.map(g => {
       const an = g.erledigt?.includes(heute), n = serie(g, heute);
-      const unter = an || !g.ziel ? (n ? html`<small class="serie eine">🔥 ${n} ${n === 1 ? 'Tag' : 'Tage'}</small>` : html`<small>heute offen</small>`) : html`<small class="eine">${g.ziel} offen</small>`;
+      const unter = an || !g.ziel ? (n ? html`<small class="serie eine">🔥 ${n}<span> ${n === 1 ? 'Tag' : 'Tage'}</span></small>` : html`<small>heute offen</small>`) : html`<small class="eine">${g.ziel} offen</small>`;
       return html`<div class="gzeile" ${zeile('gewohnheit', g.id)}>
         <button class="gkreis" data-akt="gewohnheit" data-id="${g.id}" aria-pressed="${an ? 'true' : 'false'}" aria-label="${g.name}"><span>${ICON.haken}</span></button>
         <span class="gname"><b class="eine">${g.name}</b>${unter}</span>
@@ -72,7 +72,7 @@ aktionen.gewohnheitListe = () => {
   const b = blatt({
     titel: 'Gewohnheiten', dateien: ['gewohnheiten'],
     kopf: html`<button class="rund" data-neu aria-label="Neue Gewohnheit">${ICON.plus}</button>`,
-    inhalt: () => html`<div class="gruppe">${hole('gewohnheiten').gewohnheiten.map(g => html`<button class="gzl" data-g="${g.id}" ${zeile('gewohnheit', g.id)}><i class="punkt" style="background:${punkt(g.farbe)}"></i><span class="links">${g.name}<small>${g.ziel}</small></span><small>🔥 ${serie(g)}</small></button>`)}</div>
+    inhalt: () => html`<div class="gruppe">${hole('gewohnheiten').gewohnheiten.map(g => html`<button class="gzl" data-g="${g.id}" ${zeile('gewohnheit', g.id)}><i class="punkt" style="background:${punkt(g.farbe)}"></i><span class="links">${g.name}<small>${g.ziel}</small></span><small>${serie(g) ? `🔥 ${serie(g)}` : ''}</small></button>`)}</div>
       <p class="hinweis">Antippen zum Bearbeiten, nach links wischen zum Löschen. Lange drücken, um gestern nachzutragen.</p>`,
   });
   b.el.addEventListener('click', e => { const k = e.target.closest('[data-g],[data-neu]'); if (k) { b.zu(); form(k.dataset.g ? finde(k.dataset.g) : undefined); } });

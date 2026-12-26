@@ -3,7 +3,7 @@
 import { html, roh, zeige, $, $$, klemme, vibriere, schmal } from '../hilfe.js';
 import { hole, speichere, aendere } from '../speicher.js';
 import { tag, plusTage, inMinuten, alsZeit, kurzZeit, jetztMinuten, uhr, istTag, TAGE_LANG, datumVon } from '../zeit.js';
-import { flaeche, blockFarbe } from '../farben.js';
+import { flaeche, blockFarbe, punkt } from '../farben.js';
 import { aktionen, schluckeKlick } from '../akt.js';
 import { formular } from '../blatt.js';
 import { arten, loesche, eintragMenue } from '../eintraege.js';
@@ -59,38 +59,63 @@ const rollbox = () => (schmal.matches ? $('#raster') : $('.prollen', feld));
 const rollt = () => (schmal.matches ? rollbox().scrollTop : rollbox().scrollLeft);
 const rolleUm = v => { if (schmal.matches) rollbox().scrollTop += v; else rollbox().scrollLeft += v; };
 
+const BUCHSTABE = 5;   // Minuten je Zeichen in 11 px, halbfett
+/** So viele ganze Wörter, wie in den Platz passen: „Tasche packen, losgehen“ → „Tasche packen“. Nie mitten im Wort. */
+export function gekuerzt(titel, platz) {
+  const w = String(titel ?? '').trim().split(/\s+/);
+  while (w.length && w.join(' ').length * BUCHSTABE + 8 > platz) w.pop();
+  while (w.length && /^(?:[+&,;:·–-]+|und|mit|für|in|im|am|an|auf|zu|zum|zur|der|die|das|den|dem|ein|eine|vor|nach|bis|oder)$/i.test(w.at(-1))) w.pop();
+  return w.join(' ').replace(/[,;:·–-]+$/, '');
+}
+
 /**
  * Zeile auf dem iPad: Passt ein Name nicht in sein kurzes Feld, steht er daneben, wo der Plan frei ist.
  * Gerechnet wird in Minuten: 1 Stunde ist rund 5 rem breit, ein Buchstabe braucht je nach Schrift 4 bis 5,5 Minuten.
- * Ergebnis je Eintrag: name = { wo: 'innen' | 'rechts' | 'links' | '', platz }.
+ * Zwei kurze Einträge hintereinander schreiben ihre Namen übereinander (reihe 1 und 2).
+ * Ergebnis je Eintrag: name = { wo: 'innen' | 'rechts' | 'links' | '', platz, text, reihe }.
  */
 export function benenne(liste, vorlagen) {
   const belegt = liste.map(x => [x.a, x.e]);
-  const daneben = (x, braucht) => {
-    const rechts = Math.min(BIS, ...belegt.filter(([a]) => a >= x.e).map(([a]) => a)) - x.e, links = x.a - Math.max(VON, ...belegt.filter(([, e]) => e <= x.a).map(([, e]) => e));
-    const wo = rechts >= braucht ? 'rechts' : links >= braucht ? 'links' : rechts >= 60 ? 'rechts' : links >= 60 ? 'links' : '';
-    const platz = wo === 'rechts' ? rechts : links, nimmt = Math.min(platz, braucht);
-    if (wo) belegt.push(wo === 'rechts' ? [x.e, x.e + nimmt] : [x.a - nimmt, x.a]);
-    return { wo, platz };
+  const freiUm = x => [Math.min(BIS, ...belegt.filter(([a]) => a >= x.e).map(([a]) => a)) - x.e, x.a - Math.max(VON, ...belegt.filter(([, e]) => e <= x.a).map(([, e]) => e))];
+  const daneben = (x, braucht, titel) => {
+    const [rechts, links] = freiUm(x);
+    const [r, l] = [rechts, links].map(m => gekuerzt(titel, m).length);        // passt nichts ganz, gewinnt die Seite mit mehr Wörtern
+    const wo = rechts >= braucht ? 'rechts' : links >= braucht ? 'links' : r && r >= l ? 'rechts' : l ? 'links' : '';
+    const platz = wo === 'rechts' ? rechts : links, nimmt = Math.min(platz, braucht), text = wo ? gekuerzt(titel, platz) : '';
+    if (!text) return { wo: '', platz: 0 };
+    belegt.push(wo === 'rechts' ? [x.e, x.e + nimmt] : [x.a - nimmt, x.a]);
+    return { wo, platz, text };
   };
-  for (const x of liste) {
-    const min = x.e - x.a, braucht = String(x.b.titel ?? '').length * 5.4 + 8;
-    x.name = min > 30 || x.spuren > 1 || braucht <= min ? { wo: 'innen' } : daneben(x, braucht);
+  const laenge = x => String(x.b.titel ?? '').length * BUCHSTABE + 8, kurz = x => x && x.e - x.a < 30 && x.spuren < 2;
+  liste.forEach((x, i) => {
+    if (x.name) return;
+    const min = x.e - x.a, y = liste[i + 1];
+    // Zwei kurze direkt nacheinander: ein gemeinsamer Platz für beide Namen
+    if (kurz(x) && kurz(y) && y.a - x.e < 15 && !(kurz(liste[i + 2]) && liste[i + 2].a - y.e < 15)) {
+      const zwei = { a: x.a, e: y.e }, lang = Math.max(laenge(x), laenge(y)), { wo, platz } = [x, y].every(z => gekuerzt(z.b.titel, Math.max(...freiUm(zwei)))) ? daneben(zwei, lang, 'x') : { wo: '' };
+      if (wo) {
+        // Der Abstand zählt ab dem eigenen Strich, die Namen stehen aber beide neben dem Paar.
+        const nenne = (z, reihe) => ({ wo, platz, text: gekuerzt(z.b.titel, platz), reihe, weg: wo === 'rechts' ? y.e - z.e : z.a - x.a });
+        x.name = nenne(x, 1); y.name = nenne(y, 2);
+        return;
+      }
+    }
+    x.name = min > 30 || x.spuren > 1 || laenge(x) <= min ? { wo: 'innen' } : daneben(x, laenge(x), x.b.titel);
     if (!x.name.wo && min >= 30) x.name = { wo: 'innen' };
-  }
+  });
   const frei = vorlagen.map(v => !belegt.some(([a, e]) => a < v.e && e > v.a));
   vorlagen.forEach(v => belegt.push([v.a, v.e]));
   vorlagen.forEach((v, i) => {
     const min = v.e - v.a, wort = Math.max(0, ...v.titel.split(/[\s-]+/).map(w => w.length));
-    v.name = !frei[i] ? { wo: '' } : min >= 30 && wort * 4 + 9 <= min ? { wo: 'innen' } : daneben(v, v.titel.length * 5 + 8);
+    v.name = !frei[i] ? { wo: '' } : min >= 30 && wort * 4 + 9 <= min ? { wo: 'innen' } : daneben(v, v.titel.length * 5 + 8, v.titel);
   });
   return { liste, vorlagen };
 }
-const neben = (n, titel, min) => html`<b class="neben-${n.wo}" style="max-width:${Math.floor(n.platz / min * 100)}%">${titel}</b>`;
+const neben = (n, min) => html`<b class="neben-${n.wo} ${n.reihe ? 'reihe' + n.reihe : ''}" ${n.weg ? html`style="margin-${n.wo === 'rechts' ? 'left' : 'right'}:calc(${n.weg / min * 100}% + 2px)"` : ''}>${n.text}</b>`;
 
 /** Feste Zeiten aus der Tagesvorlage, schwach hinter den Blöcken. Der Name steht nur da, wo nichts darüber liegt. */
 const vorlagen = t => vorlageFuer(t, hole('einstellungen')).filter(v => v.e > VON && v.a < BIS).map(v => ({ ...v, a: Math.max(v.a, VON), e: Math.min(v.e, BIS) }));
-const vorlage = v => html`<span class="vorlage" style="${lage(v.a, v.e)}">${v.name.wo === 'innen' ? v.titel : v.name.wo ? neben(v.name, v.titel, v.e - v.a) : ''}</span>`;
+const vorlage = v => html`<span class="vorlage" style="${lage(v.a, v.e)}">${v.name.wo === 'innen' ? v.titel : v.name.wo ? neben(v.name, v.e - v.a) : ''}</span>`;
 const vorlageHoch = l => v => html`<span class="vorlage ${v.e - v.a < 30 ? 'kurz' : ''}" style="${lageHoch(v.a, v.e)}">${l.some(x => x.a < v.e && x.e > v.a) ? '' : v.titel}</span>`;
 const zeileVon = (t, bloecke) => { const { liste, vorlagen: V } = benenne(anordnen(bloecke, t), vorlagen(t)); return html`${V.map(vorlage)}${liste.map(block)}`; };
 
@@ -107,10 +132,12 @@ function blockHoch({ b, a, e, spur, spuren }) {
 function block({ b, a, e, spur, spuren, name }) {
   const f = flaeche(blockFarbe(b)), min = klemme(e, VON, BIS) - klemme(a, VON, BIS);
   const hoehe = spuren > 1 ? `;top:calc(3px + (100% - 6px) * ${spur} / ${spuren});bottom:auto;height:calc((100% - 6px) / ${spuren} - 1px)` : '';
-  const klasse = ['block', spuren > 1 && 'lane', min < 60 && 'eng', min < 35 && 'mini', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
+  const klasse = ['block', spuren > 1 && 'lane', min < 60 && 'eng', min < 35 && 'mini', min < 30 && spuren < 2 && 'strich', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
+  const laenge = String(b.titel ?? '').length * BUCHSTABE + 8;
   // Kurze Blöcke zeigen nur, was wirklich hineinpasst – nie halbe Zeiten.
-  const zeit = min >= 60 ? spanne(a, e) : min >= 30 && name.wo === 'innen' ? kurzZeit(alsZeit(a)) : '';
-  return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lage(a, e)}${roh(hoehe)};background:${f.f};color:${f.t}">${name.wo === 'innen' ? html`<b>${b.titel}</b>` : name.wo ? neben(name, b.titel, min) : ''}${zeit ? html`<small>${zeit}</small>` : ''}<span class="griff l" data-griff="l"></span><span class="griff r" data-griff="r"></span></div>`;
+  const zwei = min > 30 && spuren < 2 && laenge + 2 > min && !String(b.titel).split(/\s+/).slice(0, 2).some(w => w.length * BUCHSTABE + 8 > min);   // langer Name: zwei Zeilen statt der Uhrzeit
+  const zeit = zwei || (spuren > 1 && laenge > min - 55) ? '' : min >= 60 ? spanne(a, e) : min >= 30 && name.wo === 'innen' ? kurzZeit(alsZeit(a)) : '';
+  return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lage(a, e)}${roh(hoehe)};--f:${punkt(blockFarbe(b))};background:${f.f};color:${f.t}">${spuren > 1 && min < 30 ? '' : name.wo === 'innen' ? html`<b class="${zwei ? 'zwei' : ''}">${b.titel}</b>` : name.wo ? neben(name, min) : ''}${zeit ? html`<small>${zeit}</small>` : ''}<span class="griff l" data-griff="l"></span><span class="griff r" data-griff="r"></span></div>`;
 }
 
 const zeilenName = t => {
@@ -147,7 +174,7 @@ function zeichneHoch(bloecke, stoss) {
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="top:${pct(i * 60)}"><span>${i + VON / 60}:00</span></i>`)}</div>
       <div class="pspur" data-tag="${t}">${vorlagen(t).map(vorlageHoch(l))}${l.map(blockHoch)}</div>
       <span class="jetzt" hidden><b></b></span>
-    </div>${l.length ? '' : html`<p class="pleer leer">Noch nichts geplant. Tipp auf eine Uhrzeit.</p>`}`);
+    </div>${l.length || vorlagen(t).length ? '' : html`<p class="pleer leer">Noch nichts geplant. Tipp auf eine Uhrzeit.</p>`}`);
   jetztLinie();
 }
 
