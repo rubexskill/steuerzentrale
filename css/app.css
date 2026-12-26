@@ -626,6 +626,9 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .block.hoch.eng{flex-direction:row;align-items:center;gap:.5rem;padding:0 .625rem}
   .block.hoch.eng b{font-size:.8125rem;min-width:0}.block.hoch.eng small{flex:none;letter-spacing:0}
   .block.hoch.mini b,.block.hoch.mini small{font-size:.6875rem;line-height:.8125rem}
+  /* zwei nebeneinander und kurz: Name oben, Uhrzeit darunter, damit der Name ganz dasteht */
+  .hoch .schmal2.schmal2{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:0 .4375rem}
+  .hoch .schmal2.schmal2 b,.hoch .schmal2.schmal2 small{max-width:100%;font-size:.75rem;line-height:.9375rem}.hoch .schmal2.schmal2 b{margin-bottom:-.125rem}.hoch .schmal2.schmal2 small{font-size:.6875rem;line-height:.75rem}
   /* Griff unten in der Mitte, sobald der Block ausgewählt ist */
   .gewaehlt .griff.u{top:auto;left:50%;right:auto;bottom:-1.75rem;height:2.25rem;width:6rem;margin-left:-3rem;cursor:ns-resize}
   .gewaehlt .griff.u::before{left:50%;top:.15625rem;margin:0 0 0 -.34375rem}

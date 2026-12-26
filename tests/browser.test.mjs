@@ -581,7 +581,7 @@ for (const [name, groesse, rand] of [['iPad', [1366, 1024], IPAD], ['iPhone', [3
   await ruhe(p); await p.locator('.neuheit').first().waitFor(); await p.locator('.netz').scrollIntoViewIfNeeded(); await p.clock.runFor(200);
   assert.ok(await leuchtet(p, '.netz') > 60, 'Kugeln sind zu sehen');
   const gleich = (a, b) => a.every((q, i) => Math.hypot(q[0] - b[i][0], q[1] - b[i][1]) < .5), roll = () => p.evaluate(() => document.querySelector('#raster').scrollTop), r0 = await roll();
-  const a = await punkte(p, '.netz'); await p.clock.runFor(1200); assert.ok(!gleich(a, await punkte(p, '.netz')), 'dreht sich von selbst');
+  const a = await punkte(p, '.netz'); await p.clock.runFor(4000); /* länger als die Pause an einer Notiz */ assert.ok(!gleich(a, await punkte(p, '.netz')), 'dreht sich von selbst');
   const [x, y] = await mitte(p, '.netz'), vor = await punkte(p, '.netz');
   await zuegig(p, async () => { await f.ab(x, y); await f.zu(x + 30, y - 90, [x, y], 6); }); await p.clock.runFor(60);
   assert.ok(!gleich(vor, await punkte(p, '.netz')), 'Finger dreht'); assert.equal(await roll(), r0, 'Seite bleibt stehen');
@@ -620,8 +620,7 @@ test('Bösartige Inhalte werden nur als Text gezeigt', async () => {
   const d = daten(); d.todos.todos[1].titel = x; d.plan.bloecke[1].titel = x; d.plan.bloecke[1].farbe = 'red;background:url(//x)'; d.projekte.projekte[0].link = 'javascript:window.boese=1'; d.status.link = 'javascript:1'; d.inbox.eintraege[0].art = x; d.gym.werte.erholungText = x;
   const p = await oeffne({ daten: d, github: g, token: 'github_pat_test' });
   await ruhe(p); await p.click('.netz'); await p.clock.runFor(500); await p.waitForTimeout(150);
-  const c = await p.locator('.netzgross canvas').first().boundingBox();
-  await p.mouse.click(c.x + c.width / 2, c.y + c.height / 2); await p.waitForTimeout(150);
+  await p.mouse.click(...await punktIm(p)); await p.waitForTimeout(150);
   assert.equal(await p.locator('.notiz').count(), 1);
   assert.equal(await p.evaluate(() => window.boese), undefined);
   assert.equal(await p.locator('img').count(), 0);
@@ -1392,13 +1391,13 @@ test('Wetter: eigenes Foto pro Outfit bleibt auf dem Gerät', async () => {
   return p;
 });
 
-// Vier Tests laufen gleichzeitig, jeder in seinem eigenen Browser-Profil
+// Zwei Tests laufen gleichzeitig, jeder in seinem eigenen Browser-Profil (das Gehirn zeichnet hier ohne Grafikkarte, mehr überlastet den Rechner)
 // Aufteilen: node tests/browser.test.mjs '' 1/2  und  '' 2/2  nebeneinander
 const filter = process.argv[2], [teil, teile] = (process.argv[3] ?? '1/1').split('/').map(Number);
 const reihe = tests.filter(([n]) => !filter || new RegExp(filter).test(n)).filter((_, i) => i % teile === teil - 1);
 let schlecht = 0;
 const grenze = f => { let uhr; return Promise.race([f(), new Promise((_, nein) => { uhr = setTimeout(() => nein(new Error('dauert über 40 s')), 40e3); })]).finally(() => clearTimeout(uhr)); };
-await Promise.all(Array.from({ length: 4 }, async () => {
+await Promise.all(Array.from({ length: 2 }, async () => {
   for (let n; (n = reihe.shift());) {
     const [name, f] = n;
     try {

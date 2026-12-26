@@ -91,7 +91,7 @@ function zeichner(canvas, netz) {
       const [cg, sg, cn, sn] = [Math.cos(gier), Math.sin(gier), Math.cos(nick), Math.sin(nick)];
       const m = [cg, sn * sg, -cn * sg, 0, cn, sn, sg, -sn * cg, cn * cg];          // spaltenweise: erst um die Hochachse, dann kippen
       // Die Kamera passt sich an: Das Gehirn liegt in Ruhe immer ganz im Feld.
-      const randX = gross ? Math.min(60, b * .05) : 8, randO = gross ? 44 : 6, randU = gross ? 88 : 6;
+      const randX = gross ? Math.min(60, b * .05) : 8, randO = gross ? 44 : 6, randU = gross ? 116 : 6;
       let [links, rechts, unten, oben] = [-.2, .2, -.2, .2];
       for (const r of G.huelle) {
         const w = Math.max(ABSTAND - (m[2] * r[0] + m[5] * r[1] + m[8] * r[2]), .5);
@@ -124,7 +124,7 @@ function zeichner(canvas, netz) {
         if (P === W) {
           gl.uniform1f(P.u('masz'), dick * (gross ? .0053 : .0075) * dpr); gl.uniform1f(P.u('zeit'), zeit / 900);
           an = [feld(P, 'r', puffer.wort, 3), feld(P, 'n', puffer.wnorm, 3), feld(P, 'f', puffer.wfarbe, 4)];
-          gl.drawArrays(gl.POINTS, 0, Math.round(G.anzahl * (gross ? 1 : .5)));
+          gl.drawArrays(gl.POINTS, 0, Math.round(Math.min(G.anzahl, b * h / (gross ? 7 : 3))));
         } else if (P === L) {
           gl.uniform2f(P.u('bild'), b / 2, h / 2); gl.uniform1f(P.u('breite'), gross ? 1.2 : .8);
           an = [feld(P, 'a', puffer.a, 3), feld(P, 'b', puffer.b, 3), feld(P, 'e', puffer.ecke, 4)];

@@ -21,7 +21,8 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 - Immer mit Rändern für Notch und Home-Balken testen (`rand` in `tests/hilfen.mjs`): iPad oben 24 und 32, unten 20.
 - Was ganz zu sehen sein muss, bekommt `data-passend="alle"` (rückt zusammen, statt Zeilen auszublenden).
 - **iOS 26 legt oben einen Schleier** über Apps vom Home-Bildschirm, bis gut 40 px unter die Statusleiste. Dort steht nie etwas Wichtiges (`--luft` in `css/app.css`).
-- Texte nie mitten im Wort kürzen oder trennen, Uhrzeiten nie umbrechen. Kurze Blöcke im Tagesplan sind Striche in ihrer Farbe, nie graue Pillen.
+- Texte nie mitten im Wort kürzen oder trennen, Uhrzeiten nie umbrechen. Jeder Eintrag im Tagesplan zeigt immer Name und Uhrzeit, auch wenn er nur 15 Minuten lang ist.
+- Nichts von Hand eintragen, was sich automatisch holen lässt (Gesundheit, Limits, Status). Fenster und Eingaben wie in iOS: von unten hoch, neue Einträge direkt in der Liste.
 - Leere Kacheln: kurze fette Zeile, darunter ein Satz, was man tun kann.
 
 ## Arbeiten

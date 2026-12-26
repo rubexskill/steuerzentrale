@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 7, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 8, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -88,17 +88,42 @@ Bis: [Schlaf, Variable antippen → Enddatum]
 
 Die Adresse enthält deine Schlüssel: **nie in einen Chat schicken und den Kurzbefehl nicht teilen.**
 
+## Limits und „Claude Code baut“ einrichten
+Einmal, danach kommt alles von selbst. Ohne das bleibt der Stand stehen.
+
+**Cloud** (claude.ai/code): Umgebung „Default“ → Bearbeiten → **Setup script**, das hier einfügen und speichern:
+```bash
+#!/bin/bash
+mkdir -p ~/.steuerzentrale && cd ~/.steuerzentrale || exit 0
+curl -fsSL https://rubexskill.github.io/steuerzentrale/werkzeuge/melden.mjs -o melden.mjs && node melden.mjs einrichten || true
+```
+Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. Sonst darf sie dort nichts eintragen.
+
+**Surface:** Dort zu Claude Code sagen:
+> Lade https://rubexskill.github.io/steuerzentrale/werkzeuge/melden.mjs herunter und führe `node melden.mjs einrichten` aus. Prüfe vorher, dass `gh auth status` angemeldet ist.
+
 ## Fertig
 - Alle Kacheln aus dem Entwurf, als installierbare App, startet auch ohne Internet
-- Tagesplan: halten und ziehen, Länge an beiden Rändern ändern, Heute ↔ Morgen, Woche
-- Nächster Schritt mit Timer und „Was Kleineres“
+- Tagesplan: Block antippen, dann ziehen oder verlängern, Heute ↔ Morgen, Kalender
+- Nächster Schritt mit Restzeit und „Was Kleineres“
 - To-dos, Gewohnheiten mit Serie, Schule, Klausur-Countdown
 - Ideen-Inbox: halten und sprechen, Etikett wird erkannt; ohne Mikro öffnet sich ein Textfeld
 - Wetter alle 3 Stunden, Anzieh-Tipp, Figur mit passender Kleidung, eigene Fotos pro Outfit
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
-- **Neu in Version 6 – Fehler und Politur:**
+- **Neu in Version 7 und 8 – dein Feedback vom iPad:**
+  - **Gesundheit:** nichts mehr von Hand. Kurzbefehl schickt die Werte, das Gerät verschlüsselt sie vorher. Athlytic hat eine eigene Export-Aktion (Pro).
+  - **Ruckeln:** Ziehen und Wischen laufen über die Grafikkarte, Buchstaben verschwimmen nicht mehr.
+  - **Tagesplan:** einmal tippen = Block leuchtet und lässt sich ziehen oder verlängern, Doppeltipp = Bearbeiten, daneben tippen = Auswahl weg.
+  - **Fenster:** gleiten von unten hoch, neue To-dos und Gewohnheiten schreibst du direkt in die Liste.
+  - **Nächster Schritt:** zeigt, was gerade läuft, mit Restzeit. Kein Start-Knopf.
+  - **Freizeit** steht grün in den Lücken (abschaltbar in den Einstellungen). Kurze Einträge haben immer Name und Uhrzeit. Kalender neu.
+  - **Projekte:** Name öffnet die App, „…“ zeigt Auftrag und Repo. „Lernplan von Claude“ fragt vorher nach.
+  - **Hausaufgaben in einem Satz:** „Hausaufgaben: Mathe S. 84 Nr. 3 bis Montag, Englisch Vokabeln bis Dienstag“ ins Mikro. Fach, Frist und Dauer werden erkannt, ein Tipp trägt alles ein und legt es in freie Zeit. Haken bei Aufgabe und Block gelten für beide.
+  - **Limits und „Claude Code baut“:** nur noch automatisch, kein Eintragen. Aus einer echten Cloud-Sitzung getestet.
+  - **Zentrale als Gehirn:** Windungen, Kleinhirn, Hirnstamm. Jeder Bereich ist eine Region. Die 5 zuletzt bearbeiteten Notizen haben Namen, ihre Region glüht (rot = am neuesten). Die Kamera gleitet von einer zur nächsten, ein Lichtimpuls läuft voraus.
+- **Version 6 – Fehler und Politur:**
   - **Datumszeile:** Der graue Schleier kommt von iOS 26 selbst, nicht aus der App. Das System legt ihn bei Apps vom Home-Bildschirm über den oberen Rand. Gruß und Datum stehen jetzt in einer Zeile darunter, das Datum ist heller. Fenster beginnen auch tiefer.
   - **Wetter:** groß „ab 11 Uhr Regen“, klein darunter „morgen“. Uhrzeiten werden nie getrennt.
   - **Zentrale-Netz:** Punkte starten als Kugel und halten Abstand. Das Netz füllt die Kachel, bleibt beim Drehen ganz im Bild und in der Mitte. Namen liegen nicht mehr auf Kugeln.
@@ -134,30 +159,21 @@ Die Adresse enthält deine Schlüssel: **nie in einen Chat schicken und den Kurz
   - Danach steht 5 Sekunden „Gelöscht · Rückgängig“ unten.
   - Einstellungen → „Beispiel- und Testdaten löschen“: zeigt vorher, was wegkommt. Einzelnes lässt sich abwählen.
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
-- `werkzeuge/melden.mjs`: Claude Code trägt Limits und „baut gerade“ selbst ein (Anleitung in `werkzeuge/README.md`)
 
 ## Als Erstes testen (auf dem echten iPad)
-**Neu in Version 6** (App einmal ganz schließen und neu öffnen, unten muss „Version 6“ stehen)
-1. **iPad quer:** Ist die Datumszeile oben jetzt normal lesbar? Wenn sie noch grau ist: Screenshot an Claude.
-2. **iPhone:** Ist die Datumszeile dort auch lesbar?
-3. **Netz:** Füllt es die Kachel, und dreht es sich flüssig? Groß öffnen, drehen, zoomen, einen Punkt antippen.
-4. **Tagesplan:** einen 15-Minuten-Strich antippen, dann halten und verschieben. Triffst du ihn gut mit dem Finger?
-
-**Aus Version 5**
-1. Im Lern-Chat den Block „LERNPLAN … ENDE“ ausgeben lassen und kopieren.
-2. Bei „Schule“ auf „Lernblöcke einfügen“ → einsetzen → „Weiter“. Stimmt, was erkannt wurde?
-3. „… Aufgaben übernehmen“ → Vorschlag ansehen → „Übernehmen“. Stehen die türkisen Blöcke im Tagesplan?
-4. Einen Termin auf die Zeit eines Lernblocks legen. Oben im Tagesplan erscheint „Neu verteilen“.
-
-**Aus Version 4**
-1. Ist die Datumszeile oben gut lesbar und unten kein leerer Streifen mehr? Wenn nicht: Einstellungen öffnen und die kleine Zeile mit den Maßen an Claude schicken.
-2. Netz in der Zentrale-Kachel mit dem Finger drehen. Die Seite darf sich nicht bewegen. Dann antippen, mit zwei Fingern zoomen, einen Punkt antippen.
-3. Einen Lernblock antippen und einen Schritt abhaken. Steigt der Lernstand?
+App einmal ganz schließen und neu öffnen. Unten muss „Version 8“ stehen.
+1. **Gesundheit:** Kurzbefehl nach der Anleitung oben bauen. Kommt „✓ Verschlüsselt angekommen“?
+2. **Tagesplan:** Block antippen, ziehen, am Rand verlängern, daneben tippen. Läuft es weich? Doppeltipp öffnet Bearbeiten?
+3. **Löschen:** Eintrag langsam nach links wischen. Bleiben die Buchstaben scharf?
+4. **Tastatur:** neues To-do direkt in der Liste schreiben. Bleibt die Zeile über der Tastatur sichtbar?
+5. **Hausaufgaben:** Mikro halten und alle Hausaufgaben in einem Satz sagen. Stimmen Fach und Frist?
+6. **Gehirn:** Läuft es flüssig, klein und groß? Mit dem Finger drehen, zoomen, eine Notiz antippen.
+7. **Limits:** nach dem Einrichten eine Claude-Code-Sitzung starten. Wird der Punkt nach etwa einer Minute grün?
 
 **Weiterhin**
 1. **iPad:** über die Wetter-Figur, das Körpermodell und den Rand wischen. Es darf sich nichts bewegen.
-2. **iPhone:** unten auf „Plan“ tippen, einen Block halten und verschieben, dann am Griff unten länger ziehen.
-3. Tagesplan auf dem iPad: Block halten, verschieben, in die Zeile „Morgen“ ziehen, am Rand länger machen.
+2. **iPhone:** unten auf „Plan“ tippen, einen Block antippen, verschieben, dann am Griff länger ziehen.
+3. Tagesplan auf dem iPad: einen Block in die Zeile „Morgen“ ziehen.
 4. Mikro oben rechts halten, „Treffen Sonntag 14 Uhr“ sagen, loslassen. Steht es in der Inbox?
 5. Ein To-do abhaken, 10 Sekunden warten. Ist unten der Punkt grün?
 6. Ein To-do nach links wischen, löschen, „Rückgängig“ tippen. Dann einen Block im Tagesplan lange drücken.
@@ -167,21 +183,23 @@ Die Adresse enthält deine Schlüssel: **nie in einen Chat schicken und den Kurz
 ## Fehlt / noch nicht sicher
 - **Nur im Emulator getestet** (Chromium, alle Größen, Finger und Stift nachgestellt). Safari auf dem echten iPad und iPhone noch nicht. Der Gummiband-Effekt selbst lässt sich in Chromium nicht nachstellen, geprüft ist nur, dass sich beim Wischen nichts bewegt.
 - **iPad-Höhe:** Die zu kurze Fensterhöhe ist nachgestellt und behoben. Ob es auf dem echten Gerät genau diese Ursache ist, zeigt erst Test 1.
-- **3D-Netz:** Die Bedienung ist im Emulator geprüft. Wie flüssig es auf iPhone und iPad läuft, zeigt erst das Gerät.
+- **Gehirn:** Die Bedienung ist im Emulator geprüft, unser Rechenanteil liegt bei unter 1 ms je Bild. Wie flüssig es auf iPhone und iPad läuft, zeigt erst das Gerät.
 - **Schultage:** Ist die Tagesvorlage „Schultag“ leer, kennt das Dashboard deine Schulzeit nicht und verteilt dort erst ab 17:30.
 - **Termine ohne Uhrzeit** sperren beim Verteilen den ganzen Tag, Termine ohne Ende zählen 1 Stunde.
 - **Verpasste Blöcke** kommen erst nach einem Abgleich zurück in den Pool, falls sie auf dem anderen Gerät schon abgehakt sind.
 - **„Aus Zwischenablage“:** iOS fragt dabei nach Erlaubnis. Geht es nicht, Finger ins Textfeld halten → „Einsetzen“.
-- **Tagesplan, Wischen:** in der Mitte des Blocks ansetzen. Am Rand ändert Ziehen weiter die Länge. Auf dem iPhone rollt senkrechtes Wischen über einen Block die Seite, erst Halten hebt ihn an.
 - **Beispieldaten** erkennt die App an eindeutigen Titeln wie „Test“, „Beispielaufgabe 2“ oder dem Testsatz „Treffen Sonntag 14 Uhr“. „Mathe-Test lernen“ bleibt stehen.
 - **Sprache in der Home-Bildschirm-App:** Apple schaltet das je nach iPadOS ab. Dann öffnet sich das Textfeld und das Mikro auf der Tastatur geht immer.
 - **Wetter:** mit nachgestellten Antworten getestet, der echte Dienst (Open-Meteo, kostenlos) war von hier aus gesperrt.
 - **Abgleich:** läuft mit echtem Schlüssel (erster Abgleich vom Gerät am 26.12.). Zwei echte Geräte gleichzeitig sind nur nachgestellt getestet.
-- **Limits automatisch:** `melden.mjs` ist mit nachgestellten Daten getestet, aber noch nicht auf dem Surface eingerichtet. Bis dahin Ring antippen und eintragen.
+- **Limits automatisch:** Von Hand ausgelöst hat der Hook aus einer Cloud-Sitzung echte Werte eingetragen. Ob das Setup-Skript ihn in neuen Cloud-Sitzungen von allein startet, zeigt die nächste Sitzung. Auf dem Surface ist er noch nicht eingerichtet. In der Cloud kostet eine Abfrage gut 1000 Tokens des kleinsten Modells, höchstens alle 10 Minuten.
+- **Limits ohne Claude Code:** Nutzt du nur den normalen Claude-Chat, erfährt das Dashboard davon nichts. Der Ring wird dann blasser.
+- **Hausaufgaben:** Fächer erkennt die App an einer festen Liste und an Fächern, die schon eingetragen sind.
 - **Gesundheits-Kurzbefehl:** Verschlüsseln, Hochladen und Anzeigen sind im Emulator durchgetestet. Die Aktionen auf dem iPhone selbst konnte ich nicht ausprobieren, ihre deutschen Namen können leicht abweichen. Den Aufbau des Athlytic-Exports kenne ich nicht aus erster Hand, die App erkennt die Felder am Namen.
 
 ## Als Nächstes
-- Rückmeldung von iPad und iPhone einarbeiten
+- Großer Stresstest und gründliches Durchtesten (Punkt 16, eigener Auftrag)
+- „Lehrer fragen“ (Punkt 11), große Design-Runde, eigene Schul-App, Wetter-Figur nach deinen Fotos
 - Später: Kleiderschrank für genauere Anzieh-Tipps
 
 ## Fragen an Ruben
@@ -194,6 +212,6 @@ Die Adresse enthält deine Schlüssel: **nie in einen Chat schicken und den Kurz
 Claude Code macht nach dem Reset von allein weiter, wenn unter `/config` „Continue automatically at usage limit“ an ist. In der Cloud ist das nicht sicher, dort „mach weiter“ schreiben.
 
 ## Installiert / benutzt
-- 3D-Netz: eigener WebGL-Code (`js/netz3d.js`) statt three.js. Spart rund 700 KB und ein fremdes Paket.
+- Gehirn: eigener WebGL-Code (`js/gehirn.js`, `js/netz3d.js`) statt three.js. Spart rund 700 KB und ein fremdes Paket.
 - Schrift Inter und Körper-Pfade (siehe `LIZENZEN.md`), beide liegen fest im Repo. Kein Paket nötig, um die App zu starten.
 - Nur zum Testen: Playwright (war schon da, nicht im Repo).

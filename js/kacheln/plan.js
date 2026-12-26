@@ -207,7 +207,7 @@ const inSpuren = V => anordnen(V.map(v => ({ v, datum: 'x', start: alsZeit(v.a),
 const klasseV = v => `vorlage ${v.termin ? 'vtermin' : ''}`, farbeV = v => (v.termin ? `;--f:${punkt(v.farbe)}` : '');
 const spurHoehe = (spur, spuren) => (spuren > 1 ? `;top:calc(2px + (100% - 4px) * ${spur} / ${spuren});bottom:auto;height:calc((100% - 4px) / ${spuren} - 1px)` : '');
 const vorlage = v => html`<span class="${klasseV(v)} ${v.spuren > 1 ? 'lane' : ''} ${v.name.wo && v.name.wo !== 'innen' ? 'mitschild' : ''}" style="${lage(v.a, v.e)}${spurHoehe(v.spur, v.spuren)}${farbeV(v)}${roh(einzugAussen(v.name))}">${beschriftet(v.name, v.e - v.a)}</span>`;
-const vorlageHoch = l => v => html`<span class="${klasseV(v)} ${v.e - v.a < 50 ? 'kurz' : ''} ${v.e - v.a < 25 ? 'winzig' : ''}" style="${lageHoch(v.a, v.e)}${v.spuren > 1 ? roh(`;left:calc(${v.spur / v.spuren * 100}% + 1px);right:auto;width:calc(${100 / v.spuren}% - 3px)`) : ''}${farbeV(v)}">${l.some(x => x.a < v.e && x.e > v.a) ? '' : html`<b>${v.titel}</b><small>${v.e - v.a < 45 ? kurzZeit(alsZeit(v.a)) : spanne(v.a, v.e)}</small>`}</span>`;
+const vorlageHoch = l => v => html`<span class="${klasseV(v)} ${v.e - v.a < 50 ? 'kurz' : ''} ${v.e - v.a < 25 ? 'winzig' : v.spuren > 1 && v.e - v.a < 60 ? 'schmal2' : ''}" style="${lageHoch(v.a, v.e)}${v.spuren > 1 ? roh(`;left:calc(${v.spur / v.spuren * 100}% + 1px);right:auto;width:calc(${100 / v.spuren}% - 3px)`) : ''}${farbeV(v)}">${l.some(x => x.a < v.e && x.e > v.a) ? '' : html`<b>${v.titel}</b><small>${v.e - v.a < (v.spuren > 1 ? 60 : 45) ? kurzZeit(alsZeit(v.a)) : spanne(v.a, v.e)}</small>`}</span>`;
 const freizeitHoch = l => html`<span class="freizeit" style="${lageHoch(l.a, l.e)}"><b>Freizeit · ${freiText(l.e - l.a)}</b></span>`;
 const zeileVon = (t, bloecke, f) => { const { liste, vorlagen: V, frei } = benenne(anordnen(bloecke, t), inSpuren(vorlagen(t, bloecke)), f); return html`${zeigtFrei() ? frei.map(l => freizeit(l, f)) : ''}${V.map(vorlage)}${liste.map(block)}`; };
 
@@ -216,8 +216,8 @@ const lageHoch = (a, e) => `top:calc(${pct(klemme(a, VON, BIS) - VON)} + 1px);he
 function blockHoch({ b, a, e, spur, spuren }) {
   const f = flaeche(blockFarbe(b)), min = klemme(e, VON, BIS) - klemme(a, VON, BIS);
   const breite = `;left:calc(100% * ${spur} / ${spuren});width:calc(100% / ${spuren} - 2px)`;
-  const klasse = ['block', 'hoch', spuren > 1 && 'lane', min < 45 && 'eng', min < 30 && 'mini', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
-  const zeit = html`<small>${min >= 45 || (min >= 30 && spuren < 2) ? spanne(a, e) : kurzZeit(alsZeit(a))}</small>`;
+  const klasse = ['block', 'hoch', spuren > 1 && 'lane', min < 45 && 'eng', min < 30 && 'mini', spuren > 1 && min >= 30 && min < 60 && 'schmal2', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
+  const zeit = html`<small>${min >= (spuren > 1 ? 60 : 30) ? spanne(a, e) : kurzZeit(alsZeit(a))}</small>`;
   return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lageHoch(a, e)}${roh(breite)};--f:${punkt(blockFarbe(b))};--p:${punkt(blockFarbe(b))};background:${f.f};color:${f.t}"><b>${b.titel}</b>${zeit}<span class="griff u" data-griff="r"></span></div>`;
 }
 
