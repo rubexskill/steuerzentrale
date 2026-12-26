@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 6, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 7, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -23,6 +23,70 @@ Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei 
 7. Unten steht jetzt ein grüner Punkt mit „Abgeglichen“.
 
 Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit einem eigenen Schlüssel.
+
+## Gesundheit einrichten
+Einmal am **iPhone**, ca. 10 Minuten. Danach trägst du nie wieder etwas ein. Deine Werte werden auf dem iPhone verschlüsselt, erst dann gehen sie in die Zentrale.
+
+**Schritt 1: Passwort festlegen (iPhone)**
+1. Dashboard vom Home-Bildschirm öffnen. Unten muss mindestens „Version 7“ stehen. Es muss mit der Zentrale verbunden sein (grüner Punkt).
+2. Auf **Gym & Health** tippen → **Einmal einrichten**.
+3. Ein neues Passwort eintragen (mindestens 10 Zeichen), **Sichern**, zur Kontrolle noch einmal eintragen, **Sichern**.
+4. Passwort im iPhone-Passwortmanager speichern. Vergisst du es, kann es niemand zurücksetzen.
+5. **Adresse für den Kurzbefehl kopieren** tippen.
+
+**Schritt 2: Kurzbefehl anlegen**
+App **Kurzbefehle** → **+** → Name „Gesundheit“. Dann diese Aktionen nacheinander über die Suche hinzufügen:
+
+| | Suche nach | Einstellen |
+|---|---|---|
+| 1 | **Athlytic** → „Export Athlytic Data“ | Zeitraum: letzte 7 Tage |
+| 2 | **Health** → „Health-Messungen suchen“ | Typ **Schritte** · Startdatum **ist heute** · Gruppieren nach **Tag** |
+| 3 | **Health** → „Health-Messungen suchen“ | Typ **Aktive Energie** · Startdatum **ist heute** · Gruppieren nach **Tag** |
+| 4 | **Text** | siehe unten |
+| 5 | **URL codieren** | nimmt von allein den Text aus 4 |
+| 6 | **URL** | die kopierte Adresse einsetzen, direkt dahinter die Variable „URL-codierter Text“ |
+| 7 | **Webseite** → „Inhalt der Webseite abrufen“ | nimmt von allein die URL aus 6. Nicht „Inhalte von URL abrufen“ nehmen. |
+| 8 | **Mitteilung** → „Mitteilung anzeigen“ | die Variable aus 7 einsetzen |
+
+In den **Text** (4) kommt genau das. Statt der Klammern jeweils die Variable über der Tastatur antippen:
+```
+Schritte: [Ergebnis von 2]
+Energie: [Ergebnis von 3]
+Athlytic: [Ergebnis von 1]
+```
+Athlytic muss ganz unten stehen.
+
+**Schritt 3: Testen**
+Unten auf ▶ tippen und alles erlauben („Immer erlauben“). Die Mitteilung muss mit **✓ Verschlüsselt angekommen** anfangen und deine Werte nennen. Dann im Dashboard abgleichen: Gym & Health füllt sich.
+
+**Schritt 4: Automatisch laufen lassen**
+Kurzbefehle → **Automation** → **+** → **Tageszeit** → z. B. 7:15, täglich, **Sofort ausführen** → Kurzbefehl „Gesundheit“. Das Ganze noch zweimal für mittags und abends.
+**Wichtig:** Ist das iPhone gesperrt, gibt iOS die Health-Werte vermutlich nicht heraus. Dann kommt „Keine Werte bekommen“ und nichts geht verloren. Nimm Uhrzeiten, zu denen du das iPhone meistens in der Hand hast.
+
+**Schritt 5: iPad**
+Dashboard am iPad → **Gym & Health** → **Einmal einrichten** → dasselbe Passwort. Fertig, den Kurzbefehl brauchst du dort nicht.
+
+**Kein Athlytic Pro?** Der Export gehört zu Athlytic Pro. Ohne Pro ersetzt du Aktion 1 durch zwei andere, Erholung und Belastung schätzt dann das Dashboard:
+- „Health-Messungen suchen“: Typ **Schlaf** · Startdatum **in den letzten 2 Tagen** · nicht gruppieren
+- „Health-Messungen suchen“: Typ **Trainingsminuten** · Startdatum **ist heute** · Gruppieren nach **Tag**
+
+```
+Schritte: [Schritte]
+Energie: [Aktive Energie]
+Trainingsminuten: [Trainingsminuten]
+Schlaf: [Schlaf, Variable antippen → Wert]
+Von: [Schlaf, Variable antippen → Startdatum]
+Bis: [Schlaf, Variable antippen → Enddatum]
+```
+
+**Wenn etwas hakt**
+- *Mitteilung leer:* Aktion 7 durch „URLs öffnen“ ersetzen. Dann geht kurz Safari auf und zeigt das Ergebnis.
+- *„Athlytic: kein Text angekommen“:* zwischen 1 und 2 die Aktion „Text aus Eingabe abrufen“ einfügen und im Text (4) deren Ergebnis nehmen.
+- *„Athlytic: nichts erkannt. Felder: …“:* Screenshot davon an Claude. Es stehen nur Feldnamen drin, keine Werte.
+- *Schritte viel zu hoch:* iPhone und Uhr werden doppelt gezählt. In Aktion 2 den Filter „Quelle ist Apple Watch“ ergänzen.
+- *Neuer GitHub-Schlüssel oder anderes Passwort:* Adresse neu kopieren und in Aktion 6 einsetzen.
+
+Die Adresse enthält deine Schlüssel: **nie in einen Chat schicken und den Kurzbefehl nicht teilen.**
 
 ## Fertig
 - Alle Kacheln aus dem Entwurf, als installierbare App, startet auch ohne Internet
@@ -114,7 +178,7 @@ Den Schlüssel nie in einen Chat schicken. Auf dem iPhone genauso, am besten mit
 - **Wetter:** mit nachgestellten Antworten getestet, der echte Dienst (Open-Meteo, kostenlos) war von hier aus gesperrt.
 - **Abgleich:** läuft mit echtem Schlüssel (erster Abgleich vom Gerät am 26.12.). Zwei echte Geräte gleichzeitig sind nur nachgestellt getestet.
 - **Limits automatisch:** `melden.mjs` ist mit nachgestellten Daten getestet, aber noch nicht auf dem Surface eingerichtet. Bis dahin Ring antippen und eintragen.
-- Athlytic-Werte kommen nicht von allein: Screenshot an Claude schicken oder von Hand eintragen.
+- **Gesundheits-Kurzbefehl:** Verschlüsseln, Hochladen und Anzeigen sind im Emulator durchgetestet. Die Aktionen auf dem iPhone selbst konnte ich nicht ausprobieren, ihre deutschen Namen können leicht abweichen. Den Aufbau des Athlytic-Exports kenne ich nicht aus erster Hand, die App erkennt die Felder am Namen.
 
 ## Als Nächstes
 - Rückmeldung von iPad und iPhone einarbeiten

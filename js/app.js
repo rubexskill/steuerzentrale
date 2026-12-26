@@ -4,6 +4,7 @@ import { $, passend } from './hilfe.js';
 import { beiAenderung } from './speicher.js';
 import { tag } from './zeit.js';
 import { starteSync, beiZustand } from './sync.js';
+import { beiGesundheit } from './gesundheit.js';
 import { istOffen, meldung } from './blatt.js';
 import { zeichneFuss } from './einstellungen.js';
 import { raeumeAuf } from './pool.js';
@@ -43,6 +44,8 @@ beiAenderung(datei => {
   if (datei === 'einstellungen') wetter.lade();
   if (datei === 'projekte') projekte.lade();
 });
+
+beiGesundheit(() => zeichne('gym'));
 
 // Uhr: jede halbe Minute alles Zeitabhängige auffrischen (zeichnet nur, was sich geändert hat)
 let heute = tag();

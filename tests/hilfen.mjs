@@ -45,6 +45,7 @@ export class FalschesGitHub {
     if (rest.startsWith('/git/blobs/')) { const t = Object.values(this.dateien).find(x => this.sha(x) === rest.split('/').pop()); return t == null ? this.antwort(404, {}) : { ...this.antwort(200, t), contentType: 'text/plain;charset=utf-8' }; }
     const datei = rest.replace('/contents/', '');
     if (m === 'GET') {
+      if (this.dateien[datei] != null) return this.antwort(200, { sha: this.sha(this.dateien[datei]), content: Buffer.from(this.dateien[datei]).toString('base64').replace(/.{60}/g, '$&\n') });
       const l = Object.entries(this.dateien).filter(([k]) => k.startsWith(datei + '/')).map(([k, t]) => ({ type: 'file', name: k.slice(datei.length + 1), sha: this.sha(t) }));
       return l.length ? this.antwort(200, l) : this.antwort(404, { message: 'Not Found' });
     }

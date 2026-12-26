@@ -242,17 +242,53 @@ test('Schule: abhaken, Links, Klausur-Chip', async () => {
   assert.ok((await datei(p, 'schule')).hausaufgaben[0].erledigt);
   return p;
 });
-test('Gym: Training und Werte eintragen', async () => {
-  const p = await oeffne();
+test('Gym: nichts zum Eintragen, leere Kachel sagt woher die Werte kommen', async () => {
+  let p = await oeffne();
   assert.match(await p.locator('.fehlt').textContent(), /Rücken, Bizeps \+1/);
   await p.click('.gyminnen'); await p.clock.runFor(400);
-  await p.click('.blatt [data-art=Pull]');
-  assert.match(await p.locator('.fehlt').textContent(), /Fehlt: Bauch$/);
-  await p.click('.blatt [data-werte]'); await p.clock.runFor(400);
-  await p.fill('.blatt:last-child [name=erholung]', '101'); await p.click('.blatt .knopf.blau');
-  assert.match(await p.locator('[data-fehler]').textContent(), /0 bis 100/);
-  await p.fill('[name=erholung]', '80'); await p.fill('[name=belastung]', '7,5'); await p.click('.blatt .knopf.blau'); await p.clock.runFor(400);
-  assert.match(await p.locator('.werte').textContent(), /80%Bereit.*7,5\/10Hoch/s);
+  assert.equal(await p.locator('.blatt [data-art], .blatt [data-werte], .blatt input').count(), 0);
+  await p.context().close();
+  p = await oeffne({ daten: {} });
+  assert.match(await p.locator('#gym').textContent(), /Kommt aus Apple Health/);
+  assert.doesNotMatch(await p.locator('#gym').textContent(), /eintragen/);
+  return p;
+});
+test('Gesundheit: Passwort, Kurzbefehl verschlüsselt, Kachel zeigt an, zweites Gerät', async () => {
+  const g = new FalschesGitHub({ 'dashboard-daten/gym.json': JSON.stringify({ werte: {}, trainings: [{ id: 'g1', datum: HEUTE, art: 'Push' }] }) });
+  const o = { daten: {}, github: g, token: 'github_pat_test' }, alt = g.dateien['dashboard-daten/gym.json'];
+  const mitPasswort = async (p, w) => { await p.evaluate(() => { const k = document.createElement('button'); k.dataset.akt = 'gesundheit'; k.id = 'auf'; document.body.append(k); k.click(); k.remove(); }); await p.clock.runFor(500); await p.fill('.blatt [name=passwort]', w); await p.click('.blatt .knopf.blau'); await p.waitForTimeout(700); await p.clock.runFor(300); };
+  const p = await oeffne(o); await ruhe(p);
+  assert.equal(g.dateien['dashboard-daten/gym.json'], alt, 'ohne Passwort bleibt gym.json unberührt');
+  await mitPasswort(p, 'kurz'); assert.match(await p.locator('[data-fehler]').textContent(), /10 Zeichen/);
+  await p.fill('.blatt [name=passwort]', 'Testpasswort 1'); await p.click('.blatt .knopf.blau'); await p.locator('.blatt [name=nochmal]').waitFor();
+  await p.fill('.blatt [name=nochmal]', 'Testpasswort 2'); await p.click('.blatt .knopf.blau'); assert.match(await p.locator('[data-fehler]').textContent(), /verschieden/);
+  await p.fill('.blatt [name=nochmal]', 'Testpasswort 1'); await p.click('.blatt .knopf.blau'); await p.locator('.blatt [data-adresse]').waitFor(); await ruhe(p, 1500);
+  assert.equal(g.json('gym').verschluesselt, 1); assert.doesNotMatch(g.dateien['dashboard-daten/gym.json'], /Push|trainings/);
+  // Adresse kopieren und den Kurzbefehl nachspielen
+  await p.evaluate(() => { navigator.clipboard.writeText = async t => { window.kopiert = t; }; });
+  await p.click('.blatt [data-adresse]'); const adresse = await p.evaluate(() => window.kopiert);
+  assert.match(adresse, /kurzbefehl\.html#[\w-]+~$/);
+  const k = await p.context().newPage(), melden = [];
+  k.on('console', m => m.type() === 'error' && melden.push(m.text())); k.on('request', r => melden.push(r.url()));
+  if (ZEIT) await k.clock.install({ time: new Date(ZEIT) });
+  const text = `Schritte: 8.432\nEnergie: 640 kcal\nAthlytic: ${JSON.stringify({ days: [{ date: HEUTE, recovery: { score: 71 }, exertion: { score: 5.2 }, sleep: { durationMinutes: 440 }, workouts: [{ type: 'Hockey', durationMinutes: 80 }] }] })}`;
+  await k.goto(adresse + encodeURIComponent(text));
+  assert.match(await k.locator('body').innerText(), /✓ Verschlüsselt angekommen[\s\S]*Schlaf: 7 h 20 min[\s\S]*Erholung: 71 %/);
+  assert.ok(!k.url().includes('#'), 'Schlüssel steht nicht mehr in der Adresse');
+  await k.goto('about:blank'); await k.goto(adresse + encodeURIComponent('Schritte: 9.001')); assert.match(await k.locator('body').innerText(), /✓/);
+  await k.goto('about:blank'); await k.goto(adresse + encodeURIComponent('Schritte: ')); assert.match(await k.locator('body').innerText(), /✗ Keine Werte/);
+  await k.goto('about:blank'); await k.goto(adresse.replace(/#.*/, '#quatsch~x')); assert.match(await k.locator('body').innerText(), /✗ Die Adresse/);
+  assert.ok(!melden.some(u => /8\.?432|640/.test(u) && !u.startsWith('http://127')), 'keine Werte im Klartext nach draußen');
+  await k.close();
+  assert.doesNotMatch(g.dateien['dashboard-daten/gesundheit.json'], /schritte|Hockey|8432/); assert.ok(!g.schreiben.some(([, m]) => /\d{3}/.test(m)));
+  await p.click('.blatt [data-zu]'); await p.clock.runFor(400); await p.click('#fuss button'); await p.clock.runFor(400); await p.click('.blatt [data-jetzt]'); await ruhe(p, 1500);
+  assert.match(await p.locator('#gym .werte').textContent(), /71%Bereit.*7 h 20 min.*5,2\/10Im Ziel.*640\s*9\.001 Schr\./s);
+  // Zweites Gerät: falsches Passwort wird erkannt, richtiges zeigt alles
+  const q = await oeffne(o); await ruhe(q); assert.match(await q.locator('#gym').textContent(), /Kommt aus Apple Health/);
+  await mitPasswort(q, 'falsches Passwort'); assert.match(await q.locator('[data-fehler]').textContent(), /nicht das Passwort/);
+  await q.fill('.blatt [name=passwort]', 'Testpasswort 1'); await q.click('.blatt .knopf.blau'); await q.locator('.blatt [data-adresse]').waitFor(); await ruhe(q, 1500);
+  assert.match(await q.locator('#gym .werte').textContent(), /71%/); assert.equal((await datei(q, 'gym')).trainings[0].art, 'Push');
+  assert.deepEqual(q.fehler, []); await q.context().close();
   return p;
 });
 
@@ -347,16 +383,16 @@ test('Abgleich: verbinden, holen, schreiben, Claude ändert, Löschen kommt an',
   return p;
 });
 test('Abgleich: gleichzeitig geändert (409) und kaputte Datei', async () => {
-  const g = new FalschesGitHub({ ...json('todos', { todos: [{ id: 'a', titel: 'A', wann: 'heute' }, { id: 'b', titel: 'B', wann: 'heute' }] }), 'dashboard-daten/gym.json': '{ kaputt' });
+  const g = new FalschesGitHub({ ...json('todos', { todos: [{ id: 'a', titel: 'A', wann: 'heute' }, { id: 'b', titel: 'B', wann: 'heute' }] }), 'dashboard-daten/schule.json': '{ kaputt' });
   const p = await oeffne({ daten: {}, github: g, token: 'github_pat_test' });
   await ruhe(p);
-  assert.match(await p.locator('#fuss').textContent(), /gym.json ist kein gültiges JSON/);
+  assert.match(await p.locator('#fuss').textContent(), /schule.json ist kein gültiges JSON/);
   g.vorSchreiben = () => { g.vorSchreiben = null; Object.assign(g.dateien, json('todos', { todos: [{ id: 'a', titel: 'A', wann: 'heute' }, { id: 'b', titel: 'B neu', wann: 'heute' }, { id: 'c', titel: 'C', wann: 'heute' }] })); };
   await p.click('#todos .todo >> nth=0'); await ruhe(p, 1500);
   const t = g.json('todos').todos;
   assert.deepEqual(t.map(x => x.titel), ['A', 'B neu', 'C']);
   assert.ok(t[0].erledigt, 'eigener Haken bleibt');
-  assert.equal(g.dateien['dashboard-daten/gym.json'], '{ kaputt', 'kaputte Datei wird nie überschrieben');
+  assert.equal(g.dateien['dashboard-daten/schule.json'], '{ kaputt', 'kaputte Datei wird nie überschrieben');
   return p;
 });
 test('Abgleich: offline ändern, später nachholen', async () => {

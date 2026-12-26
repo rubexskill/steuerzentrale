@@ -2,6 +2,8 @@
 import { DATEIEN, LEER, hole, holeBasis, istOffen, uebernimm, kopie, pruefe, beiAenderung, geraet } from './speicher.js';
 import { mische, gleich } from './mischen.js';
 import { frage, inBase64, schluessel, zentrale, zweig } from './github.js';
+import { tresor, verschluessle, entschluessle, istHuelle } from './tresor.js';
+import { uebernimmGesundheit } from './gesundheit.js';
 
 const ORDNER = 'dashboard-daten';
 /** art: 'aus' | 'laeuft' | 'gut' | 'fehler' | 'offline' */
@@ -24,22 +26,29 @@ async function lies(name, sha) {
   catch { throw new Error(`${name}.json ist kein gültiges JSON`); }
 }
 
+/** Diese Dateien gehen nur verschlüsselt in die Zentrale. Ohne Passwort bleiben sie auf dem Gerät. */
+const GEHEIM = new Set(['gym']);
+
 async function gleicheAb(name, shaVonListe) {
+  const geheim = GEHEIM.has(name);
+  if (geheim && !tresor()) return;
   const merk = geraet.hole('sha', {});
   let sha = shaVonListe;
   for (let versuch = 0; ; versuch++) {
     // Nichts Neues auf beiden Seiten
     if (sha && sha === merk[name] && !istOffen(name)) return;
     const vorher = kopie(hole(name));
-    const fern = !sha ? null : sha === merk[name] && holeBasis(name) ? holeBasis(name) : await lies(name, sha);
+    let fern = !sha ? null : sha === merk[name] && holeBasis(name) ? holeBasis(name) : await lies(name, sha), offenDa = false;
+    if (geheim && istHuelle(fern)) fern = await entschluessle(name, fern);
+    else if (geheim && sha !== merk[name]) offenDa = true;     // liegt noch unverschlüsselt da (oder gar nicht): jetzt verschlüsselt schreiben
     const ergebnis = fern ? mische(holeBasis(name), vorher, pruefe(name, fern)) : vorher;
     // Datei fehlt im Repo: nur anlegen, wenn hier schon etwas drinsteht
-    if (!fern && gleich(vorher, LEER[name])) return;
-    if (!fern || !gleich(ergebnis, fern)) {
+    if (!fern && gleich(vorher, LEER[name]) && !geheim) return;
+    if (!fern || offenDa || !gleich(ergebnis, fern)) {
       try {
         const a = await frage(pfad(name), {
           methode: 'PUT',
-          daten: { message: `Dashboard-Sync: ${name}`, content: inBase64(JSON.stringify(ergebnis, null, 2) + '\n'), branch: zweig(), ...(sha && { sha }) },
+          daten: { message: `Dashboard-Sync: ${name}`, content: inBase64(JSON.stringify(geheim ? await verschluessle(name, ergebnis) : ergebnis, null, 2) + '\n'), branch: zweig(), ...(sha && { sha }) },
         });
         sha = a.content.sha;
       } catch (e) {
@@ -88,6 +97,8 @@ export function gleicheAlles() {
         try { await gleicheAb(n, da[n]); }
         catch (e) { if (e instanceof TypeError || e.status === 401) throw e; fehler.push(e); }
       }
+      try { await uebernimmGesundheit(da.gesundheit, () => lies('gesundheit', da.gesundheit)); }
+      catch (e) { if (e instanceof TypeError || e.status === 401) throw e; fehler.push(e); }
       if (fehler.length) melde('fehler', fehlerText(fehler[0])); else melde('gut');
     } catch (e) { melde(e instanceof TypeError ? 'offline' : 'fehler', fehlerText(e)); }
   })().finally(() => {
@@ -95,6 +106,16 @@ export function gleicheAlles() {
     if (nochmal) { nochmal = false; setTimeout(gleicheAlles, 500); }
   });
   return laeuft;
+}
+
+/** Liegt schon etwas Verschlüsseltes in der Zentrale? null = nein, true/false = Schlüssel passt / passt nicht. */
+export async function pruefeTresor(t) {
+  const da = await liste();
+  for (const n of ['gym', 'gesundheit']) {
+    const h = da[n] && await lies(n, da[n]);
+    if (istHuelle(h)) try { await entschluessle(n, h, t); return true; } catch { return false; }
+  }
+  return null;
 }
 
 /** Schlüssel ausprobieren, bevor er gespeichert wird. */

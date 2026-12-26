@@ -11,6 +11,8 @@ import { blatt, meldung } from './blatt.js';
 import { beispiele, loesche } from './eintraege.js';
 import { VERSION } from './version.js';
 import { masseText } from './hoehe.js';
+import { gesundheitZeile } from './gesundheitsfenster.js';
+import { vergissGesundheit } from './gesundheit.js';
 import * as zentraleKachel from './kacheln/zentrale.js';
 
 const TOKEN_SEITE = 'https://github.com/settings/personal-access-tokens/new?name=Steuerzentrale&description=Dashboard+auf+dem+iPad&target_name=rubexskill&expires_in=365&contents=write';
@@ -50,6 +52,7 @@ aktionen.einstellungen = () => {
             <p class="hinweis" data-fehler hidden style="color:#FF6961"></p>
             <button class="knopf blau" style="flex:none">Verbinden</button>
             <p class="hinweis">Er wird nur auf diesem Gerät gespeichert und geht nur an GitHub. Nie in einen Chat schicken.</p></form>`}
+        ${da ? gesundheitZeile() : ''}
         <h3>Name</h3><form class="anlegen" data-name><input class="eingabe" name="name" value="${hole('einstellungen').profil.name || 'Ruben'}" autocomplete="off" aria-label="Name"><button class="knopf zweit kurz">Sichern</button></form>
         <h3>Lernen</h3><div class="gruppe"><button class="gzl" data-lernzeiten><span class="links">Lernzeiten<small>${kurzZeit(alsZeit(L.von))}–${kurzZeit(alsZeit(L.bis))} · Ferien ${dauerText(L.maxFerien)}, Schultag ${dauerText(L.maxSchule)} am Tag</small></span>${PFEIL}</button></div>
         <h3>Daten</h3><div class="gruppe"><button class="gzl" data-beispiele><span class="links" style="color:#FF6961">Beispiel- und Testdaten löschen</span></button></div>
@@ -66,6 +69,7 @@ aktionen.einstellungen = () => {
       zentraleKachel.vergiss();
       gleicheAlles();
       b.neu();
+      vergissGesundheit();
       meldung('Schlüssel entfernt. Deine Daten bleiben auf dem Gerät.');
     }
   });
