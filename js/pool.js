@@ -68,7 +68,7 @@ function uebernimmPool(plaene) {
 export function einfuegeBlatt(ausKlausur) {
   let text = '', plaene = null;
   const b = blatt({
-    titel: 'Lernblöcke einfügen',
+    titel: 'Lernblöcke einfügen', abbruch: true, geaendert: () => !!plaene,
     inhalt: () => {
       if (!plaene) return html`<p class="hinweis">Kopier den Block „LERNPLAN … ENDE“ aus deinem Lern-Chat und füg ihn hier ein. Mehrere Fächer hintereinander gehen auch.</p>
         <textarea class="eingabe" rows="9" aria-label="Lernplan" placeholder="${MUSTER}" autocapitalize="off" autocomplete="off" spellcheck="false">${text}</textarea>
@@ -113,7 +113,7 @@ export function einfuegeBlatt(ausKlausur) {
 export function verteilBlatt({ klausur, stoss = false } = {}) {
   let v;
   const b = blatt({
-    titel: 'So würde ich es verteilen', dateien: ['plan', 'termine', 'schule', 'lernpool', 'einstellungen'],
+    titel: 'So würde ich es verteilen', abbruch: true, dateien: ['plan', 'termine', 'schule', 'lernpool', 'einstellungen'],
     inhalt: () => {
       const s = stand(), z = lernzeiten(s.einstellungen);
       v = stoss ? verteileNeu(s) : verteile(s, klausur);
@@ -124,7 +124,7 @@ export function verteilBlatt({ klausur, stoss = false } = {}) {
           <p class="hinweis">Das bleibt ${stoss ? 'liegen, wo es ist' : 'im Pool'}. Mehr Platz gibt es mit längeren Lernzeiten.</p>` : ''}
         ${v.ohneSchulzeit ? html`<p class="hinweis">Für Schultage fehlt noch deine Tagesvorlage. Deshalb plane ich dort erst ab 17:30. Sag Claude deine festen Zeiten, dann passt es genauer.</p>` : ''}
         <button class="gruppe gzl" data-zeiten><span class="links">Lernzeiten<small>${kurzZeit(alsZeit(z.von))}–${kurzZeit(alsZeit(z.bis))} · Ferien ${dauerText(z.maxFerien)}, Schultag ${dauerText(z.maxSchule)} am Tag</small></span>${PFEIL}</button>
-        <div class="knoepfe klebt"><button class="knopf zweit" data-zu>Später</button><button class="knopf blau" data-los ${v.neu.length ? '' : 'disabled'}>Übernehmen</button></div>`;
+        <div class="knoepfe klebt"><button class="knopf blau" data-los ${v.neu.length ? '' : 'disabled'}>Übernehmen</button></div>`;
     },
   });
   b.el.addEventListener('click', e => {

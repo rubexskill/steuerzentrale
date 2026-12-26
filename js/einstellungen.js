@@ -53,7 +53,7 @@ aktionen.einstellungen = () => {
             <button class="knopf blau" style="flex:none">Verbinden</button>
             <p class="hinweis">Er wird nur auf diesem Gerät gespeichert und geht nur an GitHub. Nie in einen Chat schicken.</p></form>`}
         ${da ? gesundheitZeile() : ''}
-        <h3>Name</h3><form class="anlegen" data-name><input class="eingabe" name="name" value="${hole('einstellungen').profil.name || 'Ruben'}" autocomplete="off" aria-label="Name"><button class="knopf zweit kurz">Sichern</button></form>
+        <h3>Name</h3><form class="anlegen" data-name><input class="eingabe" name="name" value="${hole('einstellungen').profil.name || 'Ruben'}" autocomplete="off" aria-label="Name"></form>
         <h3>Lernen</h3><div class="gruppe"><button class="gzl" data-lernzeiten><span class="links">Lernzeiten<small>${kurzZeit(alsZeit(L.von))}–${kurzZeit(alsZeit(L.bis))} · Ferien ${dauerText(L.maxFerien)}, Schultag ${dauerText(L.maxSchule)} am Tag</small></span>${PFEIL}</button></div>
         <h3>Daten</h3><div class="gruppe"><button class="gzl" data-beispiele><span class="links" style="color:#FF6961">Beispiel- und Testdaten löschen</span></button></div>
         <p class="hinweis" style="text-align:center">Steuerzentrale · Version ${VERSION}<br><small>${masseText()}</small></p>`;
@@ -73,10 +73,11 @@ aktionen.einstellungen = () => {
       meldung('Schlüssel entfernt. Deine Daten bleiben auf dem Gerät.');
     }
   });
+  b.el.addEventListener('change', e => { if (e.target.name === 'name') setze('einstellungen', 'profil', { ...hole('einstellungen').profil, name: e.target.value.trim() }); });
   b.el.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target;
-    if ('name' in f.dataset) { setze('einstellungen', 'profil', { ...hole('einstellungen').profil, name: f.elements.name.value.trim() }); return meldung('Gesichert'); }
+    if ('name' in f.dataset) return f.elements.name.blur();   // sichert über „change“
     const t = f.elements.token.value.trim(), fehler = $('[data-fehler]', f), knopf = $('.knopf.blau', f);
     const melde = s => { fehler.textContent = s; fehler.hidden = !s; };
     if (!/^(github_pat_|gh[a-z]_)\w+$/.test(t)) return melde('Das sieht nicht nach einem GitHub-Schlüssel aus (fängt mit github_pat_ an).');
@@ -100,13 +101,13 @@ function frageBeispiele() {
   if (!l.length) return meldung('Keine Beispiel- oder Testdaten gefunden');
   const bleibt = new Set();
   const b = blatt({
-    titel: 'Wirklich löschen?',
+    titel: 'Wirklich löschen?', abbruch: true,
     inhalt: () => {
       const n = l.length - bleibt.size;
       return html`<p class="hinweis">${l.length === 1 ? 'Dieser Eintrag sieht' : 'Diese Einträge sehen'} nach Beispiel oder Test aus. Tipp an, was bleiben soll.</p>
         <div class="gruppe">${l.map((e, i) => html`<button class="gzl ${bleibt.has(i) ? '' : 'weg'}" data-i="${i}" aria-pressed="${bleibt.has(i) ? 'false' : 'true'}"><span class="kreis">${ICON.haken}</span><span class="links eine">${e.titel}</span><small>${e.name}</small></button>`)}</div>
         <p class="hinweis">Sie verschwinden auch in der Zentrale und auf deinen anderen Geräten.</p>
-        <div class="knoepfe"><button class="knopf zweit" data-zu>Abbrechen</button><button class="knopf rot voll" data-los ${n ? '' : 'disabled'}>${n === 1 ? '1 Eintrag' : n + ' Einträge'} löschen</button></div>`;
+        <div class="knoepfe"><button class="knopf rot voll" data-los ${n ? '' : 'disabled'}>${n === 1 ? '1 Eintrag' : n + ' Einträge'} löschen</button></div>`;
     },
   });
   b.el.addEventListener('click', e => {

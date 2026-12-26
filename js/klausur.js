@@ -24,7 +24,7 @@ export function klausurBlatt(id) {
   if (!klausur(id)) return;
   const b = blatt({
     titel: klausur(id).fach || 'Klausur', dateien: ['schule', 'plan', 'inbox', 'lernpool', 'termine', 'einstellungen'],
-    kopf: html`<button class="knopf zweit kurz" data-bearbeiten style="height:44px;font-size:15px">Bearbeiten</button>`,
+    kopf: html`<button data-bearbeiten>Bearbeiten</button>`,
     inhalt: () => {
       const k = klausur(id);
       if (!k) return html`<p class="hinweis">Die Klausur gibt es nicht mehr.</p>`;

@@ -56,8 +56,8 @@ function form(g = {}) {
   const neu = !g.id;
   formular({
     titel: neu ? 'Neue Gewohnheit' : 'Gewohnheit',
-    felder: [[{ name: 'name', text: 'Name' }, { name: 'ziel', text: 'Ziel', platz: '15 Min' }], { name: 'farbe', text: 'Farbe', art: 'farbe' },
-      { name: 'tage', text: 'Serie, die du schon hast (Tage bis gestern)', zahl: true, platz: '0' }],
+    felder: [{ name: 'name', text: 'Name', platz: 'z. B. Lesen' }, { name: 'ziel', text: 'Ziel', platz: '15 Min' }, { name: 'farbe', text: 'Farbe', art: 'farbe' },
+      { name: 'tage', text: 'Serie bis gestern (Tage)', zahl: true, platz: '0' }],
     werte: { farbe: 'gruen', ...g, tage: g.id ? serie({ ...g, erledigt: (g.erledigt ?? []).filter(t => t < tag()) }) || '' : '' },
     speichern(w) {
       if (!w.name) return 'Wie heißt die Gewohnheit?';
@@ -71,9 +71,9 @@ function form(g = {}) {
 aktionen.gewohnheitListe = () => {
   const b = blatt({
     titel: 'Gewohnheiten', dateien: ['gewohnheiten'],
-    kopf: html`<button class="rund" data-neu aria-label="Neue Gewohnheit">${ICON.plus}</button>`,
-    inhalt: () => html`<div class="gruppe">${hole('gewohnheiten').gewohnheiten.map(g => html`<button class="gzl" data-g="${g.id}" ${zeile('gewohnheit', g.id)}><i class="punkt" style="background:${punkt(g.farbe)}"></i><span class="links">${g.name}<small>${g.ziel}</small></span><small>${serie(g) ? `🔥 ${serie(g)}` : ''}</small></button>`)}</div>
+    kopf: html`<button data-neu aria-label="Neue Gewohnheit">${ICON.plus}</button>`,
+    inhalt: () => html`<div class="gruppe" ${hole('gewohnheiten').gewohnheiten.length ? '' : 'hidden'}>${hole('gewohnheiten').gewohnheiten.map(g => html`<button class="gzl" data-g="${g.id}" ${zeile('gewohnheit', g.id)}><i class="punkt" style="background:${punkt(g.farbe)}"></i><span class="links">${g.name}<small>${g.ziel}</small></span><small>${serie(g) ? `🔥 ${serie(g)}` : ''}</small></button>`)}</div>
       <p class="hinweis">Antippen zum Bearbeiten, nach links wischen zum Löschen. Lange drücken, um gestern nachzutragen.</p>`,
   });
-  b.el.addEventListener('click', e => { const k = e.target.closest('[data-g],[data-neu]'); if (k) { b.zu(); form(k.dataset.g ? finde(k.dataset.g) : undefined); } });
+  b.el.addEventListener('click', e => { const k = e.target.closest('[data-g],[data-neu]'); if (k) form(k.dataset.g ? finde(k.dataset.g) : undefined); });
 };

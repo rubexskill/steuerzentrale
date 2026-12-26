@@ -38,7 +38,7 @@ aktionen.woche = () => {
         </div></div>`)}</div>`;
   };
   const b = blatt({ titel: 'Woche', art: 'breit', inhalt, beimZu: () => ab(),
-    kopf: html`<button class="knopf zweit kurz" data-neutermin style="height:44px;font-size:15px">Neuer Termin</button>` });
+    kopf: html`<button data-neutermin aria-label="Neuer Termin">${ICON.plus}</button>` });
   const ab = beiAenderung(n => { if (n === 'plan' || n === 'termine') b.neu(); });
   $('.woche', b.el).scrollLeft = [6, 0, 1, 2, 3, 4, 5][new Date().getDay()] * 124;
   b.el.addEventListener('click', e => {

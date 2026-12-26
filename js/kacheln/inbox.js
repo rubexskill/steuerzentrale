@@ -79,7 +79,7 @@ function eingabe(hinweis) {
         ${l.length ? html`<h3>Wartet auf Claude</h3><div class="gruppe">${l.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<span class="links text">${e.text}</span><small>${wannWar(e.erstellt)}</small></div>`)}</div>` : ''}
         ${alt.length ? html`<h3>Eingeplant</h3><div class="gruppe">${alt.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}><span class="links text">${e.text}<small>${e.ergebnis || 'erledigt'}</small></span></div>`)}</div>` : ''}`;
     },
-    beimZu: () => { offen = null; },
+    beimZu: () => { offen = null; merke(text); text = ''; },   // Getipptes geht nie verloren
   });
   const el = offen.el, feld = () => $('textarea', el);
   const ab = () => { const t = text; text = ''; feld().value = ''; merke(t); feld()?.focus(); };

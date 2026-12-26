@@ -175,7 +175,7 @@ test('Plan: Doppeltipp öffnet Details, ändern, löschen, rückgängig', async 
   await zwei();
   assert.equal(await p.locator('.blatt [name=titel]').inputValue(), 'Block Vier');
   await p.locator('.blatt [name=titel]').fill('Neu benannt'); await p.locator('.blatt [name=ende]').fill('16:00');
-  await p.locator('.blatt [data-farbe=rot]').tap(); await p.locator('.blatt .knopf.blau').tap(); await p.clock.runFor(400);
+  await p.locator('.blatt [data-farbe=rot]').tap(); await p.locator('.blatt [data-fertig]').tap(); await p.clock.runFor(400);
   assert.deepEqual(await block(p, 'b4').then(e => [e.titel, e.ende, e.farbe]), ['Neu benannt', '16:00', 'rot']);
   await zwei();
   await p.locator('.blatt [data-weg]').tap(); await p.clock.runFor(400);
@@ -188,9 +188,9 @@ test('Plan: freie Stelle antippen legt neuen Block an (bis zum nächsten Block)'
   const p = await oeffne({ touch: true }), std = await proStunde(p), r = await p.locator('.pspur').first().boundingBox();
   await p.touchscreen.tap(r.x + std * 8.6, r.y + r.height / 2); await p.clock.runFor(400);
   assert.deepEqual([await p.locator('.blatt [name=start]').inputValue(), await p.locator('.blatt [name=ende]').inputValue()], ['16:30', '17:30']);
-  await p.locator('.blatt .knopf.blau').tap();
+  await p.locator('.blatt [data-fertig]').tap();
   assert.match(await p.locator('.blatt [data-fehler]').textContent(), /heißt/);
-  await p.locator('.blatt [name=titel]').fill('Neuer Block'); await p.locator('.blatt .knopf.blau').tap(); await p.clock.runFor(400);
+  await p.locator('.blatt [name=titel]').fill('Neuer Block'); await p.locator('.blatt [data-fertig]').tap(); await p.clock.runFor(400);
   assert.equal(await p.locator('.pspur >> nth=0 >> text=Neuer Block').count(), 1);
   return p;
 });
@@ -259,10 +259,41 @@ test('To-dos: abhaken, verschieben, anlegen, löschen', async () => {
   assert.equal((await datei(p, 'todos')).todos.find(t => t.id === 'd2').wann, 'irgendwann');
   assert.match(await p.locator('#todos .reiter').textContent(), /Irgendwann · 5/);
   await p.locator('[data-akt=todoListe]').first().tap(); await p.clock.runFor(400);
-  await p.locator('.blatt input[name=titel]').fill('Ganz neu'); await p.locator('.blatt input[name=titel]').press('Enter');
-  await p.locator('.blatt input[name=titel]').pressSequentially('Zweites'); await p.keyboard.press('Enter');
+  await p.locator('.blatt [data-wann=heute] input').fill('Ganz neu'); await p.locator('.blatt [data-wann=heute] input').press('Enter');
+  await p.locator('.blatt [data-wann=heute] input').pressSequentially('Zweites'); await p.keyboard.press('Enter');
   assert.deepEqual((await datei(p, 'todos')).todos.slice(-2).map(t => t.titel), ['Ganz neu', 'Zweites']);
   return p;
+});
+test('To-dos: neue Zeile direkt in der Kachel, ohne Fenster', async () => {
+  for (const [groesse, rand] of [[[1180, 820], IPAD], [[393, 852], IPHONE]]) {
+    const p = await oeffne({ touch: true, groesse, rand }), n = p.locator('#todos .neuzeile input'), namen = async () => (await datei(p, 'todos')).todos.slice(-3).map(t => [t.titel, t.wann]);
+    await n.scrollIntoViewIfNeeded(); await n.tap();
+    for (const t of ['Eins', 'Zwei']) { await p.keyboard.type(t); await p.keyboard.press('Enter'); assert.ok(await n.evaluate(e => e === document.activeElement), 'Tastatur bleibt offen'); assert.ok(await p.locator('#todos .todo', { hasText: t }).isVisible(), t + ' ist zu sehen'); }
+    await p.keyboard.type('Drei'); await p.locator('#todos .titel').evaluate(() => document.activeElement.blur());
+    assert.deepEqual(await namen(), [['Eins', 'heute'], ['Zwei', 'heute'], ['Drei', 'heute']], 'daneben tippen sichert auch'); assert.equal(await p.locator('.schleier').count(), 0);
+    await p.locator('[data-r=irgendwann]').tap(); await n.tap(); await p.keyboard.type('Vier'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter');
+    assert.deepEqual((await namen()).at(-1), ['Vier', 'irgendwann']); assert.ok(!(await n.evaluate(e => e === document.activeElement)), 'leeres Enter beendet');
+    await p.context().close();
+  }
+});
+test('Fenster wie in iOS: von unten, Fertig und Abbrechen, Herunterziehen, Nachfrage, Tastatur', async () => {
+  for (const [groesse, rand] of [[[1180, 820], IPAD], [[820, 1180], IPAD], [[393, 852], IPHONE]]) {
+    const p = await oeffne({ touch: true, groesse, rand }), f = await finger(p), da = () => p.locator('.schleier').count(), kopf = async () => { await steht(p); const r = await p.locator('.blattkopf').last().boundingBox(); return [r.x + r.width / 2, r.y + 20]; };
+    const auf = async () => { await p.locator('#gewohnheiten .titel').tap(); await p.clock.runFor(400); await steht(p); };
+    await auf();
+    const r = await p.locator('.blatt').boundingBox(); assert.ok(Math.abs(r.y + r.height - groesse[1]) < 2, 'sitzt unten'); assert.deepEqual(await p.locator('.blattkopf button').allTextContents(), ['', 'Fertig']);
+    let [x, y] = await kopf(); await f.ab(x, y); await f.zu(x, y + 60, [x, y], 6); await p.clock.runFor(200); await f.zu(x, y + 61, [x, y + 60], 1); await p.clock.runFor(200); await p.waitForTimeout(150); await f.auf(); await p.clock.runFor(400); assert.equal(await da(), 1, 'kurz gezogen: federt zurück');
+    [x, y] = await kopf(); await f.ab(x, y); await f.zu(x, y + r.height * .6, [x, y], 8); await f.auf(); await p.clock.runFor(400); assert.equal(await da(), 0, 'weit gezogen: zu');
+    // neue Gewohnheit: Liste bleibt darunter, Tastatur sofort, Angefangenes geht nicht verloren
+    await auf(); await p.locator('.blattkopf [data-neu]').tap(); await p.clock.runFor(400); assert.equal(await da(), 2);
+    assert.equal(await p.evaluate(() => document.activeElement.name), 'name'); assert.deepEqual(await p.locator('.blatt').last().locator('.blattkopf button').allTextContents(), ['Abbrechen', 'Fertig']);
+    await p.keyboard.type('Neu'); [x, y] = await kopf(); const h = (await p.locator('.blatt').last().boundingBox()).height;
+    await f.ab(x, y); await f.zu(x, y + h * .6, [x, y], 8); await f.auf(); await p.clock.runFor(400);
+    assert.equal(await da(), 2); assert.deepEqual(await p.locator('.menue button').allTextContents(), ['Weiter bearbeiten', 'Verwerfen']); await p.locator('.menue button').first().tap(); await p.clock.runFor(400); await steht(p);
+    await p.locator('.blatt [data-fertig]').tap(); await p.clock.runFor(400); assert.equal(await da(), 1); assert.match(await p.locator('.blatt').textContent(), /Neu/);
+    await p.locator('.blatt [data-zu]').tap(); await p.clock.runFor(400); assert.equal(await da(), 0);
+    await p.context().close();
+  }
 });
 test('Gewohnheiten: Haken, Serie, Punkte', async () => {
   const p = await oeffne();
@@ -376,7 +407,7 @@ test('Kopf: Begrüßung, Limits, Status', async () => {
   assert.match(await p.locator('#gruss').textContent(), /Mittwoch, 10. März · SchultagGuten Morgen, Test/);
   assert.match(await p.locator('#pille').textContent(), /Sitzung 30 %zurück um 15:20.*Woche 60 %So 15:00 · Beispiel.*Claude Code baut: Projekt Eins/s);
   assert.equal(await p.locator('#pille a').getAttribute('href'), 'https://example.com/auftrag');
-  await p.click('[data-akt=limits]'); await p.fill('[name=sp]', '55'); await p.click('.blatt .knopf.blau');
+  await p.click('[data-akt=limits]'); await p.fill('[name=sp]', '55'); await p.click('.blatt [data-fertig]');
   assert.match(await p.locator('#pille').textContent(), /Sitzung 55 %/);
   await p.clock.setFixedTime(new Date('2027-03-10T19:00:00+01:00')); await p.clock.runFor(31e3);
   return p;
@@ -689,7 +720,7 @@ test('Beispiel- und Testdaten: Frage, abwählen, löschen, rückgängig, Echtes 
   const offen = async () => { await p.locator('#fuss button').tap(); await p.clock.runFor(400); await p.locator('[data-beispiele]').tap(); await p.clock.runFor(400); };
   await offen();
   assert.deepEqual((await titel()).sort(), ['Beispielklausur', 'Hallo test 123', 'Müll raus', 'Test', 'Testaufgabe 5', 'Treffen Sonntag 14 Uhr']);
-  await p.locator('.blatt .knopf', { hasText: 'Abbrechen' }).tap(); await p.clock.runFor(400);
+  await p.locator('.blattkopf button', { hasText: 'Abbrechen' }).tap(); await p.clock.runFor(400);
   assert.equal((await datei(p, 'todos')).todos.length, 4, 'Abbrechen löscht nichts');
   await p.locator('[data-beispiele]').tap(); await p.clock.runFor(400);
   await p.locator('.blatt .gzl', { hasText: 'Müll raus' }).tap();
@@ -803,7 +834,7 @@ test('Fenster: Inhalt rollt, daneben und am Rand bewegt sich nichts', async () =
   const p = await oeffne({ touch: true, groesse: [1366, 1024], rand: IPAD, daten: d }), f = await finger(p);
   await p.locator('#todos .titel').tap(); await p.clock.runFor(500); await steht(p);
   const o = () => p.evaluate(() => [document.querySelector('.blattinhalt').scrollTop, Math.round(document.querySelector('.blatt').getBoundingClientRect().top), document.querySelector('#app').scrollTop, scrollY]), a = await o();
-  await zuegig(p, async () => { await f.ab(683, 300); await f.zu(683, 600, [683, 300]); await f.auf(); }); assert.deepEqual(await o(), a, 'oben ist Schluss');
+  await zuegig(p, async () => { await f.ab(683, 300); await f.zu(683, 380, [683, 300]); await p.waitForTimeout(120); await f.zu(683, 381, [683, 380], 1); await p.waitForTimeout(120); await f.auf(); }); await steht(p); assert.deepEqual(await o(), a, 'kurz herunterziehen: federt zurück');
   await zuegig(p, async () => { await f.ab(100, 600); await f.zu(100, 300, [100, 600]); await f.auf(); }); assert.deepEqual(await o(), a, 'neben dem Fenster');
   await zuegig(p, async () => { await f.ab(683, 700); await f.zu(683, 400, [683, 700], 10); await f.auf(); }); await p.waitForTimeout(100);
   assert.ok((await o())[0] > 150, 'Liste rollt'); assert.deepEqual((await o()).slice(1), a.slice(1));
@@ -901,12 +932,12 @@ test('Klausur: eintragen mit Themen und Material, Unbekanntes bleibt erhalten', 
   await p.click('#schule .titel'); await p.clock.runFor(300); await p.click('.blatt [data-k=""]'); await p.clock.runFor(400);
   await p.fill('[name=fach]', 'Fach Neu'); await p.click('[data-wahl=test]'); await p.fill('[name=datum]', '2027-03-20'); await p.fill('[name=zeit]', '14:00');
   await p.fill('[name=themen]', 'Eins\n\n Zwei '); await p.fill('[name=material]', 'Blatt 3 https://example.com/b\nBuch S. 5'); await p.fill('[name=lernstand]', '120');
-  await p.click('.blatt .knopf.blau'); assert.match(await p.locator('[data-fehler]').textContent(), /0 bis 100/);
-  await p.fill('[name=lernstand]', '25'); await p.click('.blatt .knopf.blau'); await p.clock.runFor(400);
+  await p.click('.blatt [data-fertig]'); assert.match(await p.locator('[data-fehler]').textContent(), /0 bis 100/);
+  await p.fill('[name=lernstand]', '25'); await p.click('.blatt [data-fertig]'); await p.clock.runFor(400);
   const { id, geaendert, ...k } = await finde(k => k.fach === 'Fach Neu');
   assert.deepEqual(k, { fach: 'Fach Neu', art: 'test', datum: '2027-03-20', zeit: '14:00', themen: ['Eins', 'Zwei'], material: [{ titel: 'Blatt 3', link: 'https://example.com/b' }, { titel: 'Buch S. 5' }], lernstand: 25, notiz: '' });
   await p.click('.klausur[data-id=k1]'); await p.clock.runFor(400); await p.click('.blattkopf [data-bearbeiten]'); await p.clock.runFor(400);
-  await p.locator('.blatt').last().locator('.knopf.blau').click(); await p.clock.runFor(300);
+  await p.locator('.blatt').last().locator('[data-fertig]').click(); await p.clock.runFor(300);
   const k1 = await finde(k => k.id === 'k1'); assert.deepEqual([k1.eigenes, k1.lernplan, k1.lernstand, k1.themen.length, k1.material[1].titel], [7, true, 10, 3, 'Heft S. 4–9']);
   return p;
 });
@@ -929,7 +960,7 @@ test('Lernblock im Tagesplan: eigene Farbe, verschieben, Menü, Formular behält
   assert.deepEqual(await p.locator('.menue button').allTextContents(), ['Bearbeiten', 'Erledigt ✓', 'Zur Klausur', 'Darf wieder umziehen', 'Löschen']);
   await p.locator('.menue button', { hasText: 'Bearbeiten' }).tap(); await p.clock.runFor(400); await steht(p);
   assert.equal(await p.locator('[name=schritte]').inputValue(), 'Beispielaufgabe A lösen (20)\nOhne Heft erklären (40)');
-  await p.fill('[name=schritte]', '✓ Beispielaufgabe A lösen (25)\nOhne Heft erklären (40)\nNeu (5)'); await p.locator('.blatt .knopf.blau').tap(); await p.clock.runFor(300);
+  await p.fill('[name=schritte]', '✓ Beispielaufgabe A lösen (25)\nOhne Heft erklären (40)\nNeu (5)'); await p.locator('.blatt [data-fertig]').tap(); await p.clock.runFor(300);
   assert.deepEqual((await block(p, 'l1')).schritte, [{ thema: 'Thema Zwei', aufgabe: 'Beispielaufgabe A lösen', minuten: 25, erledigt: true }, { thema: 'Thema Zwei', aufgabe: 'Ohne Heft erklären', minuten: 40 }, { titel: 'Neu', minuten: 5 }]);
   return p;
 });
@@ -1033,15 +1064,15 @@ test('Verpasstes: am selben Tag bleibt es, am nächsten kommt es in den Pool, �
 test('Pool bearbeiten: neu, ändern, wischen, rückgängig, Lernzeiten einstellen', async () => {
   const p = await oeffne({ touch: true, daten: nurPool([LA('a')]) }), f = await finger(p), A = async () => (await datei(p, 'lernpool')).aufgaben;
   await p.locator('#schule .titel').tap(); await lauf(p); await p.locator('[data-pool=""]').tap(); await lauf(p);
-  await p.fill('[name=titel]', 'Neues Thema'); await p.fill('[name=minuten]', '2'); await p.locator('.blatt').last().locator('.knopf.blau').tap(); assert.match(await p.locator('[data-fehler]').last().textContent(), /5 bis 600/);
-  await p.fill('[name=minuten]', '40'); await p.locator('.blatt').last().locator('.knopf.blau').tap(); await lauf(p);
+  await p.fill('[name=titel]', 'Neues Thema'); await p.fill('[name=minuten]', '2'); await p.locator('.blatt').last().locator('[data-fertig]').tap(); assert.match(await p.locator('[data-fehler]').last().textContent(), /5 bis 600/);
+  await p.fill('[name=minuten]', '40'); await p.locator('.blatt').last().locator('[data-fertig]').tap(); await lauf(p);
   assert.deepEqual((await A()).map(a => [a.titel, a.minuten]), [['Thema a', 30], ['Neues Thema', 40]]);
   await wische(p, f, '.blatt [data-pool=a]', 120); await p.locator('.wischweg span').tap(); await lauf(p); assert.equal((await A()).length, 1);
   await p.locator('#meldung button').tap(); await lauf(p); assert.equal((await A()).length, 2);
   await p.locator('.blatt [data-zu]').tap(); await lauf(p);
   await p.locator('[data-akt=lernVerteilen]').tap(); await lauf(p); await p.locator('[data-zeiten]').tap(); await lauf(p);
-  await p.fill('[name=von]', '20:00'); await p.fill('[name=bis]', '19:00'); await p.locator('.blatt').last().locator('.knopf.blau').tap(); assert.match(await p.locator('[data-fehler]').last().textContent(), /nach „Frühestens“/);
-  await p.fill('[name=bis]', '21:00'); await p.fill('[name=maxSchule]', '0,5'); await p.locator('.blatt').last().locator('.knopf.blau').tap(); await lauf(p);
+  await p.fill('[name=von]', '20:00'); await p.fill('[name=bis]', '19:00'); await p.locator('.blatt').last().locator('[data-fertig]').tap(); assert.match(await p.locator('[data-fehler]').last().textContent(), /nach „Frühestens“/);
+  await p.fill('[name=bis]', '21:00'); await p.fill('[name=maxSchule]', '0,5'); await p.locator('.blatt').last().locator('[data-fertig]').tap(); await lauf(p);
   assert.deepEqual((({ von, bis, maxFerien, maxSchule }) => ({ von, bis, maxFerien, maxSchule }))((await datei(p, 'einstellungen')).lernzeiten), { von: '20:00', bis: '21:00', maxFerien: 120, maxSchule: 30 });
   assert.match(await p.locator('.blatt').textContent(), /20:00–20:30/, 'der Vorschlag rechnet sofort neu');
   return p;

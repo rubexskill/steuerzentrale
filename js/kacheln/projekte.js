@@ -75,11 +75,11 @@ aktionen.projektNeu = () => form();
 aktionen.projektListe = () => {
   const b = blatt({
     titel: 'Projekte', dateien: ['projekte'],
-    kopf: html`<button class="rund" data-neu aria-label="Neues Projekt">${ICON.plus}</button>`,
+    kopf: html`<button data-neu aria-label="Neues Projekt">${ICON.plus}</button>`,
     inhalt: () => { const l = hole('projekte').projekte; return l.length ? html`<div class="gruppe">${l.map(p => html`<button class="gzl" data-p="${p.id}" ${zeile('projekt', p.id)} style="${p.aktiv === false ? 'opacity:.5' : ''}"><i class="punkt" style="background:${punkt(p.farbe)}"></i><span class="links">${p.name}<small>${p.naechster}</small></span><small>${p.aktiv === false ? 'pausiert' : wannWar(zuletzt(p))}</small></button>`)}</div>` : html`<p class="hinweis">Noch keine Projekte.</p>`; },
   });
   b.el.addEventListener('click', e => {
     const k = e.target.closest('[data-p],[data-neu]');
-    if (k) { b.zu(); form(k.dataset.p ? finde(k.dataset.p) : undefined); }
+    if (k) form(k.dataset.p ? finde(k.dataset.p) : undefined);
   });
 };

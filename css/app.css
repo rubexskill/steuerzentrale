@@ -3,7 +3,7 @@
 @font-face{font-family:Inter;src:url(../fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:block}
 
 :root{
-  --hoehe:100dvh;--oben:env(safe-area-inset-top,0px);--unten:env(safe-area-inset-bottom,0px);
+  --karte2:#2C2C2E;--hoehe:100dvh;--oben:env(safe-area-inset-top,0px);--unten:env(safe-area-inset-bottom,0px);
   --luft:1.5rem;   /* js/hoehe.js bessert nach, wenn iOS sich verrechnet */
   --blau:#0A84FF;--gruen:#30D158;--orange:#FF9F0A;--lila:#BF5AF2;--rot:#FF453A;--hellblau:#64D2FF;--violett:#A88BFA;
   --text:#F5F5F7;--grau:#98989F;--grau2:#A1A1A8;--grau3:#8E8E93;--pfeil:#636366;
@@ -105,11 +105,12 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .termin{display:flex;align-items:center;gap:.75rem;font-size:var(--t14);width:100%;height:1.1875rem;flex:none}
 .termin time{width:2.75rem;color:var(--grau);font-variant-numeric:tabular-nums;flex:none}
 .termin i{width:.1875rem;height:1.125rem;border-radius:.125rem;flex:none}
-#todos{gap:.4375rem}#todos .liste{gap:1px}
+#todos{gap:.4375rem}#todos .liste{gap:1px;flex:0 1 auto}.todoteil{display:contents}
 .reiter{display:flex;gap:.25rem;font-size:var(--t12)}
 .reiter button{padding:.25rem .625rem;border-radius:999px;color:var(--grau);position:relative;white-space:nowrap;line-height:1.3}
 .reiter button::after{content:"";position:absolute;inset:-.625rem 0}
 .reiter button[aria-pressed=true]{background:rgba(255,255,255,.14);font-weight:600;color:var(--text)}
+.todoneu{display:flex;align-items:center;gap:.625rem;font-size:var(--t14);width:100%;height:1.625rem;flex:none;min-width:0;margin-top:-.375rem}
 .todo{display:flex;align-items:center;gap:.625rem;font-size:var(--t14);width:100%;height:1.625rem;flex:none;min-width:0}
 .kreis{width:1.25rem;height:1.25rem;border-radius:999px;border:.125rem solid #636366;flex:none;display:grid;place-items:center;transition:border-color .25s,background .25s}
 .kreis svg{width:.75rem;height:.75rem;color:var(--gruen);transform:scale(0);transition:transform .35s var(--weich)}
@@ -315,23 +316,31 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .figur img{width:100%;height:100%;max-height:11.125rem;object-fit:cover;border-radius:.875rem}
 
 /* ── Blätter (Fenster) ──────────────────────────────── */
-.schleier{position:fixed;inset:0 0 auto;height:var(--hoehe);background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(.5rem);backdrop-filter:blur(.5rem);z-index:50;display:grid;place-items:center;animation:ein .22s;padding:max(1.25rem,calc(var(--oben) + 1.25rem)) 1.25rem max(1.25rem,var(--unten))}
-.schleier.geht{animation:aus .2s forwards}
+.schleier{position:fixed;inset:0 0 auto;height:var(--hoehe);z-index:50;display:grid;grid-template-rows:minmax(0,1fr);place-items:end center;padding:calc(var(--oben) + .75rem) 0 var(--tasten,0px);overflow:hidden;overflow:clip}
+.dunkel{position:absolute;inset:0;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:ein .32s}
 @keyframes ein{from{opacity:0}}@keyframes aus{to{opacity:0}}
-.blatt{background:#1C1C1E;border:1px solid var(--rand);border-radius:1.625rem;width:min(35rem,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 1.875rem 5.625rem rgba(0,0,0,.6);animation:hoch .38s var(--weich);overflow:hidden;font-size:16px}
-.blatt.breit{width:min(72.5rem,100%);height:min(53.75rem,100%)}
-.blatt.voll{width:100%;height:100%;background:#0E0E11}
-.geht .blatt{animation:runter .2s forwards}
-@keyframes hoch{from{transform:translateY(2.5rem) scale(.97);opacity:0}}@keyframes runter{to{transform:translateY(1.5rem) scale(.98);opacity:0}}
-.blattkopf{display:flex;align-items:center;gap:.75rem;padding:1rem 1rem .625rem 1.375rem;flex:none}
-.blattkopf h2{font-size:22px;font-weight:700;letter-spacing:-.02em;flex:1;min-width:0}
+/* Fenster wie in iOS: gleitet von unten hoch, oben rund, mit Griff */
+.blatt{--grund:#1C1C1E;position:relative;background:var(--grund);border-radius:1.625rem 1.625rem 0 0;width:min(36rem,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 -.5rem 3rem rgba(0,0,0,.45);animation:hoch .5s cubic-bezier(.32,.72,0,1);font-size:17px}
+.blatt::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 1px);height:100vh;background:var(--grund)}   /* damit beim Hochziehen und über der Tastatur nichts durchscheint */
+.blatt.breit{width:min(72.5rem,100%);height:100%}
+.blatt.voll{--grund:#0E0E11;width:100%;height:100%}
+.blatt.gezogen{will-change:transform}
+.geht{pointer-events:none}.geht .dunkel{animation:aus .26s forwards}.geht .blatt{animation:runter .28s cubic-bezier(.4,0,.7,.6) forwards}
+@keyframes hoch{from{transform:translate3d(0,100%,0)}}@keyframes runter{from{transform:translate3d(0,var(--ab,0px),0)}to{transform:translate3d(0,100%,0)}}
+.blattkopf{position:relative;display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:center;gap:8px;padding:14px 8px 4px;flex:none;touch-action:none;cursor:grab}
+.blattkopf::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:9px;background:rgba(235,235,245,.3)}
+.blattkopf h2{font-size:17px;font-weight:600;letter-spacing:-.01em;text-align:center}
+.kopflinks,.kopfrechts{display:flex;align-items:center}.kopfrechts{justify-content:flex-end}
+.blattkopf button{min-height:44px;min-width:44px;padding:0 10px;font-size:17px;color:#0A84FF;display:flex;align-items:center;justify-content:center;gap:4px}
+.blattkopf .fertigknopf{font-weight:600}.blattkopf button:disabled{opacity:.4}
+.blattkopf button svg{width:22px;height:22px}
 .rund{width:44px;height:44px;border-radius:99px;display:grid;place-items:center;background:rgba(255,255,255,.09);flex:none}
 .rund svg{width:18px;height:18px}
-.blattinhalt{padding:.25rem 1.375rem 1.375rem;overflow-y:auto;touch-action:pan-y;flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
+.blattinhalt{padding:10px 16px max(20px,calc(var(--unten) + 12px));overflow-y:auto;touch-action:pan-y;flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
 .blatt .hinweis{color:var(--grau2);font-size:14px;line-height:1.5}
 .blatt h3{font-size:13px;font-weight:600;color:var(--grau);margin-top:6px}
-.gruppe{background:rgba(255,255,255,.05);border-radius:16px;overflow:hidden;flex:none}
-.gzl{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 14px;width:100%;font-size:16px}
+.gruppe{background:var(--karte2);border-radius:16px;overflow:hidden;flex:none}
+.gzl{display:flex;align-items:center;gap:12px;min-height:54px;padding:6px 16px;width:100%;font-size:17px}
 .gzl+.gzl{border-top:1px solid rgba(255,255,255,.07)}
 .gzl .links{flex:1;min-width:0}
 .gzl .links small,.gzl>small{display:block;color:var(--grau3);font-size:13px;margin-top:1px;line-height:1.35}
@@ -341,27 +350,47 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .gzl .hakfeld{min-width:44px;min-height:44px;display:grid;place-items:center;margin-left:-10px;flex:none}
 .gzl .etikett{font-size:11px;padding:5px 8px}
 .gzl .text{line-height:1.35;overflow-wrap:anywhere}
-.feld{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
-.feld>span{font-size:13px;color:var(--grau);font-weight:500}
-.feld input,.feld textarea,.feld select,.eingabe{width:100%;min-height:46px;border-radius:13px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);padding:10px 13px;font-size:16px;-webkit-appearance:none;appearance:none;min-width:0}
-.feld input:focus,.feld textarea:focus,.eingabe:focus{outline:none;border-color:var(--blau)}
-.feld textarea,textarea.eingabe{resize:none;line-height:1.45;min-height:84px}
-.felder{display:flex;gap:12px}
+.formular{display:flex;flex-direction:column;gap:16px}
+.feld{display:flex;flex-direction:column;gap:8px;min-width:0}
+.feld>span{font-size:13px;color:var(--grau);font-weight:500;padding-left:14px}
+.feld .farbwahl{background:var(--karte2);border-radius:16px;margin:0;padding:4px 8px}
+/* Felder in runden Gruppen */
+.zfeld{display:block;padding:9px 16px 10px;position:relative}
+.zfeld+.zfeld::before{content:"";position:absolute;left:16px;right:0;top:0;border-top:1px solid rgba(255,255,255,.08)}
+.zfeld>span{display:block;font-size:13px;color:var(--grau);line-height:1.35}
+.zfeld input,.zfeld textarea,.eintrag1 input{display:block;width:100%;min-width:0;border:0;background:none;padding:0;border-radius:0;font-size:17px;-webkit-appearance:none;appearance:none;outline:none;caret-color:var(--blau)}
+.zfeld input{height:30px}.zfeld textarea{resize:none;line-height:1.4;padding-top:3px}
+.zfeld.quer{display:flex;align-items:center;gap:12px;min-height:54px;padding:6px 10px 6px 16px}
+.zfeld.quer>span{flex:1;font-size:17px;color:var(--text)}
+.zfeld.quer input{width:auto;flex:none;height:38px;min-width:92px;max-width:190px;padding:0 12px;border-radius:10px;background:rgba(118,118,128,.24);text-align:center;font-variant-numeric:tabular-nums}
+.zfeld.quer input[type=text]{width:92px}.zfeld.quer input[type=date]{min-width:150px}
+.zfeld.quer input:focus{background:rgba(10,132,255,.28)}
+.zfeld.quer input::-webkit-date-and-time-value{text-align:center;margin:0}
+.eintrag1{display:block}.eintrag1 input{height:60px;padding:0 16px;font-size:20px;font-weight:500}
+.gzl.tat{justify-content:center;color:#0A84FF;font-size:17px;min-height:54px}.gzl.tat.rot{color:#FF453A}
+.eingabe{width:100%;min-height:54px;border-radius:16px;border:0;background:var(--karte2);padding:14px 16px;font-size:17px;-webkit-appearance:none;appearance:none;min-width:0;outline:none;caret-color:var(--blau)}
+textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
+.eingabe:focus{box-shadow:0 0 0 2px rgba(10,132,255,.6)}
+/* Neue Zeile direkt in der Liste */
+.neuzeile{display:flex;align-items:center;cursor:text}
+.neuzeile .kreis{border-style:solid;border-color:transparent;background:rgba(255,255,255,.1);color:var(--grau2)}.neuzeile .kreis svg{transform:none!important;width:62%;height:62%;color:inherit}
+.neuzeile:focus-within .kreis{background:none;border-color:rgba(255,255,255,.3)}.neuzeile:focus-within .kreis svg{opacity:0}
+.neuzeile input{flex:1;min-width:0;height:100%;border:0;background:none;padding:0;font:inherit;outline:none;caret-color:var(--blau);-webkit-appearance:none;appearance:none}
+.neuzeile input::placeholder{color:var(--grau2);opacity:1}
 .farbwahl{display:grid;grid-template-columns:repeat(11,1fr);margin:0 -4px}
 .farbwahl button{height:44px;display:grid;place-items:center}
 .farbwahl i{width:28px;height:28px;border-radius:99px;box-shadow:0 0 0 0 #fff;transition:box-shadow .2s}
-.farbwahl [aria-pressed=true] i{box-shadow:0 0 0 2px #1C1C1E,0 0 0 4px #fff}
+.farbwahl [aria-pressed=true] i{box-shadow:0 0 0 2px var(--karte2),0 0 0 4px #fff}
 .auswahl{display:flex;flex-wrap:wrap;gap:8px}
-.auswahl button{min-height:44px;padding:0 16px;border-radius:99px;background:rgba(255,255,255,.08);font-size:15px;font-weight:500}
+.auswahl button{min-height:44px;padding:0 16px;border-radius:99px;background:var(--karte2);font-size:16px;font-weight:500}
 .auswahl button[aria-pressed=true]{background:var(--blau);color:#fff;font-weight:600}
 .knoepfe{display:flex;gap:10px;margin-top:4px;flex-wrap:wrap}
-.blatt .knopf{height:48px;font-size:16px;flex:1}
+.blatt .knopf{height:50px;font-size:17px;flex:1}
 .auswahl.gleich{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.auswahl.gleich button{padding:0;text-align:center}
 .blatt .knopf.kurz{flex:none}
 .schritte{display:flex;flex-direction:column;gap:0}
 .anlegen{display:flex;gap:10px;flex:none}
 .anlegen .eingabe{flex:1}
-.anlegen .rund{background:var(--blau);color:#fff;width:46px;height:46px}
 
 .menue{position:fixed;z-index:70;background:rgba(44,44,46,.96);-webkit-backdrop-filter:blur(1.875rem);backdrop-filter:blur(1.875rem);border:1px solid rgba(255,255,255,.1);border-radius:16px;min-width:230px;overflow:hidden;box-shadow:0 1.25rem 3.75rem rgba(0,0,0,.6);animation:menue .22s var(--weich);transform-origin:top left}
 @keyframes menue{from{transform:scale(.85);opacity:0}}
@@ -391,7 +420,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .erkannt{display:flex;flex-direction:column;gap:6px;flex:none}.erkannt .hinweis em,h3 em{font-style:normal;color:var(--orange)}
 .gzl.vorschlag time{font-size:14px;color:#5FE3D0;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;min-width:88px}
 textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
-.knoepfe.klebt{position:sticky;bottom:-1.375rem;z-index:2;margin:0 -1.375rem -1.375rem;padding:12px 1.375rem 1.375rem;background:linear-gradient(transparent,#1C1C1E 12px)}
+.knoepfe.klebt{--fuss:max(20px,calc(var(--unten) + 12px));position:sticky;bottom:calc(-1*var(--fuss));z-index:2;margin:0 -16px calc(-1*var(--fuss));padding:12px 16px var(--fuss);background:linear-gradient(transparent,var(--grund) 12px)}
 .anfrage{background:rgba(95,227,208,.1);border:1px solid rgba(95,227,208,.28);border-radius:16px;padding:12px 16px 4px;font-size:15px;line-height:1.45;flex:none}
 .anfrage p{color:var(--grau2);font-size:14px;margin-top:2px}.anfrage button{min-height:44px;color:#5EB0FF;font-weight:500}
 
@@ -570,13 +599,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .gyminnen{align-items:center}
   .figur{width:6.875rem}.figur svg,.figur img{max-height:13.75rem;height:13.75rem}
   .gzeile{min-height:3.75rem}#gewohnheiten .liste{gap:.25rem}
-  .schleier{place-items:end center;padding:calc(env(safe-area-inset-top) + 12px) 0 0}
-  .blatt{width:100%!important;border-radius:1.625rem 1.625rem 0 0;border-width:1px 0 0;animation-name:unten}
-  .blattinhalt{padding-bottom:calc(1.375rem + env(safe-area-inset-bottom))}
   .farbwahl{grid-template-columns:repeat(6,1fr)}.knoepfe{gap:8px}.blatt .knoepfe .knopf{padding:0 .625rem;font-size:15.5px}
-  .knoepfe.klebt{--fuss:calc(1.375rem + env(safe-area-inset-bottom));bottom:calc(-1*var(--fuss));margin-bottom:calc(-1*var(--fuss));padding-bottom:var(--fuss)}
-  .blatt.breit,.blatt.voll{height:100%}
-  @keyframes unten{from{transform:translateY(100%)}}
   .woche{grid-template-columns:32px repeat(7,118px);overflow-x:auto;touch-action:pan-x pan-y}
   .notiz{left:.75rem;right:.75rem;width:auto;top:35%}
   .notiz{animation:hoch .3s var(--weich)}

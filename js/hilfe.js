@@ -86,10 +86,8 @@ export function passend(wurzel) {
     const zuHoch = () => box.scrollHeight > box.clientHeight + 1;
     if (!box.clientHeight || !zuHoch()) continue;
     if (box.dataset.passend === 'alle') { for (const k of ENGER) if (zuHoch()) box.classList.add(k); continue; }
-    const reihenfolge = [
-      ...zeilen.filter(z => 'weg' in z.dataset),
-      ...zeilen.filter(z => !('weg' in z.dataset)).reverse(),
-    ];
+    const rang = z => ('weg' in z.dataset ? 0 : 'bleibt' in z.dataset ? 2 : 1);
+    const reihenfolge = [0, 1, 2].flatMap(r => { const l = zeilen.filter(z => rang(z) === r); return r ? l.reverse() : l; });
     for (const z of reihenfolge) { if (!zuHoch()) break; z.hidden = true; }
   }
 }

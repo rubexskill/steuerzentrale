@@ -1,5 +1,5 @@
-// To-dos: Heute / Irgendwann, antippen = abhaken, wischen = löschen, lange drücken = Menü
-import { html, zeige, $, ICON, vibriere } from '../hilfe.js';
+// To-dos: Heute / Irgendwann, neue direkt in der Liste, antippen = abhaken, wischen = löschen, lange drücken = Menü
+import { html, zeige, $, $$, ICON, vibriere } from '../hilfe.js';
 import { hole, aendere, speichere } from '../speicher.js';
 import { tag } from '../zeit.js';
 import { aktionen } from '../akt.js';
@@ -16,15 +16,33 @@ export const sichtbar = (todos, wann, heute = tag()) =>
 
 const zeile = t => html`<button class="todo ${t.erledigt ? 'fertig' : ''}" data-akt="todo" ${eintrag('todo', t.id)} aria-pressed="${t.erledigt ? 'true' : 'false'}"><span class="kreis">${ICON.haken}</span><span class="eine">${t.titel}</span></button>`;
 
+/** Neue Zeile direkt in der Liste, wie in „Erinnerungen“: hineintippen, Enter sichert, gleich geht es mit der nächsten weiter. */
+const neuZeile = (wann, klasse) => html`<form class="neuzeile ${klasse}" data-wann="${wann}"><span class="kreis">${ICON.plus}</span><input name="neu" placeholder="Neues To-do" aria-label="Neues To-do${wann === 'irgendwann' ? ' für irgendwann' : ''}" autocomplete="off" enterkeyhint="done"></form>`;
+let frisch = null;      // zuletzt Geschriebenes bleibt sichtbar, auch wenn die Kachel voll ist
+function sichere(f) {
+  const i = f.elements.neu, titel = i.value.trim();
+  i.value = '';
+  if (titel) frisch = { id: null, zeit: Date.now() };
+  if (titel) frisch.id = speichere('todos', 'todos', { titel, wann: f.dataset.wann, erledigt: null }).id;
+  if (titel) { zeichne(); if (f.closest('.blatt')) f.scrollIntoView({ block: 'nearest' }); }
+  return !!titel;
+}
+document.addEventListener('submit', e => { if (!e.target.matches('.neuzeile')) return; e.preventDefault(); if (!sichere(e.target)) e.target.elements.neu.blur(); });
+document.addEventListener('focusout', e => { const f = e.target.closest?.('.neuzeile'); if (f) sichere(f); });
+document.addEventListener('click', e => { const f = e.target.closest?.('.neuzeile'); if (f && e.target !== f.elements.neu) f.elements.neu.focus(); });
+
 export function zeichne() {
-  const { todos } = hole('todos');
+  const { todos } = hole('todos'), kachel = $('#todos');
+  // Die Eingabezeile bleibt immer dasselbe Element, sonst ginge beim Neuzeichnen die Tastatur zu.
+  if (!$('.todoteil', kachel)) kachel.innerHTML = String(html`<div class="todoteil"></div>${neuZeile('heute', 'todoneu')}`);
+  $('.todoneu', kachel).dataset.wann = reiter;
+  const neu = frisch && Date.now() - frisch.zeit < 6e4 && frisch.id;
   // Passt nicht alles rein, bleiben die offenen sichtbar.
   const liste = sichtbar(todos, reiter), irgendwann = sichtbar(todos, 'irgendwann').filter(t => !t.erledigt).length;
-  zeige($('#todos'), html`<div class="kopfzeile"><button class="titel gross" data-akt="todoListe">To-dos</button>
+  zeige($('.todoteil', kachel), html`<div class="kopfzeile"><button class="titel gross" data-akt="todoListe">To-dos</button>
     <div class="reiter"><button data-akt="todoReiter" data-r="heute" aria-pressed="${String(reiter === 'heute')}">Heute</button><button data-akt="todoReiter" data-r="irgendwann" aria-pressed="${String(reiter === 'irgendwann')}">Irgendwann${irgendwann ? ` · ${irgendwann}` : ''}</button></div></div>
-    ${liste.length ? html`<div class="liste" data-passend>${liste.map(t => html`<div ${t.erledigt ? 'data-weg' : ''}>${zeile(t)}</div>`)}</div>`
-    : html`<button class="leer" data-akt="todoListe" style="text-align:left"><b>${reiter === 'heute' ? 'Nichts offen' : 'Nichts gemerkt'}</b>Antippen, um etwas aufzuschreiben.</button>`}`);
-  offen?.sanft();
+    ${liste.length ? html`<div class="liste" data-passend>${liste.map(t => html`<div ${t.erledigt ? 'data-weg' : ''} ${t.id === neu ? 'data-bleibt' : ''}>${zeile(t)}</div>`)}</div>` : ''}`);
+  zeigeTeile();
 }
 
 aktionen.todoReiter = el => { reiter = el.dataset.r; zeichne(); };
@@ -39,7 +57,7 @@ arten.todo = {
   datei: 'todos', feld: 'todos', name: 'To-do', titel: t => t.titel,
   bearbeite: t => formular({
     titel: 'To-do',
-    felder: [{ name: 'titel', text: 'Was?' }, { name: 'wann', text: 'Wann?', art: 'wahl', optionen: [['heute', 'Heute'], ['irgendwann', 'Irgendwann']] }],
+    felder: [{ name: 'titel', text: 'To-do' }, { name: 'wann', text: 'Wann?', art: 'wahl', optionen: [['heute', 'Heute'], ['irgendwann', 'Irgendwann']] }],
     werte: { ...t, wann: wannTodo(t) },
     speichern: w => (w.titel ? void speichere('todos', 'todos', { ...t, ...w }) : 'Das Feld ist leer.'),
     loeschen: () => loesche([['todo', t.id]]),
@@ -48,28 +66,19 @@ arten.todo = {
 };
 
 let offen = null;
+function zeigeTeile() {
+  if (!offen) return;
+  for (const g of $$('[data-teil]', offen.el)) {
+    const l = sichtbar(hole('todos').todos, g.dataset.teil);
+    zeige(g, html`${l.map(t => html`<button class="gzl ${t.erledigt ? 'fertig' : ''}" data-akt="todo" ${eintrag('todo', t.id)}><span class="kreis">${ICON.haken}</span><span class="links eine">${t.titel}</span></button>`)}`);
+  }
+}
 aktionen.todoListe = () => {
-  const teil = wann => {
-    const l = sichtbar(hole('todos').todos, wann);
-    return html`<h3>${wann === 'heute' ? 'Heute' : 'Irgendwann'}</h3>${l.length ? html`<div class="gruppe">${l.map(t => html`<button class="gzl ${t.erledigt ? 'fertig' : ''}" data-akt="todo" ${eintrag('todo', t.id)}><span class="kreis">${ICON.haken}</span><span class="links eine">${t.titel}</span></button>`)}</div>` : html`<p class="hinweis">Nichts offen.</p>`}`;
-  };
-  let text = '', ziel = reiter;
   offen = blatt({
     titel: 'To-dos',
-    inhalt: () => html`<form class="anlegen"><input class="eingabe" name="titel" placeholder="Neues To-do" autocomplete="off" enterkeyhint="done" value="${text}"><button class="rund" aria-label="Hinzufügen">${ICON.plus}</button></form>
-      <div class="auswahl">${[['heute', 'Für heute'], ['irgendwann', 'Irgendwann']].map(([k, n]) => html`<button type="button" data-ziel="${k}" aria-pressed="${String(ziel === k)}">${n}</button>`)}</div>
-      ${teil('heute')}${teil('irgendwann')}<p class="hinweis">Nach links wischen löscht. Lange drücken: bearbeiten, verschieben, löschen.</p>`,
+    inhalt: html`${[['heute', 'Heute'], ['irgendwann', 'Irgendwann']].map(([k, n]) => html`<h3>${n}</h3><div class="gruppe"><div data-teil="${k}"></div>${neuZeile(k, 'gzl')}</div>`)}
+      <p class="hinweis">Nach links wischen löscht. Lange drücken: bearbeiten, verschieben, löschen.</p>`,
     beimZu: () => { offen = null; },
   });
-  const el = offen.el;
-  el.addEventListener('input', e => { if (e.target.name === 'titel') text = e.target.value; });
-  el.addEventListener('click', e => { const z = e.target.closest('[data-ziel]'); if (z) { ziel = z.dataset.ziel; offen.neu(); $('input', el).focus(); } });
-  el.addEventListener('submit', e => {
-    e.preventDefault();
-    const titel = text.trim();
-    if (!titel) return;
-    text = $('input', el).value = '';
-    speichere('todos', 'todos', { titel, wann: ziel, erledigt: null });
-    $('input', el).focus();
-  });
+  zeigeTeile();
 };
