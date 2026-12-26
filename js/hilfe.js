@@ -96,6 +96,7 @@ const svg = (innen, breite = 2) => roh(`<svg viewBox="0 0 24 24" fill="none" str
 export const ICON = {
   mikro: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
   haken: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 3),
+  mehr: roh('<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>'),
   neu: svg('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>', 2.2),
   zu: svg('<path d="M6 6l12 12M18 6L6 18"/>', 2.4),
   plus: svg('<path d="M12 5v14M5 12h14"/>', 2.4),

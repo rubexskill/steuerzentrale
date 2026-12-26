@@ -217,6 +217,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .projekt .name{font-size:.9375rem;font-weight:600;flex:none;width:8.125rem;height:100%;display:flex;align-items:center;gap:.25rem}
 .projekt .was{font-size:var(--t13);color:var(--grau2);flex:1}
 .projekt .wann{font-size:var(--t12);color:var(--grau2);flex:none}
+.projekt .mehr{position:relative;flex:none;width:1.25rem;height:100%;color:var(--grau2);display:grid;place-items:center;margin-left:-.25rem}.projekt .mehr svg{width:1.125rem;height:1.125rem}.projekt .mehr::after{content:"";position:absolute;inset:0 -.75rem 0 -.5rem}
 
 /* ── Schule ─────────────────────────────────────────── */
 #schule{gap:.5rem}#schule .liste{gap:.125rem}
@@ -482,6 +483,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 .einer .wspur>button,.einer .wspur>span:not(.wjetzt){font-size:15px;line-height:19px;padding:4px 10px}.einer .wspur small{font-size:13px;line-height:16px}
 .einer .wspur>.eine-zeile{font-size:13px!important;gap:8px}.einer .wspur>.eine-zeile small{font-size:12px;line-height:13px;display:block}
 .einer .wspur>.schmal{font-size:14px!important;padding-left:8px!important}.einer .wspur>.schmal small{font-size:12px}.einer .wspur>.wt{padding-left:11px!important}
+.leise{color:var(--grau);font-size:.9375rem;padding:.75rem;align-self:center;flex:none}
 /* Schalter wie in iOS */
 .schalter{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:16px;background:#39393D;position:relative;flex:none;transition:background .22s;cursor:pointer}
 .schalter::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.3,.8,.3,1)}
@@ -632,7 +634,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .termin{height:2.5rem}.termin time{font-size:.9375rem}.termin.dran{height:3.25rem}.termin.dran b{font-size:1.0625rem}.termin.dran small,.termin.dran em{font-size:.8125rem}.todo{height:2.75rem}.aufgabe{height:2.75rem}.klausur{height:2.75rem}.eintrag{height:2.75rem}.eintrag>span{line-height:2.75rem}
   .todo,.termin,.aufgabe,.klausur,.eintrag{font-size:1rem}.etikett{font-size:.6875rem}
   .projekt{height:auto;min-height:3.5rem;flex-wrap:wrap;gap:0 .75rem;padding:.375rem 0;position:relative}
-  .projekt .name{width:auto;flex:1;height:1.625rem}
+  .projekt .name{width:auto;flex:1;height:1.625rem}.projekt .mehr{height:1.625rem}.projekt .mehr::after{inset:-.375rem -.75rem -.5rem -.5rem}
   .projekt .was{order:3;flex:1 0 100%;padding-left:1.3125rem}
   .netz{height:11.25rem;flex:none}
   .koerper{width:7.5rem;height:14.125rem}.wert{height:6.125rem;padding:.5625rem .6875rem .6875rem}.wert .wz{font-size:1.75rem}

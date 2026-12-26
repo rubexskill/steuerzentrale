@@ -41,7 +41,7 @@ export function klausurBlatt(id) {
           <button class="knopf ${G.stoss.length ? 'zweit' : 'blau'}" data-verteilen style="flex:none">${L.gesamt ? 'Rest verteilen' : 'Lernplan erstellen'}</button>` : ''}
         <button class="knopf ${L.gesamt || G.aufgaben.length || wartet ? 'zweit' : 'blau'}" data-einfuegen style="flex:none">Lernblöcke einfügen</button>
         ${G.aufgaben.length ? '' : wartet ? html`<div class="anfrage"><b>Lernplan ist angefragt</b><p>Sag Claude: „Hol meine Inbox ab und erstell den Lernplan für ${k.fach}.“ Danach stehen die Blöcke hier und im Tagesplan.</p><button data-zurueck>Zurücknehmen</button></div>`
-          : html`<button class="knopf zweit" data-anfragen style="flex:none">${L.gesamt ? 'Von Claude anpassen lassen' : 'Lernplan erstellen (über Claude)'}</button>`}
+          : html`<button class="leise" data-anfragen>${L.gesamt ? 'Von Claude anpassen lassen …' : 'Lernplan von Claude erstellen lassen …'}</button>`}
         <h3>Themen</h3>
         ${T.length ? html`<div class="gruppe">${T.map(t => html`<div class="gzl thema ${t.gesamt && t.fertig === t.gesamt ? 'fertig' : ''}"><span class="links text">${t.titel}</span>${t.gesamt ? html`<small>${t.fertig === t.gesamt ? 'geschafft' : `${t.fertig} von ${t.gesamt}`}</small>` : ''}</div>`)}</div>`
           : html`<button class="gruppe gzl" data-bearbeiten><span class="links">Themen fehlen noch<small>Antippen und eintragen, sonst kann Claude nur grob planen.</small></span>${PFEIL}</button>`}
@@ -61,10 +61,20 @@ export function klausurBlatt(id) {
     if ('verteilen' in d) return verteilBlatt({ klausur: id });
     if ('einfuegen' in d) return einfuegeBlatt(id);
     if ('zurueck' in d) { const a = anfrage(id); if (a) entferne('inbox', 'eintraege', a.id); return; }
-    vibriere(12);
-    speichere('inbox', 'eintraege', { text: `Lernplan ${k.fach}, ${ARTEN[k.art] ?? 'Klausur'} am ${kurzesDatum(k.datum)}`, art: 'lernplan', klausur: k.id, status: 'neu', erstellt: new Date().toISOString() });
-    meldung(themen(k, []).length ? 'Liegt in der Inbox für Claude' : 'Liegt in der Inbox. Trag am besten noch die Themen ein.');
+    frageLernplan(k, () => {
+      vibriere(12);
+      speichere('inbox', 'eintraege', { text: `Lernplan ${k.fach}, ${ARTEN[k.art] ?? 'Klausur'} am ${kurzesDatum(k.datum)}`, art: 'lernplan', klausur: k.id, status: 'neu', erstellt: new Date().toISOString() });
+      meldung(themen(k, []).length ? 'Liegt in der Inbox für Claude' : 'Liegt in der Inbox. Trag am besten noch die Themen ein.');
+    });
   });
+}
+/** Damit nichts aus Versehen losgeht: erst fragen, dann in die Inbox legen. */
+function frageLernplan(k, tu) {
+  const plan = hole('plan').bloecke.some(b => b.klausur === k.id);
+  const b = blatt({ titel: plan ? 'Lernplan anpassen?' : 'Lernplan erstellen?', abbruch: true,
+    inhalt: () => html`<p class="hinweis">${plan ? 'Claude soll den Lernplan anpassen?' : 'Claude soll den Lernplan erstellen?'} Der Auftrag kommt in die Ideen-Inbox: ${k.fach}, ${kurzesDatum(k.datum)}.</p>
+      <div class="knoepfe"><button class="knopf blau voll" data-ja>Ja, an Claude geben</button></div>` });
+  b.el.addEventListener('click', e => { if (e.target.closest('[data-ja]')) { b.zu(); tu(); } });
 }
 
 function umschalten(id) {

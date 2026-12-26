@@ -507,6 +507,16 @@ test('Zentrale: Netz, Neues, große Ansicht mit Notiz', async () => {
   assert.notEqual(await p.locator('.notiz header b').textContent(), vorher);
   return p;
 });
+test('Projekte: Name öffnet die App, ohne App den Auftrag, „…“ zeigt Auftrag und Repo', async () => {
+  const d = daten(); Object.assign(d.projekte.projekte[0], { app: 'https://example.com/app/', link: 'https://example.com/auftrag', repo: 'wer/was' }); Object.assign(d.projekte.projekte[1], { app: '', link: 'https://example.com/zwei' });
+  const p = await oeffne({ daten: d, touch: true });
+  const l = p.locator('.projekt a.name'); assert.deepEqual([await l.nth(0).getAttribute('href'), await l.nth(1).getAttribute('href')], ['https://example.com/app/', 'https://example.com/zwei']);
+  await p.locator('.projekt .mehr').first().tap(); await p.clock.runFor(400);
+  assert.deepEqual(await p.locator('.menue button').allTextContents(), ['Bearbeiten', 'App öffnen', 'Auftrag öffnen', 'Repo öffnen', 'Löschen']);
+  await p.evaluate(() => { window.open = (...a) => { window.auf = a[0]; }; });
+  await p.locator('.menue button').nth(2).tap(); assert.equal(await p.evaluate(() => window.auf), 'https://example.com/auftrag');
+  return p;
+});
 /** Bildschirmstelle des vordersten großen Punkts, Zustand des Netzes */
 const punktIm = (p, feld = '.netzgross') => p.evaluate(feld => { const c = document.querySelector(feld + ' canvas'), r = c.getBoundingClientRect(); const q = [...c.punkte].sort((a, b) => (b[2] ?? 0) - (a[2] ?? 0))[0]; return [r.left + q[0], r.top + q[1]]; }, feld);
 const punkte = (p, feld) => p.evaluate(feld => document.querySelector(feld + ' canvas').punkte.map(q => q.slice(0, 3)), feld);
@@ -911,12 +921,12 @@ test('Klausur: Lernplan anfragen, zurücknehmen, Claude antwortet', async () => 
   const p = await oeffne({ touch: true });
   await p.locator('.klausur[data-id=k2]').tap(); await p.clock.runFor(400); await steht(p);
   assert.match(await p.locator('.blatt').textContent(), /Themen fehlen noch/);
-  await p.locator('[data-anfragen]').tap(); await p.clock.runFor(200);
+  await p.locator('[data-anfragen]').tap(); await p.clock.runFor(600); assert.equal((await datei(p, 'inbox')).eintraege.some(e => e.art === 'lernplan' && e.status === 'neu'), false, 'erst nach dem Ja'); await p.locator('[data-ja]').tap(); await p.clock.runFor(600);
   const anfragen = async () => (await datei(p, 'inbox')).eintraege.filter(e => e.art === 'lernplan'), [e] = await anfragen();
   assert.deepEqual([e.klausur, e.status, e.text], ['k2', 'neu', 'Lernplan Fach D mit Namen, Test am 29. März']); assert.ok(e.erstellt && e.geaendert);
   assert.equal(await p.locator('[data-anfragen]').count(), 0, 'nicht doppelt');
   await p.locator('[data-zurueck]').tap(); await p.clock.runFor(200); assert.equal((await anfragen()).length, 0);
-  await p.locator('[data-anfragen]').tap(); await p.clock.runFor(200);
+  await p.locator('[data-anfragen]').tap(); await p.clock.runFor(600); assert.equal((await datei(p, 'inbox')).eintraege.some(e => e.art === 'lernplan' && e.status === 'neu'), false, 'erst nach dem Ja'); await p.locator('[data-ja]').tap(); await p.clock.runFor(600);
   // Claude plant: Block anlegen, Anfrage auf „geplant“
   await p.evaluate(async () => { const { speichere, aendere, hole } = await import('./js/speicher.js'); aendere('inbox', 'eintraege', hole('inbox').eintraege.find(x => x.art === 'lernplan').id, { status: 'geplant', ergebnis: '1 Block' }); speichere('plan', 'bloecke', { id: 'neu1', datum: '2027-03-12', start: '15:00', ende: '16:00', titel: 'Fach D: Start', art: 'lernen', klausur: 'k2', schritte: [{ thema: 'A', aufgabe: 'B', minuten: 30 }] }); });
   assert.match(await p.locator('.blatt').textContent(), /0 von 1 erledigt.*Von Claude anpassen lassen/s);

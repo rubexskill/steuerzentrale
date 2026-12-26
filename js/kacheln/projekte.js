@@ -1,11 +1,11 @@
-// Projekte: Name antippen öffnet Auftrag/Chat/Repo, "zuletzt" kommt bei verknüpften Repos von GitHub
+// Projekte: Name antippen öffnet die App (ohne App den Auftrag), „…“ oder Halten den Rest, "zuletzt" kommt bei verknüpften Repos von GitHub
 import { html, zeige, $, PFEIL, ICON, sichererLink } from '../hilfe.js';
 import { hole, speichere, geraet } from '../speicher.js';
 import { wannWar } from '../zeit.js';
 import { punkt } from '../farben.js';
 import { aktionen } from '../akt.js';
 import { blatt, formular } from '../blatt.js';
-import { arten, loesche, zeile } from '../eintraege.js';
+import { arten, loesche, zeile, eintragMenue } from '../eintraege.js';
 import { frage } from '../github.js';
 
 export const dateien = ['projekte'];
@@ -15,7 +15,11 @@ const zuletzt = p => {
   const zeiten = [p.zuletzt, p.repo && geraet.hole('repos', {})[p.repo]?.zeit].map(z => Date.parse(z)).filter(Number.isFinite);
   return zeiten.length ? new Date(Math.max(...zeiten)) : null;
 };
-const ziel = p => sichererLink(p.link) || (REPO.test(p.repo ?? '') ? `https://github.com/${p.repo}` : '');
+const repoLink = p => (REPO.test(p.repo ?? '') ? `https://github.com/${p.repo}` : '');
+const ziel = p => sichererLink(p.app) || sichererLink(p.link) || repoLink(p);
+const oeffne = l => open(l, '_blank', 'noopener');
+/** Was außer dem Antippen noch geht: [{ text, tu }] */
+const wege = p => [['App öffnen', sichererLink(p.app)], ['Auftrag öffnen', sichererLink(p.link)], ['Repo öffnen', repoLink(p)]].filter(([, l]) => l).map(([text, l]) => ({ text, tu: () => oeffne(l) }));
 
 export function zeichne() {
   const s = hole('status'), jetzt = p => s.laeuft === true && s.titel === p.name && Date.now() - Date.parse(s.geaendert) < 864e5;
@@ -26,7 +30,8 @@ export function zeichne() {
       return html`<div class="projekt" ${zeile('projekt', p.id)}><i style="background:${punkt(p.farbe)}"></i>
         ${l ? html`<a class="name" href="${l}" target="_blank" rel="noopener">${name}</a>` : html`<button class="name" data-akt="projekt" data-id="${p.id}">${name}</button>`}
         <button class="was eine" data-akt="projekt" data-id="${p.id}">${p.naechster || 'Nächster Schritt fehlt'}</button>
-        <span class="wann">${jetzt(p) ? 'jetzt' : wannWar(zuletzt(p))}</span></div>`;
+        <span class="wann">${jetzt(p) ? 'jetzt' : wannWar(zuletzt(p))}</span>
+        <button class="mehr" data-akt="projektMehr" data-id="${p.id}" aria-label="Mehr zu ${p.name}">${ICON.mehr}</button></div>`;
     })}</div>` : html`<button class="leer" data-akt="projektNeu" style="text-align:left"><b>Noch keine Projekte</b>Antippen, um das erste anzulegen.</button>`}`);
 }
 
@@ -53,14 +58,15 @@ function form(p = {}) {
     felder: [
       { name: 'name', text: 'Name' }, { name: 'naechster', text: 'Nächster Schritt' },
       { name: 'farbe', text: 'Farbe', art: 'farbe' },
-      { name: 'link', text: 'Link zum Auftrag, Chat oder zur App', platz: 'https://…' },
+      { name: 'app', text: 'Link zur App (öffnet sich beim Antippen)', platz: 'https://…' },
+      { name: 'link', text: 'Link zum Auftrag oder Chat', platz: 'https://…' },
       { name: 'repo', text: 'GitHub-Repo (für „zuletzt bearbeitet“)', platz: 'name/repo' },
       { name: 'aktiv', text: 'Status', art: 'wahl', optionen: [['ja', 'Aktiv'], ['nein', 'Pausiert']] },
     ],
     werte: { farbe: 'blau', ...p, aktiv: p.aktiv === false ? 'nein' : 'ja' },
     speichern(w) {
       if (!w.name) return 'Wie heißt das Projekt?';
-      if (w.link && !sichererLink(w.link)) return 'Der Link muss mit https:// anfangen.';
+      if ([w.app, w.link].some(l => l && !sichererLink(l))) return 'Links müssen mit https:// anfangen.';
       if (w.repo && !REPO.test(w.repo)) return 'Repo bitte als name/repo.';
       speichere('projekte', 'projekte', { ...p, ...w, aktiv: w.aktiv !== 'nein', zuletzt: w.naechster !== p.naechster ? new Date().toISOString() : p.zuletzt });
       lade();
@@ -70,7 +76,8 @@ function form(p = {}) {
 }
 const finde = id => hole('projekte').projekte.find(p => p.id === id);
 aktionen.projekt = el => form(finde(el.dataset.id));
-arten.projekt = { datei: 'projekte', feld: 'projekte', name: 'Projekt', titel: p => p.name, bearbeite: form };
+arten.projekt = { datei: 'projekte', feld: 'projekte', name: 'Projekt', titel: p => p.name, bearbeite: form, mehr: wege };
+aktionen.projektMehr = el => { const r = el.getBoundingClientRect(); eintragMenue('projekt', el.dataset.id, r.right - 200, r.bottom); };
 aktionen.projektNeu = () => form();
 aktionen.projektListe = () => {
   const b = blatt({
