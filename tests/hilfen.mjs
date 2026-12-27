@@ -62,12 +62,13 @@ export class FalschesGitHub {
   json(name) { return JSON.parse(this.dateien[`dashboard-daten/${name}.json`]); }
 }
 
+/** regenAb: volle Stunde, ab der es 4 Stunden regnet. Wie beim echten Dienst steht der Regen einer Stunde beim nächsten Eintrag. */
 export function falschesWetter({ tag, temp = 6, gefuehlt = 3, regenAb = null, code = 0, wind = 10 }) {
   const time = [], t = [], g = [], p = [], mm = [], c = [], w = [];
   for (let i = 0; i < 72; i++) {
     const d = new Date(`${tag}T00:00`); d.setHours(i);
     time.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:00`);
-    const nass = regenAb != null && i >= regenAb && i < regenAb + 4;
+    const nass = regenAb != null && i > regenAb && i <= regenAb + 4;
     t.push(temp); g.push(gefuehlt); p.push(nass ? 80 : 5); mm.push(nass ? 1 : 0); c.push(nass ? 61 : code); w.push(wind);
   }
   return { hourly: { time, temperature_2m: t, apparent_temperature: g, precipitation_probability: p, precipitation: mm, weather_code: c, wind_speed_10m: w } };
@@ -75,9 +76,9 @@ export function falschesWetter({ tag, temp = 6, gefuehlt = 3, regenAb = null, co
 
 /**
  * Seite mit fester Uhrzeit und vorbereiteten Daten.
- * daten = { plan: {...}, … }, wetter = Antwort von Open-Meteo, github = FalschesGitHub
+ * daten = { plan: {...}, … }, wetter = Antwort von Open-Meteo, messung = { radar, station } von Bright Sky, github = FalschesGitHub
  */
-export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, zeit, daten = {}, wetter, github, touch = false, token, sw = false, vorher, blur = true, rand } = {}) {
+export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, zeit, daten = {}, wetter, messung, github, touch = false, token, sw = false, vorher, tastatur, blur = true, rand } = {}) {
   const k = await browser.newContext({ viewport: { width: groesse[0], height: groesse[1] }, deviceScaleFactor: dichte, hasTouch: touch, isMobile: touch, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: sw ? 'allow' : 'block' });
   const s = await k.newPage();
   s.fehler = []; s.setDefaultTimeout(8000);
@@ -87,6 +88,7 @@ export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, 
     const u = r.request().url();
     if (u.startsWith('https://api.github.com')) return github && !github.aus ? github.route(r) : r.abort();
     if (u.startsWith('https://api.open-meteo.com') && wetter) return r.fulfill({ json: wetter, headers: { 'access-control-allow-origin': '*' } });
+    if (u.startsWith('https://api.brightsky.dev') && messung) { const d = messung[u.includes('/radar') ? 'radar' : 'station']; return d ? r.fulfill({ json: d, headers: { 'access-control-allow-origin': '*' } }) : r.abort(); }
     return r.abort();
   });
   if (zeit) await s.clock.install({ time: new Date(zeit) });
@@ -96,6 +98,17 @@ export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, 
     for (const [n, d] of Object.entries(daten)) localStorage.setItem('sz.daten.' + n, JSON.stringify(d));
     if (token) localStorage.setItem('sz.geraet.token', JSON.stringify(token));
   }, { daten, token });
+  // Bildschirmtastatur wie auf iOS: Sie kommt erst nach dem Antippen und meldet sich nur über visualViewport
+  if (tastatur) await s.addInitScript(({ quer, hoch, verzug = 130 }) => {
+    let zu = 0, uhr;
+    const v = new EventTarget(), breite = () => document.documentElement.clientWidth, ganz = () => innerHeight;
+    Object.defineProperties(v, { height: { get: () => ganz() - zu }, width: { get: breite }, offsetTop: { get: () => 0 }, offsetLeft: { get: () => 0 }, scale: { get: () => 1 } });
+    Object.defineProperty(window, 'visualViewport', { value: v });
+    window.tastatur = { an: true, hoehe: () => zu, setze(h) { if (h !== zu) { zu = h; v.dispatchEvent(new Event('resize')); } } };
+    const feld = () => document.activeElement?.matches('textarea,input:not([type=checkbox],[type=file],[type=date],[type=time])');
+    const los = () => { clearTimeout(uhr); uhr = setTimeout(() => window.tastatur.setze(feld() && window.tastatur.an ? (breite() > ganz() ? quer : hoch) : 0), verzug); };
+    addEventListener('focusin', los); addEventListener('focusout', los); addEventListener('resize', los);
+  }, tastatur);
   if (vorher) await vorher(s);
   // Notch und Home-Balken wie in der App vom Home-Bildschirm
   if (rand) await (await k.newCDPSession(s)).send('Emulation.setSafeAreaInsetsOverride', { insets: rand });

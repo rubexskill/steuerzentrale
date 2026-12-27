@@ -23,7 +23,7 @@ function eintraege(t, bloecke, termine) {
   const B = bloecke.filter(b => b.datum === t && inMinuten(b.start) != null && inMinuten(b.ende) > VON && inMinuten(b.start) < BIS).map(b => ({ b, art: 'wb', von: b.start, bis: b.ende, ...mind(inMinuten(b.start), inMinuten(b.ende)) }));
   const T = amTag(termine, t).filter(x => inMinuten(x.zeit) != null && !B.some(b => b.b.start === x.zeit && b.b.titel === x.titel)).map(x => { const a = inMinuten(x.zeit); return { b: x, art: 'wt', von: x.zeit, bis: x.ende, ...mind(a, inMinuten(x.ende) ?? a + 45) }; });
   const belegt = [...B, ...T].map(x => [inMinuten(x.start), inMinuten(x.ende)]);
-  const V = vorlageFuer(t, hole('einstellungen')).filter(v => v.e > VON && v.a < BIS && !belegt.some(([a, e]) => a < v.e && e > v.a)).map(v => ({ b: { titel: v.titel }, art: 'wv', von: alsZeit(v.a), bis: alsZeit(v.e), ...mind(v.a, v.e) }));
+  const V = vorlageFuer(t, hole('einstellungen'), hole('plan').tage).filter(v => v.e > VON && v.a < BIS && !belegt.some(([a, e]) => a < v.e && e > v.a)).map(v => ({ b: { titel: v.titel }, art: 'wv', von: alsZeit(v.a), bis: alsZeit(v.e), ...mind(v.a, v.e) }));
   const lagen = l => anordnen(l.map(x => ({ ...x, datum: t })), t);
   return [...lagen(V), ...lagen([...B, ...T])];
 }

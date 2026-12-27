@@ -1,14 +1,14 @@
-// Wetter von Open-Meteo (kostenlos, ohne Schlüssel) mit Anzieh-Tipp und Figur
+// Wetter-Kachel mit Anzieh-Tipp und Figur. Woher die Daten kommen und wie sie gelesen werden: ../wetterdaten.js
 import { html, roh, zeige, $, ICON } from '../hilfe.js';
 import { hole, setze, geraet, lager } from '../speicher.js';
-import { uhr, tag } from '../zeit.js';
+import { uhr } from '../zeit.js';
 import { aktionen } from '../akt.js';
 import { blatt, meldung } from '../blatt.js';
-import { anziehen } from '../anziehen.js';
+import { auswerten, holeVorhersage, holeMessung } from '../wetterdaten.js';
 import { figur } from '../figur.js';
 
 export const dateien = ['einstellungen'];
-const ALLE_MS = 3 * 36e5;
+const ALLE_MS = 30 * 60e3, MESSUNG_MS = 9 * 60e3;   // Vorhersage alle halbe Stunde, Radar und Messstation alle 10 Minuten
 const fotos = lager('fotos');
 
 const s = (innen, farbe, breite = 1.8) => roh(`<svg viewBox="0 0 24 24" fill="none" stroke="${farbe}" stroke-width="${breite}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${innen}</svg>`);
@@ -26,62 +26,19 @@ const BILD = {
 const REGEN_KLEIN = roh('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 15a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5A3.5 3.5 0 0 1 17 15H7z"/><path d="M9 18l-1 2M13 18l-1 2M17 18l-1 2"/></svg>');
 const TROCKEN = roh('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.500l4.5 4.500L19 7.5"/></svg>');
 
-export const bildFuer = (code, tagsueber) =>
-  code >= 95 ? 'gewitter' : (code >= 71 && code <= 77) || code === 85 || code === 86 ? 'schnee' : code >= 51 ? 'regen' :
-  code >= 45 ? 'nebel' : code === 3 ? 'wolke' : code === 2 ? (tagsueber ? 'halb' : 'wolke') : tagsueber ? 'sonne' : 'mond';
-const istSchnee = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
-
-/** Aus der Antwort von Open-Meteo wird genau das, was die Kachel zeigt. */
-export function auswerten(d, jetzt = new Date()) {
-  const h = d.hourly, start = new Date(jetzt); start.setMinutes(0, 0, 0);
-  const stunden = h.time.map((t, i) => ({
-    zeit: new Date(t), g: h.apparent_temperature[i], t: h.temperature_2m[i], p: h.precipitation_probability?.[i] ?? 0, mm: h.precipitation[i], code: h.weather_code[i], wind: h.wind_speed_10m[i],
-  })).filter(x => x.zeit >= start).slice(0, 24);
-  if (!stunden.length) return null;
-  const nass = x => x.mm >= 0.1 && x.p >= 40;
-  const naechste = stunden.slice(0, 3), heute = tag(jetzt);
-  const wort = x => (istSchnee(x.code) ? 'Schnee' : x.code >= 95 ? 'Gewitter' : 'Regen');
-  const i = stunden.findIndex(nass);
-  let regen, vor = '';
-  if (i < 0) regen = 'heute trocken';
-  else if (i === 0) {
-    const e = stunden.findIndex(x => !nass(x));
-    regen = e < 0 ? `${wort(stunden[0])} den ganzen Tag` : `${wort(stunden[0])} bis ${stunden[e].zeit.getHours()}\u00a0Uhr`;
-  } else {
-    const std = stunden[i].zeit.getHours();
-    regen = `ab\u00a0${std}\u00a0Uhr ${wort(stunden[i])}`;
-    if (tag(stunden[i].zeit) !== heute) vor = std < 5 ? 'nachts' : 'morgen';
-  }
-  return {
-    grad: Math.round(naechste[0].t), code: naechste[0].code, vor, regen, trocken: i < 0,
-    tipp: anziehen({
-      gefuehlt: Math.min(...naechste.map(x => x.g)), wind: Math.max(...naechste.map(x => x.wind)),
-      regen: naechste.some(nass), schnee: naechste.some(x => nass(x) && istSchnee(x.code)),
-      spaeterRegen: stunden.slice(3).some(x => nass(x) && !istSchnee(x.code) && tag(x.zeit) === heute),
-    }),
-    von: jetzt.getHours(), bis: (jetzt.getHours() + 3) % 24,
-  };
-}
-
 let laedt = false, fehler = '';
 export async function lade(erzwingen = false) {
   const { ort } = hole('einstellungen');
   if (ort.lat == null || ort.lon == null || laedt) return;
-  const alt = geraet.hole('wetter'), stelle = `${ort.lat},${ort.lon}`;
-  if (!erzwingen && alt?.stelle === stelle && Date.now() - alt.zeit < ALLE_MS) return;
-  if (!erzwingen && fehler && Date.now() - letzterVersuch < 10 * 60e3) return;
-  laedt = true; letzterVersuch = Date.now(); zeichne();
-  try {
-    const q = new URLSearchParams({
-      latitude: ort.lat, longitude: ort.lon, timezone: 'auto', forecast_days: 3,
-      current: 'temperature_2m,weather_code,is_day',
-      hourly: 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m',
-    });
-    const a = await fetch('https://api.open-meteo.com/v1/forecast?' + q);
-    if (!a.ok) throw new Error(a.status === 429 ? 'zu viele Anfragen' : 'Fehler ' + a.status);
-    geraet.setze('wetter', { zeit: Date.now(), stelle, daten: await a.json() });
-    fehler = '';
-  } catch (e) { fehler = e instanceof TypeError ? 'keine Verbindung' : e.message; }
+  const stelle = `${ort.lat},${ort.lon}`, da = geraet.hole('wetter'), alt = da?.stelle === stelle ? da : null, jetzt = Date.now();
+  const vorhersage = erzwingen || !alt?.daten || jetzt - alt.zeit >= ALLE_MS, messung = erzwingen || jetzt - (alt?.messung?.zeit ?? 0) >= MESSUNG_MS;
+  if (!vorhersage && !messung) return;
+  if (!erzwingen && fehler && jetzt - letzterVersuch < 10 * 60e3) return;
+  laedt = true; letzterVersuch = jetzt; zeichne();
+  const [v, m] = await Promise.allSettled([vorhersage ? holeVorhersage(ort) : null, messung ? holeMessung(ort) : null]);
+  if (vorhersage) fehler = v.status === 'fulfilled' ? '' : v.reason instanceof TypeError ? 'keine Verbindung' : v.reason.message;
+  const neu = { stelle, zeit: v.value ? Date.now() : alt?.zeit, daten: v.value ?? alt?.daten, messung: m.value ?? alt?.messung };
+  if (neu.daten) geraet.setze('wetter', neu);
   laedt = false;
   zeichne();
 }
@@ -100,11 +57,11 @@ export function zeichne() {
   const kopf = html`<div class="kopfzeile"><button class="titel gross" data-akt="wetter">Wetter</button><button class="frisch ${laedt ? 'dreht' : ''}" data-akt="wetterNeu" aria-label="Wetter aktualisieren">${ICON.neu}</button></div>`;
   if (ort.lat == null) return void zeige(el, html`${kopf}<button class="leer" data-akt="wetter" style="text-align:left"><b>Ort fehlt</b>Antippen, um ihn einzutragen.</button>`);
   const w = geraet.hole('wetter');
-  const passt = w?.stelle === `${ort.lat},${ort.lon}`, x = passt ? auswerten(w.daten) : null;
+  const passt = w?.stelle === `${ort.lat},${ort.lon}`, x = passt ? auswerten(w.daten, w.messung) : null;
   if (!x) return void zeige(el, html`${kopf}<p class="leer"><b>${laedt ? 'Lädt …' : 'Kein Wetter da'}</b>${laedt ? '' : fehler || 'Tipp oben rechts zum Aktualisieren.'}</p>`);
-  const zeit = new Date(w.zeit), naechstes = new Date(w.zeit + ALLE_MS), std = new Date().getHours();
+  const zeit = new Date(Math.max(w.zeit, w.messung?.zeit ?? 0)), naechstes = new Date(Math.min(w.zeit + ALLE_MS, (w.messung?.zeit ?? 1 / 0) + 10 * 60e3));
   zeige(el, html`${kopf}<div class="wetterinnen"><div class="wetterlinks">
-      <div class="wgross">${BILD[bildFuer(x.code, std >= 7 && std < 19)]}<span>${String(x.grad).replace('-', '−')}°</span></div>
+      <div class="wgross">${BILD[x.bild]}<span>${String(x.grad).replace('-', '−')}°</span></div>
       <div class="wregen">${x.trocken ? TROCKEN : REGEN_KLEIN}<span>${x.regen}${x.vor ? html`<small>${x.vor}</small>` : ''}</span></div>
       <div class="wtipp"><small>Anziehen · ${x.von}–${x.bis}\u00a0Uhr</small><b>${x.tipp.text}</b>${x.tipp.extra ? html`<span>${x.tipp.extra}</span>` : ''}</div>
       <p class="wstand">Stand ${uhr(zeit)} · ${fehler ? fehler : `neu um ${uhr(naechstes)}`}</p></div>
@@ -130,7 +87,7 @@ aktionen.wetter = async () => {
       ${treffer ? html`<div class="gruppe">${treffer.length ? treffer.map((t, i) => html`<button class="gzl" data-ort="${i}"><span class="links">${t.name}<small>${[t.admin1, t.country].filter(Boolean).join(', ')}</small></span></button>`) : html`<p class="gzl">Nichts gefunden.</p>`}</div>` : ''}
       <h3>Eigene Fotos pro Outfit</h3><div class="fotos">${OUTFITS.map(([k, n, t]) => html`<div><div class="bild">${bildUrl.get(k) ? html`<img src="${bildUrl.get(k)}" alt="${n}">` : figur(t)}</div>${n}
         <label>${bildUrl.get(k) ? 'Ändern' : 'Foto wählen'}<input type="file" accept="image/*" data-foto="${k}"></label>${bildUrl.get(k) ? html`<button data-ohne="${k}">Entfernen</button>` : ''}</div>`)}</div>
-      <p class="hinweis">Fotos bleiben nur auf diesem Gerät. Wetterdaten: Open‑Meteo</p>`; },
+      <p class="hinweis">Fotos bleiben nur auf diesem Gerät. Vorhersage: Open‑Meteo (DWD‑Modell ICON). Regenradar und Messstation: DWD über Bright Sky.</p>`; },
   });
   b.el.addEventListener('submit', async e => {
     e.preventDefault();

@@ -12,9 +12,10 @@ import { schrittInfo, blockUm, istLernen } from '../lernen.js';
 import { lage as lernLage } from '../pool.js';
 import { klausurBlatt, oeffneBlock } from '../klausur.js';
 import { vorlageFuer } from '../vorlage.js';
+import { planZeichen, planKnopf } from '../planwunsch.js';
 import { px, proBild, beginnt, endet } from '../geste.js';
 
-export const dateien = ['plan', 'einstellungen', 'termine', 'schule'];
+export const dateien = ['plan', 'einstellungen', 'termine', 'schule', 'plan-wuensche'];
 export const VON = 8 * 60, BIS = 23 * 60, RASTER = 15;
 const SPANNE = BIS - VON;
 const HALTEN_MS = 480;                  // stillhalten öffnet das Menü
@@ -238,7 +239,7 @@ const beschriftet = (n, min) => (n.wo === 'innen' ? inhalt(n) : n.wo ? schild(n,
 
 /** Feste Zeiten aus der Tagesvorlage und Termine ohne eigenen Block, schwach hinter den Blöcken. */
 const vorlagen = (t, bloecke) => {
-  const V = vorlageFuer(t, hole('einstellungen')), B = bloecke.filter(b => b.datum === t).map(b => [inMinuten(b.start), inMinuten(b.ende)]);
+  const V = vorlageFuer(t, hole('einstellungen'), hole('plan').tage), B = bloecke.filter(b => b.datum === t).map(b => [inMinuten(b.start), inMinuten(b.ende)]);
   const T = hole('termine').termine.filter(x => x.datum === t && inMinuten(x.zeit) != null).map(x => { const a = inMinuten(x.zeit); return { titel: x.titel, a, e: Math.max(a + 15, inMinuten(x.ende) ?? a + 30), farbe: x.farbe ?? 'grau', termin: true }; })
     .filter(x => !B.some(([a, e]) => a < x.e && e > x.a) && !V.some(v => v.titel === x.titel && v.a < x.e && v.e > x.a));
   return [...V.filter(v => !T.some(x => Math.min(x.e, v.e) - Math.max(x.a, v.a) >= (v.e - v.a) / 2)), ...T].filter(v => v.e > VON && v.a < BIS).map(v => ({ ...v, a: Math.max(v.a, VON), e: Math.min(v.e, BIS) })).sort((x, y) => x.a - y.a);
@@ -289,8 +290,8 @@ export function zeichne() {
   const el = $('#plan'), rollen = $('.prollen', el)?.scrollLeft;
   const stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i);
   const spur = $('.pspur', el)?.clientWidth || breiteZuletzt || 1000, f = messer(spur);
-  const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p>${stoss.length ? stossKnopf(stoss.length) : html`<span class="tipps eine">Antippen, dann ziehen · Doppeltipp = bearbeiten</span>`}</div>
-    <div class="reiter"><button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
+  const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p>${stoss.length ? stossKnopf(stoss.length) : ''}${planZeichen(tage)}${stoss.length || planZeichen(tage) ? '' : html`<span class="tipps eine">Antippen, dann ziehen · Doppeltipp = bearbeiten</span>`}</div>
+    <div class="reiter">${planKnopf()}<button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
     <div class="prollen"><div class="pfeld">
       <div class="pstunden" aria-hidden="true">${stunden.slice(0, -1).map(i => html`<span style="left:${pct(i * 60)}">${i + VON / 60}:00</span>`)}</div>
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="left:${pct(i * 60)}"></i>${i * 60 < SPANNE ? html`<i class="halb" style="left:${pct(i * 60 + 30)}"></i>` : ''}`)}</div>
@@ -308,8 +309,8 @@ export function zeichne() {
 function zeichneHoch(bloecke, stoss) {
   const t = plusTage(tag(), versatz), stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i), l = anordnen(bloecke, t), V = inSpuren(vorlagen(t, bloecke)), d = datumVon(t);
   zeige($('#plan'), html`<div class="kopfzeile phoch"><div><p class="titel">Tagesplan</p><small>${TAGE_LANG[d.getDay()].slice(0, 2)}, ${d.getDate()}.${d.getMonth() + 1}.</small></div>
-    <div class="reiter"><button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
-    ${stoss.length ? html`<div class="stosszeile">${stossKnopf(stoss.length)}</div>` : ''}
+    <div class="reiter">${planKnopf()}<button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
+    ${stoss.length || planZeichen([t]) ? html`<div class="stosszeile">${stoss.length ? stossKnopf(stoss.length) : ''}${planZeichen([t])}</div>` : ''}
     <div class="pfeld hoch">
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="top:${pct(i * 60)}"><span>${i + VON / 60}:00</span></i>`)}</div>
       <div class="pspur" data-tag="${t}">${zeigtFrei() ? luecken([...l, ...V]).map(freizeitHoch) : ''}${V.map(vorlageHoch(l))}${l.map(blockHoch)}</div>

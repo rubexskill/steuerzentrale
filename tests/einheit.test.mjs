@@ -268,3 +268,45 @@ test('Hausaufgaben verstehen: mehrere Fächer, Fristen, Dauer', async () => {
   assert.deepEqual(kurz('Hausaufgaben Mathe Seite 20 bis nächste Woche Montag'), ['Mathe|S. 20|2027-03-15|20']);
   for (const [t, ja] of [['Hausaufgaben nicht vergessen', false], ['Mathe S. 84 Nr. 3 bis Montag', true], ['Mathe Nachhilfe Montag 15 Uhr', false], ['Zahnarzt Montag 15 Uhr', false], ['Idee für das Dashboard', false]]) assert.equal(istHausaufgabe(t, H), ja, t);
 });
+
+// ── Wetter ───────────────────────────────────────────────
+const { auswerten, liesRadar } = await import('../js/wetterdaten.js');
+const WT = '2027-03-10', wstd = (n, minute = 0) => new Date(2027, 2, 10, n, minute);
+/** werte: { stunde: { mm, p, code } }, so wie der Dienst sie liefert: Regen gilt für die Stunde DAVOR */
+const vorhersage = (werte = {}, current = {}) => {
+  const n = Array.from({ length: 72 }, (_, i) => i), z = i => { const d = wstd(i), s = v => String(v).padStart(2, '0'); return `${d.getFullYear()}-${s(d.getMonth() + 1)}-${s(d.getDate())}T${s(d.getHours())}:00`; };
+  return { current: { time: `${WT}T12:15`, temperature_2m: 8, weather_code: 3, precipitation: 0, cloud_cover: 90, is_day: 1, ...current },
+    hourly: { time: n.map(z), temperature_2m: n.map(() => 8), apparent_temperature: n.map(() => 6), wind_speed_10m: n.map(() => 10), precipitation: n.map(i => werte[i]?.mm ?? 0), precipitation_probability: n.map(i => (werte[i] ? werte[i].p ?? 80 : 5)), weather_code: n.map(i => werte[i]?.code ?? (werte[i] ? 61 : 3)) } };
+};
+const radarVon = (jetzt, mm) => Array.from({ length: 28 }, (_, i) => [+jetzt - 15 * 6e4 + i * 5 * 6e4, mm(i * 5 - 15)]);
+const text = x => x.regen.replaceAll('\u00a0', ' ');
+
+test('Wetter: Der Regen der letzten Stunde ist kein Regen für jetzt (Fehler vom 27.12.)', () => {
+  // 0,2 mm von 11 bis 12 Uhr stehen beim Eintrag 12:00. Um 12:29 scheint die Sonne.
+  const d = vorhersage({ 11: { mm: 0, p: 58 }, 12: { mm: .2, p: 80 }, 13: { mm: 0, p: 40 } }, { weather_code: 2, cloud_cover: 45 }), x = auswerten(d, null, wstd(12, 29));
+  assert.equal(x.regnet, false); assert.equal(text(x), 'heute trocken'); assert.equal(x.bild, 'halb');
+  // Der Wettercode allein sagt oft Regen, obwohl nichts fällt
+  assert.equal(auswerten(vorhersage({}, { weather_code: 61, cloud_cover: 100 }), null, wstd(12, 29)).bild, 'wolke');
+});
+test('Wetter: Regen nur ab 0,2 mm und 50 %, mit der richtigen Stunde', () => {
+  const t = (w, z = wstd(12, 29)) => text(auswerten(vorhersage(w), null, z));
+  assert.equal(t({ 16: { mm: .1, p: 90 } }), 'heute trocken'); assert.equal(t({ 16: { mm: 2, p: 40 } }), 'heute trocken');
+  assert.equal(t({ 16: { mm: .2, p: 50 } }), 'ab 15 Uhr Regen');
+  assert.equal(t({ 13: { mm: 1 }, 14: { mm: 1 } }), 'Regen bis 14 Uhr');
+  assert.equal(t({ 16: { mm: 1, code: 73 } }), 'ab 15 Uhr Schnee'); assert.equal(t({ 16: { mm: 1, code: 95 } }), 'ab 15 Uhr Gewitter');
+  const m = auswerten(vorhersage({ 35: { mm: 1 } }), null, wstd(12, 29)); assert.equal(m.vor, 'morgen'); assert.equal(text(m), 'ab 10 Uhr Regen');
+  assert.equal(auswerten(vorhersage({ 27: { mm: 1 } }), null, wstd(12)).vor, 'nachts');
+  assert.equal(t(Object.fromEntries(Array.from({ length: 40 }, (_, i) => [i, { mm: 1 }]))), 'Regen den ganzen Tag');
+  const ohneP = vorhersage({ 16: { mm: .5 } }); delete ohneP.hourly.precipitation_probability; assert.equal(text(auswerten(ohneP, null, wstd(12))), 'ab 15 Uhr Regen');
+});
+test('Wetter: Radar und Messstation gehen vor', () => {
+  const j = wstd(12, 30), d = vorhersage({ 13: { mm: 1 }, 14: { mm: 1 } }), m = (mm, station = null) => ({ zeit: +j, radar: radarVon(j, mm), station: station && { zeit: +j - 20 * 6e4, wolken: null, sonne: null, sicht: 3e4, art: 'dry', ...station } });
+  const a = auswerten(d, m(() => 0, { sonne: 25, wolken: 20 }), j); assert.equal(text(a), 'heute trocken', 'Modell sagt Regen, Radar trocken'); assert.equal(a.bild, 'sonne');
+  const b = auswerten(vorhersage(), m(x => (x < 25 ? .1 : 0)), j); assert.equal(b.regnet, true); assert.equal(b.bild, 'regen'); assert.equal(text(b), 'Regen bis 12:55 Uhr'); assert.ok(b.tipp.text);
+  assert.equal(text(auswerten(vorhersage(), m(x => (x >= 65 && x < 90 ? .1 : 0)), j)), 'ab 13:35 Uhr Regen');
+  assert.equal(text(auswerten(vorhersage(), m(x => (x === 30 ? .04 : .01)), j)), 'heute trocken', 'Rauschen im Radar zählt nicht');
+  assert.equal(text(auswerten(vorhersage({ 17: { mm: 2 } }), m(() => 0), j)), 'ab 16 Uhr Regen', 'nach dem Radar gilt das Modell');
+  assert.equal(auswerten(vorhersage(), m(() => 0, { wolken: 50 }), j).bild, 'halb'); assert.equal(auswerten(vorhersage(), m(() => 0, { sicht: 400 }), j).bild, 'nebel');
+  assert.equal(text(auswerten(d, { ...m(() => 0), zeit: +j - 60 * 6e4 }, j)), 'Regen bis 14 Uhr', 'altes Radar zählt nicht mehr');
+  assert.deepEqual(liesRadar({ radar: [{ timestamp: '2027-03-10T11:30:00+00:00', precipitation_5: [[0, 10], [20, 10]] }, { timestamp: 'x', precipitation_5: [[1]] }, { timestamp: '2027-03-10T11:25:00+00:00', precipitation_5: [] }] }), [[Date.parse('2027-03-10T11:30:00Z'), .1]]);
+});

@@ -44,7 +44,7 @@ const gueltig = ([a, e]) => a != null && e != null && e > a;
 function fest(t, s) {
   return [
     // „Lernen“ in der Vorlage ist genau dafür gedacht und bleibt frei
-    ...vorlageFuer(t, s.einstellungen).filter(v => !/^lern/i.test(v.titel)).map(v => [v.a, v.e]),
+    ...vorlageFuer(t, s.einstellungen, s.tage).filter(v => !/^lern/i.test(v.titel)).map(v => [v.a, v.e]),
     ...s.termine.filter(x => x.datum === t && !s.bloecke.some(b => istLernen(b) && b.datum === t && b.start === x.zeit && b.titel === x.titel))
       .map(x => { const a = inMinuten(x.zeit); return a == null ? [0, 1440] : [a, Math.max(a + 15, inMinuten(x.ende) ?? a + 60)]; }),
     ...s.klausuren.filter(k => k.datum === t && inMinuten(k.zeit) != null).map(k => [inMinuten(k.zeit), inMinuten(k.zeit) + 90]),
@@ -55,7 +55,7 @@ const ohneSchulzeit = (t, s) => tagesTyp(t, s.einstellungen.ferien).id === 'schu
 
 /** Freie Zeit und Rest der erlaubten Lernzeit an einem Tag. ohne = Kennungen von Blöcken, die gerade umziehen. */
 function tagesLage(t, s, ohne) {
-  const z = lernzeiten(s.einstellungen), schule = tagesTyp(t, s.einstellungen.ferien).id === 'schultag', max = schule ? z.maxSchule : z.maxFerien;
+  const z = lernzeiten(s.einstellungen), schule = tagesTyp(t, s.einstellungen.ferien).id === 'schultag', max = s.tage?.find(x => x.id === t)?.lernen === false ? 0 : schule ? z.maxSchule : z.maxFerien;
   let von = ohneSchulzeit(t, s) ? Math.max(z.von, SCHULE_BIS) : z.von;
   if (t === s.heute) von = Math.max(von, Math.ceil((s.jetzt + 5) / 15) * 15);
   const lernen = s.bloecke.filter(b => istLernen(b) && b.datum === t && !ohne.has(b.id) && gueltig(zeiten(b)));
@@ -112,7 +112,7 @@ function reihen(aufgaben, s, max) {
 }
 
 // ── Legen ────────────────────────────────────────────────
-function brett(s, ohne = new Set()) {
+export function brett(s, ohne = new Set()) {
   const tage = new Map(), lage = t => { if (!tage.has(t)) tage.set(t, tagesLage(t, s, ohne)); return tage.get(t); };
   const gelegt = [];
   return {
@@ -229,7 +229,7 @@ export const alsBlock = ({ stueck: p, datum, start, ende }) => (p.block ? { ...p
   ...(p.aufgabe.hausaufgabe && { hausaufgabe: p.aufgabe.hausaufgabe }), ...(p.wieder && { wiederholung: true }), ...(p.schritte && { schritte: p.schritte }), ...(p.aufgabe.notiz && { notiz: p.aufgabe.notiz }), erledigt: null,
 });
 export const jetztStand = (hole, d = new Date()) => ({
-  bloecke: hole('plan').bloecke, termine: hole('termine').termine, klausuren: hole('schule').klausuren, 
+  bloecke: hole('plan').bloecke, tage: hole('plan').tage, termine: hole('termine').termine, klausuren: hole('schule').klausuren, 
   // Hausaufgaben mit Minuten werden genauso verteilt wie Lernaufgaben
   aufgaben: [...hole('lernpool').aufgaben, ...hole('schule').hausaufgaben.filter(h => !h.erledigt && zahl(h.minuten) >= FEIN).map(h => alsLernaufgabe(h, tag(d)))],
   einstellungen: hole('einstellungen'), heute: tag(d), jetzt: d.getHours() * 60 + d.getMinutes(),

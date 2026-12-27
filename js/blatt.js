@@ -1,34 +1,14 @@
 // Fenster ("Blätter"), Kontextmenü, Meldungen und einfache Formulare.
-import { $, $$, html, roh, passend } from './hilfe.js';
+import { $, $$, html, roh, passend, klemme } from './hilfe.js';
 import { FARBEN, punkt } from './farben.js';
 import { beiAenderung } from './speicher.js';
 import { px, proBild, beginnt, endet } from './geste.js';
+import { Feder, bewege, ruhig } from './feder.js';
+import { tasten, beiTasten, aktivesFeld } from './tastatur.js';
 import { schluckeKlick } from './akt.js';
 
 const offen = [];
 export const istOffen = () => offen.length > 0;
-
-/** Bildschirmtastatur: So viel deckt sie unten ab. Offene Fenster rücken darüber, statt dass iOS die Seite verschiebt. */
-let tasten = 0;
-function tastatur() {
-  const v = globalThis.visualViewport;
-  if (!v) return;
-  const zu = Math.max(0, Math.round($('#app').offsetHeight - v.height - v.offsetTop)), tippt = document.activeElement?.matches('input,textarea,[contenteditable]'), neu = tippt && zu > 120 && v.scale < 1.05 ? zu : 0;   // Ohne Textfeld gibt es keine Tastatur: beim Drehen des Geräts passen die Höhen nur kurz nicht zusammen
-  if (offen.length && (v.offsetTop > 0 || scrollY > 0)) scrollTo(0, 0);
-  if (neu === tasten) return;
-  const weg = tasten - neu;
-  tasten = neu;
-  document.documentElement.style.setProperty('--tasten', neu + 'px');
-  const b = offen.at(-1);
-  if (b) b.el.animate?.([{ transform: `translate3d(0,${-weg}px,0)` }, { transform: 'none' }], { duration: 280, easing: FEDER });
-  const a = document.activeElement;
-  if (neu && b?.el.contains(a)) setTimeout(() => a.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
-}
-globalThis.visualViewport?.addEventListener('resize', tastatur);
-globalThis.visualViewport?.addEventListener('scroll', tastatur);
-addEventListener('masse', tastatur);
-
-const FEDER = 'cubic-bezier(.32,.72,0,1)', ZU_MS = 280;   // dieselbe Kurve wie Fenster in iOS
 
 /**
  * Öffnet ein Fenster, das von unten hochgleitet. Zu geht es mit „Fertig“, „Abbrechen“, Herunterziehen oder Tippen daneben.
@@ -44,18 +24,19 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
     <div class="blattkopf"><div class="kopflinks">${abbruch ? html`<button type="button" data-zu>Abbrechen</button>` : kopf}</div><h2 class="eine">${titel}</h2><div class="kopfrechts">${rechts ?? (abbruch ? '' : html`<button type="button" data-zu class="fertigknopf">Fertig</button>`)}</div></div>
     <div class="blattinhalt"></div></div>`);
   const flaeche = $('.blattinhalt', s), el = $('.blatt', s), dunkel = $('.dunkel', s);
+  let spaeter = false;
   const b = {
     el, flaeche,
-    neu() { const y = flaeche.scrollTop; flaeche.innerHTML = String(typeof inhalt === 'function' ? inhalt() : inhalt); flaeche.scrollTop = y; passend(flaeche); b.beiNeu?.(); },
-    /** Neu zeichnen, aber nie jemandem den Text unterm Finger wegziehen. */
-    sanft() { const a = document.activeElement; if (!(flaeche.contains(a) && a.value && a.matches('input,textarea'))) b.neu(); },
+    neu() { spaeter = false; const y = flaeche.scrollTop; flaeche.innerHTML = String(typeof inhalt === 'function' ? inhalt() : inhalt); flaeche.scrollTop = y; passend(flaeche); b.beiNeu?.(); },
+    /** Neu zeichnen, aber nie ein Textfeld unterm Finger austauschen: Sonst ginge die Tastatur zu und wieder auf. Dann erst danach. */
+    sanft() { if (flaeche.contains(aktivesFeld())) spaeter = true; else b.neu(); },
     zu() {
       const i = offen.indexOf(b);
       if (i < 0) return;
       offen.splice(i, 1);
       if (el.contains(document.activeElement)) document.activeElement.blur();
       s.classList.add('geht');
-      setTimeout(() => s.remove(), ZU_MS);
+      b.fahrt.zu(() => s.remove());
       ab();
       beimZu?.();
       if (vorher?.isConnected && !vorher.matches('input,textarea')) vorher.focus?.({ preventScroll: true });
@@ -71,24 +52,103 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
   let unten = null;
   s.addEventListener('pointerdown', e => { unten = e.target; });
   s.addEventListener('click', e => { if (e.target.closest('[data-zu]')) b.zu(); else if (e.target === dunkel && unten === dunkel) b.beiseite(); });
-  ziehbar(b, dunkel);
+  flaeche.addEventListener('focusout', () => setTimeout(() => { if (spaeter && offen.includes(b)) b.sanft(); }, 60));
   b.neu();
+  b.fahrt = fahrt({ s, el, flaeche, dunkel });
+  ziehbar(b);
   document.body.append(s);
   passend(s);
   offen.push(b);
+  b.fahrt.auf();
   return b;
 }
 
+/**
+ * Die ganze Bewegung eines Fensters ist eine einzige Zahl: wo seine Oberkante gerade steht (`oben`). Öffnen, Schließen, Tastatur,
+ * Drehen und wachsender Inhalt ändern nur das Ziel, die Feder läuft von dort weiter, wo das Fenster ist. Geschrieben wird nur transform.
+ *
+ * Tastatur: Ein kleines Fenster rückt über sie. Passt es dort nicht ganz hin, bleibt es oben stehen, bekommt unten Platz zum Rollen
+ * (--platz) und rollt so weit, dass das aktive Feld frei ist.
+ */
+function fahrt({ s, el, flaeche, dunkel }) {
+  const fest = el.matches('.breit,.voll'), oben = new Feder(innerHeight, 13), licht = new Feder(0, 13), rolle = new Feder(0, 14);
+  licht.genau = .004;
+  let H = 0, h = 0, kopf = 0, rand = 0, platz = 0, rollt = false, ziehen = null, weg = null, grenze = 0;
+  const zeichne = () => {
+    el.style.transform = `translate3d(0,${px(oben.x - (H - h))}px,0)`;
+    dunkel.style.opacity = licht.x.toFixed(3);
+  };
+  const setzePlatz = v => { if (v !== platz) { platz = v; flaeche.style.setProperty('--platz', v + 'px'); } };
+  /** Misst einmal und setzt die Ziele. Am Bild ändert sich dadurch nichts, erst die Feder bewegt es dorthin. */
+  function miss(springt = false) {
+    if (weg) return;
+    H = s.offsetHeight; kopf = el.matches('.ganz') ? 0 : $('.blattkopf', el).offsetHeight; rand = parseFloat(getComputedStyle(s).paddingTop) || 0;
+    const T = el.matches('.ganz') ? 0 : tasten(), hoch = H - rand, inhalt = flaeche.scrollHeight - platz, natur = fest ? hoch : Math.min(hoch, kopf + inhalt);
+    const eng = T > 0 && natur + T > hoch, ziel = T ? Math.max(rand, H - T - natur) : H - natur;
+    if (eng && T > platz) setzePlatz(T);
+    b.nachher = eng ? T : 0;                                 // Überzähliger Platz verschwindet erst, wenn alles steht
+    h = el.offsetHeight;
+    oben.ziel = ziel; licht.ziel = 1;
+    // Rollen: Das aktive Feld muss zwischen Kopf und Tastatur stehen
+    const sicht = H - T - ziel - kopf, y = rollt ? rolle.ziel : flaeche.scrollTop, a = aktivesFeld(), feld = flaeche.contains(a) ? a.closest('.zfeld,.eintrag1,.neuzeile') ?? a : null;
+    let r = y;
+    if (feld && !ziehen) {
+      const f = feld.getBoundingClientRect(), o = f.top - flaeche.getBoundingClientRect().top + flaeche.scrollTop, u = o + f.height;
+      if (u + 16 > r + sicht) r = u + 16 - sicht;
+      if (o - 10 < r) r = o - 10;
+    }
+    grenze = Math.max(0, inhalt - sicht);
+    r = klemme(r, 0, grenze);
+    if (Math.abs(r - flaeche.scrollTop) > 1) { if (!rollt) { rolle.x = flaeche.scrollTop; rolle.v = 0; } rolle.ziel = r; rollt = true; } else if (rollt) rolle.ziel = r;
+    if (springt) { oben.x = ziel; oben.v = 0; }
+    if (!ziehen) zeichne();
+    los();
+  }
+  const b = { nachher: 0 };
+  const schritt = dt => {
+    if (ziehen) return true;
+    oben.schritt(dt); licht.schritt(dt);
+    if (weg && (oben.x >= H || !s.isConnected)) { weg(); return false; }
+    if (rollt) { rolle.schritt(dt); flaeche.scrollTop = rolle.x; if (rolle.ruht) rollt = false; }
+    zeichne();
+    if (!oben.ruht || !licht.ruht || rollt) return true;
+    if (!weg && platz !== b.nachher) { setzePlatz(b.nachher); h = el.offsetHeight; zeichne(); }
+    el.classList.remove('faehrt');
+    return false;
+  };
+  const los = () => { el.classList.add('faehrt'); bewege(schritt); };
+  const wechsel = new MutationObserver(() => miss()), groesse = new ResizeObserver(() => { if (Math.abs(el.offsetHeight - h) > .5 || s.offsetHeight !== H) miss(s.offsetHeight !== H); });
+  const ab = beiTasten(() => miss());
+  flaeche.addEventListener('pointerdown', () => { rollt = false; });       // der Finger hat Vorrang
+  return {
+    auf() {
+      H = s.offsetHeight; h = el.offsetHeight; oben.x = H; zeichne(); miss();
+      wechsel.observe(flaeche, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'rows'] });
+      groesse.observe(el); groesse.observe(s);
+    },
+    zu(fertig) {
+      wechsel.disconnect(); groesse.disconnect(); ab();
+      ziehen = null; rollt = false;
+      let da = true;
+      weg = () => { if (da) { da = false; fertig(); } };
+      oben.tempo = 16; oben.ziel = H + 90; licht.ziel = 0; licht.tempo = 16;
+      if (ruhig.matches) return weg();
+      los();
+      setTimeout(weg, 1500);                                  // falls die App gerade im Hintergrund ist
+    },
+    hoehe: () => H - oben.ziel,
+    zieheAn() { ziehen = { x: oben.x }; el.classList.add('faehrt'); },
+    ziehe(y) { oben.x = oben.ziel + (y > 0 ? y : -12 * (1 - Math.exp(y / 90))); licht.x = Math.max(0, 1 - Math.max(0, y) / (H - oben.ziel) * .9); zeichne(); },
+    /** Loslassen: Die Feder übernimmt mit dem Tempo des Fingers (px pro Sekunde). */
+    lass(v) { ziehen = null; oben.v = klemme(v, -1500, 3500); miss(); },
+  };
+}
+
 /** Herunterziehen schließt: am Kopf immer, im Inhalt, wenn er ganz oben steht. Nach oben gibt das Fenster nur federnd nach. */
-function ziehbar(b, dunkel) {
+function ziehbar(b) {
   const { el, flaeche } = b;
   let g = null;
-  const bild = proBild(() => {
-    if (!g?.an) return;
-    const y = g.y > 0 ? g.y : -12 * (1 - Math.exp(g.y / 90));
-    el.style.transform = `translate3d(0,${px(y)}px,0)`;
-    dunkel.style.opacity = Math.max(0, 1 - Math.max(0, y) / g.hoch * .9);
-  });
+  const bild = proBild(() => { if (g?.an) b.fahrt.ziehe(g.y); });
   el.addEventListener('pointerdown', e => {
     if (g || !e.isPrimary || e.button || e.target.closest('input,textarea,select,.netzgross,.wischweg')) return;
     const kopf = !!e.target.closest('.blattkopf');
@@ -100,9 +160,9 @@ function ziehbar(b, dunkel) {
     if (!g.an) {
       if (Math.hypot(dx, dy) < 8) return;
       if (Math.abs(dx) > Math.abs(dy) || (dy < 0 && !g.kopf) || $('.menuefang') || (!g.kopf && flaeche.scrollTop > 0)) { g = null; return; }
-      g.an = true; g.y0 = e.clientY; g.hoch = el.offsetHeight;
+      g.an = true; g.y0 = e.clientY; g.hoch = b.fahrt.hoehe();
       beginnt();
-      el.classList.add('gezogen');
+      b.fahrt.zieheAn();
       try { el.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
       return;
     }
@@ -119,19 +179,24 @@ function ziehbar(b, dunkel) {
     bild.aus();
     schluckeKlick();
     const [t0, y0] = z.spur[0], tempo = (e.clientY - y0) / Math.max(1, e.timeStamp - t0);
-    el.classList.remove('gezogen');
-    setTimeout(endet, ZU_MS);
-    const zu = !abbruch && z.y > 0 && (z.y > z.hoch * .35 || tempo > .55);
-    // Von hier aus weiter: zurückfedern oder hinausgleiten
-    el.style.setProperty('--ab', `${px(Math.max(0, z.y))}px`);
-    if (zu) b.beiseite();
-    if (!offen.includes(b)) { el.style.transform = ''; return; }
-    el.style.transform = ''; dunkel.style.opacity = '';
-    if (z.y > 0) el.animate?.([{ transform: `translate3d(0,${z.y}px,0)` }, { transform: 'none' }], { duration: 420, easing: FEDER });
+    setTimeout(endet, 280);
+    b.fahrt.ziehe(z.y);
+    b.fahrt.lass(abbruch ? 0 : tempo * 1000);
+    if (!abbruch && z.y > 0 && (z.y > z.hoch * .35 || tempo > .55)) b.beiseite();
   };
   el.addEventListener('pointerup', e => los(e, false));
   el.addEventListener('pointercancel', e => los(e, true));
 }
+
+// ── Textfelder außerhalb von Fenstern (neue To-dos in der Kachel): Die Seite rückt so weit hoch, dass das Feld frei ist ──
+const seite = new Feder(0, 14), app = $('#app');
+const schiebe = dt => { seite.schritt(dt); app.style.transform = seite.x ? `translate3d(0,${px(-seite.x)}px,0)` : ''; return !seite.ruht; };
+beiTasten(T => {
+  $('#meldung').style.setProperty('--tasten', T + 'px');
+  const a = aktivesFeld(), frei = T && a && app.contains(a) ? (a.closest('.neuzeile') ?? a).getBoundingClientRect() : null;
+  seite.ziel = frei ? klemme(frei.bottom + seite.x + 14 - (app.offsetHeight - T), 0, Math.max(0, frei.top + seite.x - 60)) : 0;
+  if (!seite.ruht) bewege(schiebe);
+});
 
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;

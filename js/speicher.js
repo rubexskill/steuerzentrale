@@ -4,7 +4,8 @@ import { gleich, mische, istGeloescht } from './mischen.js';
 
 /** Aufbau jeder Datei – dokumentiert in zentrale/dashboard-daten/README.md */
 export const LEER = {
-  plan: { bloecke: [] },
+  plan: { bloecke: [], tage: [] },          // tage: per Sprache geänderte Tage, siehe planer.js
+  'plan-wuensche': { wuensche: [] },        // was die Regeln nicht verstehen, setzt der geplante Claude-Auftrag um
   termine: { termine: [] },
   todos: { todos: [] },
   inbox: { eintraege: [] },

@@ -22,8 +22,12 @@ fuehler.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;p
 document.body.append(fuehler);
 export const raender = () => { const c = getComputedStyle(fuehler); return { oben: parseFloat(c.paddingTop) || 0, unten: parseFloat(c.paddingBottom) || 0 }; };
 
-let letzte = '';
+let letzte = '', breite = 0;
+const tippt = () => document.activeElement?.matches?.('input,textarea,[contenteditable]');
 function miss() {
+  // Eine Tastatur macht auf manchen Geräten auch das Fenster kleiner. Dann nichts neu setzen, sonst springt das ganze Dashboard.
+  if (tippt() && innerWidth === breite) return;
+  breite = innerWidth;
   const m = masse({ breite: innerWidth, hoehe: innerHeight, schirm: [screen.width, screen.height], oben: raender().oben, app: navigator.standalone === true, tablet: Math.min(screen.width, screen.height) >= 700 });
   const neu = JSON.stringify(m);
   if (neu === letzte) return;
@@ -34,6 +38,7 @@ function miss() {
 }
 miss();
 for (const n of ['resize', 'orientationchange', 'pageshow']) addEventListener(n, miss);
+document.addEventListener('focusout', () => setTimeout(miss, 400));
 for (const ms of [120, 500, 1500]) setTimeout(miss, ms);
 
 /** Für die Einstellungen: hilft beim Nachsehen, wenn auf einem Gerät etwas nicht passt. */

@@ -350,20 +350,20 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .figur img{width:100%;height:100%;max-height:11.125rem;object-fit:cover;border-radius:.875rem}
 
 /* ── Blätter (Fenster) ──────────────────────────────── */
-.schleier{position:fixed;inset:0 0 auto;height:var(--hoehe);z-index:50;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:end center;padding:calc(var(--oben) + .75rem) 0 var(--tasten,0px);overflow:hidden;overflow:clip}
-.dunkel{position:absolute;inset:0;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:ein .32s}
-@keyframes ein{from{opacity:0}}@keyframes aus{to{opacity:0}}
+.schleier{position:fixed;inset:0 0 auto;height:var(--hoehe);z-index:50;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:end center;padding:calc(var(--oben) + .75rem) 0 0;overflow:hidden;overflow:clip}
+/* Nur abdunkeln, nicht weichzeichnen: Ein Weichzeichner über dem ganzen Dashboard müsste bei jedem Bild neu gerechnet werden und flackert */
+.dunkel{position:absolute;inset:0;background:rgba(0,0,0,.6);opacity:0;will-change:opacity}
 /* Fenster wie in iOS: gleitet von unten hoch, oben rund, mit Griff */
-.blatt{--grund:#1C1C1E;position:relative;background:var(--grund);border-radius:1.625rem 1.625rem 0 0;width:min(36rem,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 -.5rem 3rem rgba(0,0,0,.45);animation:hoch .5s cubic-bezier(.32,.72,0,1);font-size:17px}
+.blatt{--grund:#1C1C1E;position:relative;background:var(--grund);border-radius:1.625rem 1.625rem 0 0;width:min(36rem,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 -.5rem 3rem rgba(0,0,0,.45);will-change:transform;font-size:17px}   /* bewegt sich nur per transform, siehe fahrt() in blatt.js */
 .blatt::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 1px);height:100vh;background:var(--grund)}   /* damit beim Hochziehen und über der Tastatur nichts durchscheint */
+/* iOS rollt die Seite selbst zum Feld, wenn es beim Antippen sichtbar ist. Einen Wimpernschlag lang ist es das nicht. */
+.blatt :is(input,textarea):focus,.neuzeile input:focus{animation:ohnesprung .01s}@keyframes ohnesprung{from{opacity:0}}
 .blatt.breit{width:min(72.5rem,100%);height:100%}
 .blatt.voll{--grund:#0E0E11;width:100%;height:100%}
 .schleier:has(>.ganz){padding:0}   /* wirklich der ganze Bildschirm, ohne Rand oben und ohne Platz für die Tastatur */
 .blatt.ganz{--grund:#04060D;border-radius:0;box-shadow:none}
 .blatt.ganz .blattkopf{position:absolute;inset:0 0 auto;z-index:2;background:linear-gradient(rgba(4,6,13,.9) 40%,rgba(4,6,13,0));padding-top:calc(var(--oben) + 14px)}.blatt.ganz .blattkopf::before{top:calc(var(--oben) + 6px)}
-.blatt.gezogen{will-change:transform}
-.geht{pointer-events:none}.geht .dunkel{animation:aus .26s forwards}.geht .blatt{animation:runter .28s cubic-bezier(.4,0,.7,.6) forwards}
-@keyframes hoch{from{transform:translate3d(0,100%,0)}}@keyframes runter{from{transform:translate3d(0,var(--ab,0px),0)}to{transform:translate3d(0,100%,0)}}
+.geht{pointer-events:none}
 .blattkopf{position:relative;display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:center;gap:8px;padding:14px 8px 4px;flex:none;touch-action:none;cursor:grab}
 .blattkopf::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:9px;background:rgba(235,235,245,.3)}
 .blattkopf h2{font-size:17px;font-weight:600;letter-spacing:-.01em;text-align:center}
@@ -373,7 +373,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .blattkopf button svg{width:22px;height:22px}
 .rund{width:44px;height:44px;border-radius:99px;display:grid;place-items:center;background:rgba(255,255,255,.09);flex:none}
 .rund svg{width:18px;height:18px}
-.blattinhalt{padding:10px 16px max(20px,calc(var(--unten) + 12px));overflow-y:auto;touch-action:pan-y;flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
+.blattinhalt{padding:10px 16px calc(max(20px,var(--unten) + 12px) + var(--platz,0px));overflow-y:auto;touch-action:pan-y;flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
 .blatt .hinweis{color:var(--grau2);font-size:14px;line-height:1.5}
 .blatt h3{font-size:13px;font-weight:600;color:var(--grau);margin-top:6px}
 .gruppe{background:var(--karte2);border-radius:16px;overflow:hidden;flex:none}
@@ -437,7 +437,7 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .menue button.rot{color:#FF6961}
 .menuefang{position:fixed;inset:0;z-index:69}
 
-#meldung{position:fixed;left:50%;width:max-content;max-width:calc(100vw - 2rem);bottom:calc(1.625rem + env(safe-area-inset-bottom));transform:translate(-50%,160%);background:rgba(44,44,46,.97);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:4px 6px 4px 20px;min-height:48px;font-size:15px;font-weight:500;display:flex;align-items:center;gap:12px;z-index:80;transition:transform .4s var(--weich),visibility .4s;box-shadow:0 .75rem 2.5rem rgba(0,0,0,.5);max-width:calc(100vw - 1.5rem);visibility:hidden}
+#meldung{position:fixed;left:50%;width:max-content;max-width:calc(100vw - 2rem);bottom:calc(1.625rem + max(env(safe-area-inset-bottom),var(--tasten,0px)));transform:translate(-50%,160%);background:rgba(44,44,46,.97);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:4px 6px 4px 20px;min-height:48px;font-size:15px;font-weight:500;display:flex;align-items:center;gap:12px;z-index:80;transition:transform .4s var(--weich),visibility .4s;box-shadow:0 .75rem 2.5rem rgba(0,0,0,.5);max-width:calc(100vw - 1.5rem);visibility:hidden}
 #meldung.da{transform:translate(-50%,0);visibility:visible}
 #meldung span{padding-right:14px}
 #meldung span:has(+button){padding-right:0}#meldung span:has(+button)::after{content:"·";color:var(--grau);margin-left:12px}
@@ -623,7 +623,8 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   #leiste button{flex:1;height:3rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1875rem;color:var(--grau3);font-size:.6875rem;font-weight:600;line-height:1}
   #leiste svg{width:1.5625rem;height:1.5625rem}
   #leiste [aria-current]{color:var(--blau)}
-  #meldung{bottom:calc(4.25rem + env(safe-area-inset-bottom))}
+  #meldung span:has(+button)::after{content:none}
+  #meldung{bottom:max(calc(4.25rem + env(safe-area-inset-bottom)),calc(1rem + var(--tasten,0px)))}
 
   /* Tagesplan als Zeitleiste: 1 Stunde = 3.5rem, 15 Minuten = .875rem */
   #plan{overflow:visible;padding:0 1.125rem 1.125rem .75rem}
@@ -682,3 +683,30 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 /* schmale iPhones (mini, SE) */
 @media (max-width:385px){.koerper{width:5.75rem}.wert{padding-left:.5rem;padding-right:.5rem}.wert .wz{font-size:1.5rem}.wert .wn{letter-spacing:-.01em}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Plan ändern per Sprache */
+.planmikro{display:inline-flex;align-items:center;gap:.25rem;color:#5FE3D0!important;font-weight:600}
+.planmikro svg{width:.9375rem;height:.9375rem;flex:none}
+.stosszeile{display:flex;gap:1rem;flex-wrap:wrap}
+[data-schau],[data-liste]{display:contents}
+.pansage{display:flex;flex-direction:column;gap:10px;flex:none}.pansage .knopf{flex:none}
+.pverstanden{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 0}
+.pverstanden span{background:rgba(95,227,208,.13);color:#8CF0E2;border-radius:12px;padding:8px 12px;font-size:15px;font-weight:600;line-height:1.25;max-width:100%}
+.pverstanden small{display:block;font-size:12px;font-weight:500;color:var(--grau2);margin-top:2px}
+.phinweis{margin:0 2px;font-size:14px;line-height:1.4;color:var(--grau2)}
+.pso{margin:8px 2px 0;font-size:17px;font-weight:700}
+.ptext{color:var(--blau);font-weight:600;font-size:15px;position:relative;white-space:nowrap;flex:none}
+.ptext::after{content:"";position:absolute;inset:-12px -8px}.ptext.rot{color:var(--rot)}.ptext:disabled{color:var(--grau2)}
+.pvor{padding:6px 0}
+.pvz{display:grid;grid-template-columns:52px 4px minmax(0,1fr) auto;gap:12px;align-items:center;padding:6px 14px;min-height:40px;font-size:16px}
+.pvz time{font-size:14px;font-variant-numeric:tabular-nums;text-align:right;line-height:1.2}.pvz time small{display:block;font-size:11px;color:var(--grau2)}
+.pvz i{width:4px;height:100%;min-height:26px;border-radius:2px;background:var(--f,var(--grau3))}
+.pvz span{overflow-wrap:anywhere;line-height:1.25}
+.pvz em{font-style:normal;font-size:13px;font-weight:600;color:#5FE3D0;text-align:right;line-height:1.2}.pvz em small{display:block;font-size:11px;font-weight:500;color:var(--grau2)}
+.pvz.neu em{color:var(--gruen)}.pvz.kuerzer em{color:var(--orange)}
+.pvz.gleich{color:var(--grau2)}
+.pvz.weg{color:var(--grau2)}.pvz.weg span{text-decoration:line-through}.pvz.weg em{color:var(--rot);text-decoration:none}.pvz.weg i{background:var(--grau3)}
+.pvleer{padding:10px 14px;margin:0;color:var(--grau2);font-size:15px}
+.pfuss{flex-wrap:wrap}.pfuss .knopf{flex:1 1 30%}
+@media (max-width:700px){.planmikro span{display:none}#plan .phoch .reiter{gap:.125rem}#plan .phoch .reiter button{padding:.5rem .6875rem}#plan .phoch .reiter .planmikro{padding:.5rem .5rem}.planmikro svg{width:1.125rem;height:1.125rem}.pfuss .blau{flex-basis:100%}}
+@media (max-width:392px){#plan .phoch .reiter button{padding:.5rem .5rem}#plan .phoch .reiter .planmikro{padding:.5rem .375rem}}

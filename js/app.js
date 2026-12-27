@@ -9,6 +9,7 @@ import { laeuft, spaeter } from './geste.js';
 import { istOffen, meldung } from './blatt.js';
 import { zeichneFuss } from './einstellungen.js';
 import { raeumeAuf } from './pool.js';
+import { pflege } from './planwunsch.js';
 import './woche.js';
 import './wischen.js';
 import './rand.js';
@@ -41,7 +42,7 @@ const alle = () => { Object.keys(KACHELN).forEach(zeichne); zeichneFuss(); };
 alle();
 plan.zuJetzt();
 /** Verpasste Lernblöcke zurück in den Pool. Nie mitten in einer Geste oder über einem offenen Fenster. */
-const ordnung = () => { if (!istOffen() && !document.querySelector('.zieht,.aufnahme')) try { raeumeAuf(); } catch (e) { console.error('Lern-Pool', e); } };
+const ordnung = () => { if (!istOffen() && !document.querySelector('.zieht,.aufnahme')) try { raeumeAuf(); pflege(); } catch (e) { console.error('Lern-Pool', e); } };
 
 beiAenderung(datei => {
   for (const [n, k] of Object.entries(KACHELN)) if (k.dateien.includes(datei) || (n === 'projekte' && datei === 'status')) zeichne(n);
@@ -63,8 +64,12 @@ setInterval(() => { if (!document.hidden) wetter.lade(); }, 5 * 60e3);
 setInterval(() => { if (!document.hidden) { zentrale.lade(); projekte.lade(); } }, 15 * 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { alle(); wetter.lade(); } });
 
-let groesse;
-for (const n of ['resize', 'masse']) addEventListener(n, () => { clearTimeout(groesse); groesse = setTimeout(() => { passend($('#raster')); plan.zuJetzt(); }, 80); });
+let groesse, masse = '';
+for (const n of ['resize', 'masse']) addEventListener(n, () => {
+  const neu = innerWidth + '×' + $('#app').offsetHeight;
+  if (neu === masse) return;     // nur die Tastatur
+  masse = neu;
+  clearTimeout(groesse); groesse = setTimeout(() => { passend($('#raster')); plan.zuJetzt(); }, 80); });
 document.fonts?.ready.then(() => passend($('#raster')));
 
 beiZustand(z => { if (z.art === 'gut') setTimeout(ordnung); });

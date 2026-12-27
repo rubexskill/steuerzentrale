@@ -9,6 +9,7 @@ import { wannWar } from '../zeit.js';
 import { kannSprache, hoereZu } from '../sprache.js';
 import { istHausaufgabe } from '../hausaufgabentext.js';
 import { hausaufgabenBlatt, faecher } from '../hausaufgaben.js';
+import { planAnsage } from '../planwunsch.js';
 
 export const dateien = ['inbox'];
 // „lernplan“ entsteht nur über den Knopf in der Klausur-Ansicht, dort steht auch die Klausur dabei.
@@ -37,14 +38,17 @@ const etikettKnopf = e => html`<button class="etikett ${klasse(e.art)}" data-akt
 export function zeichne() {
   const l = neueste();
   zeige($('#inbox'), html`<div class="kopfzeile"><button class="titel gross" data-akt="inboxListe">Ideen-Inbox</button>${l.length ? html`<button class="neuzahl gross" data-akt="inboxListe">${l.length} neu</button>` : ''}</div>
-    <button class="sprich" data-sprich aria-label="Gedanken reinsprechen"><span>${ICON.mikro}</span><span>${kannSprache() ? 'Halten & reinsprechen' : 'Antippen & diktieren'}<small>Idee, To-do, Termin, Hausaufgaben</small></span></button>
+    <button class="sprich" data-sprich aria-label="Gedanken reinsprechen"><span>${ICON.mikro}</span><span>${kannSprache() ? 'Halten & reinsprechen' : 'Antippen & diktieren'}<small>Plan ändern, Idee, To-do, Termin</small></span></button>
     ${l.length ? html`<div class="liste" data-passend>${l.slice(0, 40).map(e => html`<div class="eintrag" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<span class="eine" data-akt="inboxListe">${e.text}</span></div>`)}${l.length > 8 ? html`<button class="alle" data-akt="inboxListe">Alle ${l.length} ansehen</button>` : ''}</div>` : html`<p class="leer"><b>Kopf frei</b>Was dir einfällt, sprichst du hier rein.</p>`}`);
-  offen?.sanft();
+  offen?.liste();
 }
 
+/** Gesprochenes und Getipptes einordnen: Geht es um den Tagesplan, gibt es eine Vorschau, sonst kommt es in die Inbox. */
 export function merke(text) {
   text = text.trim();
-  if (!text) return;
+  if (text && !planAnsage(text, inDieInbox)) inDieInbox(text);
+}
+function inDieInbox(text) {
   const e = speichere('inbox', 'eintraege', { text, art: etikett(text, faecher()), status: 'neu', erstellt: new Date().toISOString() });
   vibriere(12);
   if (e.art === 'hausaufgabe') return hausaufgabenBlatt({ text, inbox: e.id });   // liegt schon sicher in der Inbox, hier nur kurz bestätigen
@@ -74,20 +78,24 @@ let offen = null;
 function eingabe(hinweis) {
   if (offen) return;
   let text = '';
+  // Das Textfeld bleibt immer dasselbe, nur die Liste darunter wird neu gezeichnet. Sonst ginge die Tastatur zu und wieder auf.
+  const liste = () => {
+      const l = neueste(), alt = hole('inbox').eintraege.filter(e => !istNeu(e)).sort((a, b) => (b.geaendert ?? '').localeCompare(a.geaendert ?? '')).slice(0, 5);
+      zeige($('[data-liste]', offen.el), html`${l.length ? html`<h3>Wartet auf Claude</h3><div class="gruppe">${l.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<span class="links text">${e.text}</span><small>${wannWar(e.erstellt)}</small></div>`)}</div>` : ''}
+        ${alt.length ? html`<h3>Eingeplant</h3><div class="gruppe">${alt.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}><span class="links text">${e.text}<small>${e.ergebnis || 'erledigt'}</small></span></div>`)}</div>` : ''}`);
+  };
   offen = blatt({
     titel: 'Raus aus dem Kopf',
-    inhalt: () => {
-      const l = neueste(), alt = hole('inbox').eintraege.filter(e => !istNeu(e)).sort((a, b) => (b.geaendert ?? '').localeCompare(a.geaendert ?? '')).slice(0, 5);
-      return html`${hinweis ? html`<p class="hinweis">${hinweis}</p>` : ''}
-        <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do oder Termin …" enterkeyhint="done">${text}</textarea>
-        <div class="knoepfe" style="margin:0">${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich>Halten &amp; sprechen</button>` : ''}<button class="knopf blau">Merken</button></div></form>
-        ${l.length ? html`<h3>Wartet auf Claude</h3><div class="gruppe">${l.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<span class="links text">${e.text}</span><small>${wannWar(e.erstellt)}</small></div>`)}</div>` : ''}
-        ${alt.length ? html`<h3>Eingeplant</h3><div class="gruppe">${alt.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}><span class="links text">${e.text}<small>${e.ergebnis || 'erledigt'}</small></span></div>`)}</div>` : ''}`;
-    },
+    inhalt: html`${hinweis ? html`<p class="hinweis">${hinweis}</p>` : ''}
+      <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do, Termin oder Plan ändern …" enterkeyhint="done"></textarea>
+      <div class="knoepfe" style="margin:0">${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich>Halten &amp; sprechen</button>` : ''}<button class="knopf blau">Merken</button></div></form><div data-liste></div>`,
     beimZu: () => { offen = null; const t = text; text = ''; merke(t); },   // Getipptes geht nie verloren
   });
-  const el = offen.el, feld = () => $('textarea', el);
-  const ab = () => { const t = text; text = ''; feld().value = ''; merke(t); feld()?.focus(); };
+  offen.liste = liste;
+  liste();
+  const el = offen.el, feld = () => $('textarea', el), oben = () => [...document.querySelectorAll('.schleier:not(.geht)')].at(-1)?.contains(el);
+  // Geht dabei ein anderes Fenster auf (Hausaufgaben, Plan), bekommt es den Platz
+  const ab = () => { const t = text; text = ''; feld().value = ''; merke(t); if (oben()) feld().focus(); else feld().blur(); };
   el.addEventListener('input', e => { if (e.target.name === 'text') text = e.target.value; });
   el.addEventListener('submit', e => { e.preventDefault(); if (text.trim()) ab(); else feld().focus(); });
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.name === 'text') { e.preventDefault(); if (text.trim()) ab(); } });

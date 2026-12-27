@@ -396,7 +396,7 @@ const falscheErkennung = (text, fehler) => p => p.addInitScript(([text, fehler])
   };
 }, [text, fehler]);
 test('Inbox: halten, sprechen, loslassen speichert mit Etikett', async () => {
-  for (const [text, art] of [['Treffen am Sonntag um 14 Uhr', 'termin'], ['ich muss noch Milch kaufen', 'todo'], ['Lampe mit Sensor bauen', 'idee'], ['bis Freitag muss ich noch lesen', 'todo']]) {
+  for (const [text, art] of [['am Sonntag mit Oma backen', 'termin'], ['ich muss noch Milch kaufen', 'todo'], ['Lampe mit Sensor bauen', 'idee'], ['bis Freitag muss ich noch lesen', 'todo']]) {
     const p = await oeffne({ touch: true, vorher: falscheErkennung(text) }), f = await finger(p), [x, y] = await mitte(p, '.sprich');
     await f.ab(x, y); await p.clock.runFor(400);
     assert.equal(await p.locator('.aufnahme p').textContent(), text);
@@ -438,7 +438,7 @@ test('Kopf: Begrüßung, Limits, Status', async () => {
 });
 test('Wetter: Anzieh-Tipp, Regen, Figur, Ort fehlt', async () => {
   let p = await oeffne();
-  assert.match(await p.locator('#wetter').textContent(), /3°\s*ab\s16\sUhr\sRegen\s*Anziehen · 11–14\sUhrDaunenjacke, Mütze, Schal\+ Regenjacke einpacken\s*Stand 11:50 · neu um 14:50/);
+  assert.match(await p.locator('#wetter').textContent(), /3°\s*ab\s16\sUhr\sRegen\s*Anziehen · 11–14\sUhrDaunenjacke, Mütze, Schal\+ Regenjacke einpacken\s*Stand 11:50 · neu um 12:20/);
   assert.deepEqual(await p.locator('.figur [data-ebene]').evaluateAll(l => l.map(e => e.dataset.ebene)), ['haende', 'langeHose', 'schuhe', 'hals', 'daunenjacke', 'kopf', 'schal', 'muetze']);
   await p.context().close();
   p = await oeffne({ wetter: falschesWetter({ tag: HEUTE, temp: 27, gefuehlt: 27 }) });
@@ -589,7 +589,7 @@ test('Gehirn: Kamera gleitet von Notiz zu Notiz, zuletzt Bearbeitetes hat Namen,
 const huelle = p => p.evaluate(async () => { const { gehirn } = await import('./js/gehirn.js'), c = document.querySelector('.netzgross canvas'), r = c.getBoundingClientRect(), l = gehirn().huelle.map(q => c.punkte.wohin(q)), x = l.map(q => q[0] + r.left), y = l.map(q => q[1] + r.top), L = document.querySelector('.legende').getBoundingClientRect(), K = document.querySelector('.ganz .blattkopf').getBoundingClientRect(); return { feld: [r.left, r.top, r.width, r.height], l: Math.min(...x), r: Math.max(...x), o: Math.min(...y), u: Math.max(...y), legende: [L.top, L.bottom], kopf: K.bottom, w: innerWidth, h: innerHeight }; });
 for (const [name, groesse, rand, breit, hoch] of [['iPad quer', [1366, 1024], IPAD, .78, .8], ['iPad 11 quer', [1180, 820], IPAD, .7, .78], ['iPad hoch', [1024, 1366], IPAD, .78, .8], ['iPhone', [393, 852], IPHONE, .8, .6]]) test(`Gehirn-Vollbild (${name}): füllt den ganzen Bildschirm, mittig, Legende am unteren Rand`, async () => {
   const p = await mitNetz({ groesse, rand, ...LEICHT }); await ruhe(p); await p.locator('.neuheit').first().waitFor(); await ruhe(p);
-  await p.evaluate(() => { document.documentElement.style.setProperty('--tasten', '342px'); document.querySelector('#zentrale .oeffnen').click(); });   // auch wenn noch Platz für eine Tastatur gemerkt ist
+  await p.evaluate(() => { document.querySelector('#meldung').style.setProperty('--tasten', '342px'); document.querySelector('#zentrale .oeffnen').click(); });   // auch wenn noch Platz für eine Tastatur gemerkt ist
   const pruefe = async was => {
     const m = await huelle(p), t = was + ' ' + JSON.stringify(m); assert.deepEqual(m.feld, [0, 0, m.w, m.h], 'ganzer Bildschirm ' + t);
     assert.ok(m.l > 0 && m.r < m.w && m.o >= m.kopf - 4 && m.u <= m.legende[0] + 4, 'ganz zu sehen ' + t);
@@ -687,7 +687,7 @@ test('Bösartige Inhalte werden nur als Text gezeigt', async () => {
 
 // ── Löschen ──────────────────────────────────────────────
 // Fenster, die noch hereinfahren, und Listen, die noch nachrollen, erst zur Ruhe kommen lassen
-const steht = p => p.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity));
+const steht = p => p.waitForFunction(() => !document.querySelector('.blatt.faehrt') && !document.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity));
 // Zügige Bewegung: Die Uhr der Seite steht so lange, sonst wird auf einem langsamen Rechner ein langes Drücken daraus
 const zuegig = async (p, tu) => {
   await p.clock.pauseAt(await p.evaluate(() => Date.now()) + 400);
@@ -1509,6 +1509,134 @@ test('Wetter: eigenes Foto pro Outfit bleibt auf dem Gerät', async () => {
   await p.keyboard.press('Escape'); await p.clock.runFor(400);
   assert.equal(await p.locator('.figur img').count(), 1);
   assert.ok(!Object.keys(await p.evaluate(() => ({ ...localStorage }))).filter(k => k.startsWith('sz.daten.')).some(k => k.includes('foto')));
+  return p;
+});
+
+// ── Fenster und Tastatur (nachgestellt wie auf iOS: meldet sich spät und nur über visualViewport) ──
+const GERAETE = { 'iPad quer': [1180, 820], 'iPad hoch': [820, 1180], iPhone: [393, 852] };
+const mitTasten = (groesse, o = {}) => oeffne({ zeit: undefined, touch: true, groesse, rand: groesse[0] < 700 ? IPHONE : IPAD, tastatur: { quer: 420, hoch: groesse[0] < 700 ? 336 : 340 }, ...o });
+/** Bild für Bild: Oberkante des obersten Fensters, während tu() läuft */
+async function verlauf(p, tu, ms = 1200) {
+  await p.evaluate(() => {
+    const l = window.spur = []; window.misst = true;
+    const blatt = document.querySelector('.schleier:not(.geht) .blatt');
+    const f = () => { if (!window.misst) return; const b = blatt ?? document.querySelector('.blatt'); if (b?.isConnected) l.push([b.getBoundingClientRect().top, document.querySelector('#app').getBoundingClientRect().height, document.querySelector('#raster').getBoundingClientRect().top]); requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  });
+  await tu(); await p.waitForTimeout(ms);
+  return p.evaluate(() => { window.misst = false; return window.spur; });
+}
+/** Eine durchgehende Bewegung: höchstens eine Richtung, kein Bild springt, das Dashboard dahinter steht */
+function ruhigeFahrt(l, wo, hoehe) {
+  const y = l.map(x => x[0]), d = y.slice(1).map((v, i) => v - y[i]).filter(v => Math.abs(v) > .6), wechsel = d.slice(1).filter((v, i) => Math.sign(v) !== Math.sign(d[i])).length;
+  assert.equal(wechsel, 0, `${wo}: Richtung wechselt (${y.map(Math.round).join(' ')})`);
+  assert.ok(Math.max(0, ...d.map(Math.abs)) < hoehe * .3, `${wo}: springt um ${Math.max(...d.map(Math.abs))}`);
+  for (const i of [1, 2]) assert.ok(Math.max(...l.map(x => x[i])) - Math.min(...l.map(x => x[i])) < 1, `${wo}: Hintergrund bewegt sich`);
+}
+const feldFrei = (p, wo) => p.waitForFunction(() => !document.querySelector('.blatt.faehrt')).then(() => p.evaluate(() => {
+  const a = document.activeElement, r = a.getBoundingClientRect(), k = innerHeight - tastatur.hoehe(), kopf = a.closest('.blatt')?.querySelector('.blattkopf')?.getBoundingClientRect().bottom ?? 0;
+  return { feld: a.name || a.tagName, oben: r.top, unten: r.bottom, k, kopf, hoch: r.height };
+})).then(f => { assert.ok(f.unten <= f.k + 1 && (f.oben >= f.kopf - 1 || f.hoch > f.k - f.kopf - 20), `${wo}: verdeckt ${JSON.stringify(f)}`); return f; });
+
+for (const [geraet, groesse] of Object.entries(GERAETE)) for (const last of [1, 6]) test(`Fenster fahren ruhig: ${geraet}${last > 1 ? ', gebremster Prozessor' : ''}`, async () => {
+  const p = await mitTasten(groesse), H = groesse[1];
+  if (last > 1) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: last });
+  const ms = last > 1 ? 2200 : 1200, tipp = sel => () => p.locator(sel).last().tap();
+  ruhigeFahrt(await verlauf(p, tipp('#inbox .titel'), ms), 'Inbox auf', H); await feldFrei(p, 'Inbox');
+  ruhigeFahrt(await verlauf(p, () => p.evaluate(() => document.activeElement.blur()), ms), 'Tastatur zu', H);
+  ruhigeFahrt(await verlauf(p, () => p.locator('.blatt textarea').tap(), ms), 'Tastatur auf', H); await feldFrei(p, 'Inbox wieder');
+  await p.keyboard.type('Eine Beispielidee');
+  await p.evaluate(() => { window.feld = document.querySelector('.blatt textarea'); });
+  ruhigeFahrt(await verlauf(p, tipp('.blatt .knopf.blau'), ms), 'Merken', H);
+  assert.ok(await p.evaluate(() => window.feld === document.activeElement), 'Textfeld bleibt dasselbe, die Tastatur geht nicht zu');
+  ruhigeFahrt(await verlauf(p, tipp('.blatt [data-zu]'), ms), 'Inbox zu', H);
+  assert.equal(await p.locator('.schleier').count(), 0);
+  return p;
+});
+for (const [geraet, groesse] of Object.entries(GERAETE)) test(`Tastatur verdeckt nie ein Feld: ${geraet}`, async () => {
+  const p = await mitTasten(groesse), auf = {
+    Einstellungen: () => p.locator('#fuss button').last().tap(), 'To-do': async () => { await p.locator('#todos .titel').first().tap(); await p.waitForTimeout(600); await p.locator('.blatt .gzl[data-id=d2] .links').tap(); }, Projekt: async () => { await p.locator('#projekte .titel').first().tap(); await p.waitForTimeout(600); await p.locator('.blatt .gzl[data-id=p1]').first().tap(); }, Termin: () => p.locator('#termine .termin').first().tap(),
+    Inbox: () => p.locator('#inbox .titel').tap(), Plan: () => p.locator('.planmikro').tap(), Hausaufgabe: () => p.locator('#schule .aufgabe .eine, #schule .aufgabe span').first().tap(),
+  };
+  const gezaehlt = {};
+  let n = 0;
+  for (const [wo, tu] of Object.entries(auf)) {
+    await tu(); await p.waitForTimeout(700);
+    const felder = p.locator('.schleier:not(.geht) .blatt').last().locator('textarea:visible,input:visible:not([type=checkbox],[type=file],[type=date],[type=time],[type=radio],[type=color])');
+    for (let i = 0, z = await felder.count(); i < z; i++) { await felder.nth(i).focus(); await p.waitForTimeout(320); await feldFrei(p, `${wo}, Feld ${i + 1}`); n++; }
+    gezaehlt[wo] = n;
+    for (let i = 0; i < 4 && await p.locator('.schleier:not(.geht)').count(); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(350); }
+    if (await p.locator('.menue button').count()) await p.locator('.menue button').last().tap();
+  }
+  assert.ok(n > 8, `nur ${n} Felder geprüft ${JSON.stringify(gezaehlt)}`);
+  // Außerhalb von Fenstern: neues To-do in der Kachel
+  await p.locator('#todos .neuzeile input').scrollIntoViewIfNeeded(); await p.locator('#todos .neuzeile input').focus(); await p.waitForTimeout(900); await feldFrei(p, 'To-do in der Kachel');
+  await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(900);
+  assert.equal(await p.evaluate(() => document.querySelector('#app').style.transform), '', 'Seite steht wieder normal');
+  return p;
+});
+test('Tastatur: Drehen, Tastatur zum Anstecken und langer Text', async () => {
+  const p = await mitTasten([1180, 820]);
+  await p.locator('#inbox .titel').tap(); await p.waitForTimeout(700); await feldFrei(p, 'quer');
+  await p.setViewportSize({ width: 820, height: 1180 }); await p.waitForTimeout(900); await feldFrei(p, 'hoch gedreht');
+  await p.setViewportSize({ width: 1180, height: 820 }); await p.waitForTimeout(900); await feldFrei(p, 'zurückgedreht');
+  // Angesteckte Tastatur: Es kommt keine, das vorsorglich hochgefahrene Fenster geht wieder herunter
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  await p.evaluate(() => { tastatur.an = false; });
+  await p.locator('#inbox .titel').tap(); await p.waitForTimeout(1900);
+  assert.ok(await p.evaluate(() => Math.abs(document.querySelector('.blatt').getBoundingClientRect().bottom - innerHeight) < 1), 'Fenster liegt unten');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  // Beim nächsten Mal rechnet es gar nicht erst mit ihr
+  const l = await verlauf(p, () => p.locator('#inbox .titel').tap()); ruhigeFahrt(l, 'mit angesteckter Tastatur', 820);
+  assert.ok(Math.min(...l.map(x => x[0])) > l.at(-1)[0] - 2, 'schießt nicht über das Ziel hinaus');
+  return p;
+});
+
+// ── Tagesplan per Sprache ────────────────────────────────
+const FREI = () => { const d = daten(), z = (start, ende, titel) => ({ start, ende, titel }); d.termine.termine = []; d.einstellungen.ferien = [{ name: 'Ferien', von: '2027-03-01', bis: '2027-03-20' }]; d.einstellungen.vorlagen.ferien.bloecke = [z('09:00', '09:30', 'Aufstehen'), z('09:30', '10:00', 'Frühstück'), z('15:00', '16:00', 'Klavier üben'), z('16:15', '17:15', 'Gym'), z('19:15', '19:45', 'Abendessen'), z('22:00', '22:30', 'Schlafen')]; d.plan.bloecke = d.plan.bloecke.filter(b => ['b4', 'l1'].includes(b.id)); return d; };
+const sprich = async (p, text) => { const f = await finger(p), [x, y] = await mitte(p, '#mikro'); await p.evaluate(t => { window.sagt = t; }, text); await f.ab(x, y); await p.clock.runFor(400); await f.auf(); await p.clock.runFor(500); await steht(p); };
+const hoert = p => p.addInitScript(() => { window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { setTimeout(() => this.onresult?.({ results: [[{ transcript: window.sagt }]] }), 50); } stop() { setTimeout(() => this.onend?.(), 50); } abort() {} }; });
+const planTage = async p => ((await datei(p, 'plan')).tage ?? []).filter(t => t.befehle?.length);
+for (const [geraet, groesse] of [['iPad', [1366, 1024]], ['iPhone', [393, 852]]]) test(`Sprach-Planer (${geraet}): Vorschau, übernehmen, rückgängig, nichts in der Inbox`, async () => {
+  const p = await oeffne({ touch: true, groesse, daten: FREI(), vorher: hoert }), inbox0 = (await datei(p, 'inbox')).eintraege.length;
+  await sprich(p, 'heute nicht ins Jim');
+  assert.match(await p.locator('.pverstanden').innerText(), /Kein Gym/);
+  assert.match(await p.locator('.pvz.weg').innerText(), /Gym[\s\S]*fällt weg/);
+  assert.equal((await planTage(p)).length, 0, 'erst nach Übernehmen');
+  const breit = await p.evaluate(() => { const f = document.querySelector('.blattinhalt'); return f.scrollWidth - f.clientWidth; }); assert.ok(breit <= 0, 'nichts ragt zur Seite');
+  await p.locator('[data-ja]').tap(); await p.clock.runFor(600);
+  assert.deepEqual((await planTage(p)).map(t => [t.id, t.gym]), [[HEUTE, false]]);
+  assert.match(await p.locator('#plan').innerText(), /Angepasst/);
+  assert.equal(await p.locator('#plan .pspur').first().getByText('Gym').count(), 0);
+  await p.locator('#meldung button').tap(); await p.clock.runFor(400);
+  assert.equal((await planTage(p)).length, 0);
+  assert.ok(await p.locator('#plan .pspur').first().getByText('Gym').count(), 'Gym steht wieder da');
+  assert.equal((await datei(p, 'inbox')).eintraege.length, inbox0);
+  return p;
+});
+test('Sprach-Planer: Spiel legt den Termin an, später zurücksetzen über „Angepasst“', async () => {
+  const p = await oeffne({ touch: true, daten: FREI(), vorher: hoert });
+  await sprich(p, 'Morgen habe ich ein Spiel um 15 Uhr'); await p.locator('[data-ja]').tap(); await p.clock.runFor(600);
+  const t = (await datei(p, 'termine')).termine[0]; assert.deepEqual([t.datum, t.zeit, t.ende, t.titel], [MORGEN, '15:00', '17:00', 'Spiel']);
+  assert.ok(await p.locator('#plan .pspur').nth(1).getByText(/Anfahrt/).count());
+  await steht(p); await p.locator('#plan [data-akt=planAendern]').first().tap(); await p.clock.runFor(400); await steht(p);
+  await p.locator('[data-normal]').tap(); await p.clock.runFor(400);
+  assert.equal((await planTage(p)).length, 0);
+  return p;
+});
+test('Sprach-Planer: Freies geht als Wunsch an Claude, das Ergebnis kommt zurück', async () => {
+  const g = new FalschesGitHub(notizen()), p = await oeffne({ touch: true, daten: FREI(), vorher: hoert, github: g, token: 'github_pat_test' });
+  await sprich(p, 'Mach meinen Tag morgen irgendwie entspannter');
+  assert.match(await p.locator('.blatt').innerText(), /bis spätestens 13:00/);
+  await p.locator('[data-claude]').tap(); await p.clock.runFor(600);
+  const w = (await datei(p, 'plan-wuensche')).wuensche; assert.deepEqual([w.length, w[0].status, w[0].text], [1, 'neu', 'Mach meinen Tag morgen irgendwie entspannter']);
+  assert.match(await p.locator('#plan').innerText(), /1 Wunsch · wird bis spätestens 13:00 angepasst/);
+  return p;
+});
+test('Sprach-Planer: Hausaufgaben und Ideen landen weiter an ihrem Platz', async () => {
+  const p = await oeffne({ touch: true, daten: FREI(), vorher: hoert });
+  await sprich(p, 'Lampe mit Sensor bauen'); assert.equal(await p.locator('.schleier').count(), 0); assert.equal((await datei(p, 'inbox')).eintraege.at(-1).art, 'idee');
+  await sprich(p, 'Mathe Seite 84 Nummer 3 bis Montag'); assert.match(await p.locator('.blatt h2').innerText(), /Hausaufgabe/i);
   return p;
 });
 
