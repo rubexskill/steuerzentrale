@@ -13,7 +13,7 @@ let tasten = 0;
 function tastatur() {
   const v = globalThis.visualViewport;
   if (!v) return;
-  const zu = Math.max(0, Math.round($('#app').offsetHeight - v.height - v.offsetTop)), neu = zu > 120 && v.scale < 1.05 ? zu : 0;
+  const zu = Math.max(0, Math.round($('#app').offsetHeight - v.height - v.offsetTop)), tippt = document.activeElement?.matches('input,textarea,[contenteditable]'), neu = tippt && zu > 120 && v.scale < 1.05 ? zu : 0;   // Ohne Textfeld gibt es keine Tastatur: beim Drehen des Geräts passen die Höhen nur kurz nicht zusammen
   if (offen.length && (v.offsetTop > 0 || scrollY > 0)) scrollTo(0, 0);
   if (neu === tasten) return;
   const weg = tasten - neu;
@@ -26,6 +26,7 @@ function tastatur() {
 }
 globalThis.visualViewport?.addEventListener('resize', tastatur);
 globalThis.visualViewport?.addEventListener('scroll', tastatur);
+addEventListener('masse', tastatur);
 
 const FEDER = 'cubic-bezier(.32,.72,0,1)', ZU_MS = 280;   // dieselbe Kurve wie Fenster in iOS
 

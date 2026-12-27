@@ -14,7 +14,7 @@ const anzeige = p => {
   return n.replace(/_[0-9a-f]{8}$/, '').replace(/^\d{4}-\d\d-\d\d_/, '').replace(/^ohne-titel$/, n.slice(0, 10)) || n;
 };
 
-/** Punkte und Linien aus { pfad: text }. Es zählen [[Name]], [[Name|Text]], [[Name#Abschnitt]] und genannte Dateien wie `ordner/name.md`. */
+/** Punkte und Linien aus { pfad: text }. Es zählen nur echte Links: [[Name]], [[Name|Text]], [[Name#Abschnitt]]. */
 export function baueNetz(texte) {
   const pfade = Object.keys(texte).sort(), index = new Map();
   pfade.forEach((p, i) => { for (const k of [p.replace(/\.md$/i, '').toLowerCase(), kurz(p).toLowerCase()]) if (!index.has(k)) index.set(k, i); });
@@ -24,11 +24,6 @@ export function baueNetz(texte) {
     for (const m of texte[p].matchAll(/\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|[^\]\n]*)?\]\]/g)) {
       const ziel = m[1].trim().replace(/\.md$/i, '').toLowerCase(), j = index.get(ziel) ?? index.get(ziel.split('/').pop());
       verbinde(i, j);
-    }
-    for (const [m] of texte[p].matchAll(/[\wäöüÄÖÜß./-]+\.md\b/gi)) {
-      const ziel = m.replace(/^\.?\//, '').replace(/\.md$/i, '').toLowerCase(), ordner = p.toLowerCase().split('/').slice(0, -1).join('/');
-      if (!ziel.includes('/') && VERZEICHNIS.test(ziel)) continue;
-      verbinde(i, index.get(ordner ? `${ordner}/${ziel}` : ziel) ?? index.get(ziel));
     }
   });
   const kanten = [...linien].map(l => l.split('-').map(Number));
@@ -81,13 +76,14 @@ export function ordne({ punkte, kanten }) {
 /** Alle Notizen laden. Unveränderte kommen aus dem Gerät (nach Blob-Kennung). */
 export async function ladeNetz() {
   const baum = await frage(`/repos/${zentrale()}/git/trees/${encodeURIComponent(zweig())}?recursive=1`);
-  const md = baum.tree.filter(d => d.type === 'blob' && /\.md$/i.test(d.path) && !/(^|\/)\./.test(d.path));
-  const stelle = 'v4' + md.map(d => d.sha).join() + md.map(d => d.path).join();
+  // Jede Datei der Zentrale, außer den Speicherdateien dieser App
+  const md = baum.tree.filter(d => d.type === 'blob' && !/(^|\/)\./.test(d.path) && !/^dashboard-daten\/.*\.json$/i.test(d.path));
+  const stelle = 'v5' + md.map(d => d.sha).join() + md.map(d => d.path).join();
   const alt = await notizen.hole('netz').catch(() => null);
   if (alt?.stelle === stelle) return Object.assign(alt.netz, { stelle });
   const texte = {}, offen = [...md];
   await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let d; (d = offen.pop());) texte[d.path] = await notiz(d.sha);
+    for (let d; (d = offen.pop());) texte[d.path] = /\.md$/i.test(d.path) ? await notiz(d.sha) : '';
   }));
   const netz = ordne(baueNetz(texte));
   const sha = Object.fromEntries(md.map(d => [d.path, d.sha]));

@@ -1,5 +1,5 @@
-// Das Gehirn: Punktwolke mit zwei Hälften, Windungen, Schläfenlappen, Kleinhirn und Hirnstamm. Jeder Bereich der Zentrale ist eine Region.
-// Achsen: x = vorn (−) nach hinten (+), y = oben, z = zu den Seiten. Rechnet nur, zeichnet nicht.
+// Das Gehirn: eine feine Hülle aus Umriss und Windungslinien. Gefüllt wird sie nur von den echten Notizen der Zentrale.
+// Jeder Bereich der Zentrale ist eine Region. Achsen: x = vorn (−) nach hinten (+), y = oben, z = zu den Seiten. Rechnet nur, zeichnet nicht.
 import { klemme } from './hilfe.js';
 
 /** Bereich → Name, Farbe (0–1) und Region im Gehirn: Mitte und Ausdehnung */
@@ -20,8 +20,6 @@ export function bereich(pfad) {
   if (/^(projekte|auftraege|video-review)\//.test(p)) return 'projekte';
   return 'ich';
 }
-/** Von heiß nach ruhig: das Neueste glüht rot */
-export const GLUT = [[1, .2, .12], [1, .5, .08], [1, .84, .2], [.3, .92, .4], [.25, .85, .95]];
 export const farbeAls = f => `rgb(${f.map(v => Math.round(v * 255)).join(',')})`;
 
 // ── Zufall und Rauschen, immer gleich ────────────────────
@@ -41,40 +39,45 @@ function rauschen(x, y, z) {
 const stufe = (a, b, x) => { const t = klemme((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ── Form ─────────────────────────────────────────────────
-/** 0 = tief in einer Furche, 1 = oben auf einer Windung. Die Nulllinien des Rauschens schlängeln sich wie echte Windungen, auf ihnen sammeln sich die Punkte. */
-function windung(x, y, z) {
-  const f = 5.7, wx = rauschen(x * 2.1 + 9, y * 2.1, z * 2.1) * .28, wy = rauschen(x * 2.1, y * 2.1 + 5, z * 2.1) * .28;
-  return 1 - stufe(.035, .14, Math.abs(rauschen((x + wx) * f, (y + wy) * f * 1.15, z * f)));
-}
+/** Verschlungenes Rauschen: Seine Nulllinien schlängeln sich wie echte Windungen. */
+const falten = (x, y, z) => {
+  const f = 5, wx = rauschen(x * 1.8 + 9, y * 1.8, z * 1.8) * .2, wy = rauschen(x * 1.8, y * 1.8 + 5, z * 1.8) * .2;
+  return rauschen((x + wx) * f, (y + wy) * f * 1.15, z * f);
+};
+/** 0 = in der Furche, 1 = oben auf einer Windung */
+const windung = v => stufe(0, .34, Math.abs(v));
+/**
+ * Teile des Gehirns: Richtung d auf der Einheitskugel → r (Ort), n (Normale), k (Linien laufen dort, wo einer dieser Werte 0 ist; null = hier keine).
+ */
 const TEILE = {
-  /** Großhirn, eine Hälfte: d = Richtung auf der Einheitskugel mit z ≥ 0 */
+  /** Großhirn, eine Hälfte: z ≥ 0 */
   hirn([dx, dy, dz]) {
     let x = dx, y = dy * (dy > 0 ? .7 : .5), z = .03 + dz * .6;
     y += .06 * Math.exp(-(((x - .12) / .5) ** 2)) * Math.max(dy, 0) - .1 * Math.max(0, -x) ** 2 - .12 * Math.max(0, x) ** 2.4;
     z *= 1 - .26 * Math.max(0, -x) ** 1.6 - .2 * Math.max(0, x) ** 2.2;
+    // Zwei große Furchen geben dem Gehirn sein Gesicht: über dem Schläfenlappen und quer über den Scheitel
+    const quer = y - (-.2 + .34 * (x + .45)) - .018 * Math.sin(x * 15 + 1), zentral = x - (.1 - .3 * (.6 - y)) - .028 * Math.sin(y * 17);
+    const beiQuer = z > .16 && x > -.62 && x < .46, beiZentral = y > -.04 && z > .05, v = falten(x, y, z);
+    let w = windung(v);
+    w *= 1 - stufe(.12, .24, z) * stufe(-.7, -.5, x) * (1 - stufe(.34, .54, x)) * (1 - stufe(0, .07, Math.abs(quer)));
+    w *= 1 - stufe(-.1, .08, y) * stufe(.02, .12, z) * (1 - stufe(0, .06, Math.abs(zentral)));
+    const frei = (!beiQuer || Math.abs(quer) > .055) && (!beiZentral || Math.abs(zentral) > .05), s = 1 - .04 * (1 - w) * stufe(0, .22, dz) * (1 - .8 * stufe(.7, .95, Math.abs(dx)));   // an der Mittelspalte und den Enden glatt
     y -= .07 * Math.exp(-((z / .07) ** 2)) * Math.max(dy, 0);                                        // Längsspalte oben
-    let w = windung(x, y, z);
-    if (z > .16) {
-      const quer = Math.abs(y - (-.2 + .34 * (x + .45))), hier = stufe(-.68, -.5, x) * (1 - stufe(.34, .52, x));       // Seitenfurche über dem Schläfenlappen
-      w *= 1 - .95 * hier * (1 - stufe(.015, .06, quer));
-      w *= 1 - .85 * (1 - stufe(.012, .045, Math.abs(x - (.1 - .3 * (.6 - y))))) * stufe(-.05, .05, y);                  // Zentralfurche
-    }
-    const k = 1 - .075 * (1 - w);
-    return { r: [x * k, y * k, .02 + (z - .02) * k], n: [dx, dy / (dy > 0 ? .7 : .5), dz / .6], w };
+    return { r: [x * s, y * s, .02 + (z - .02) * s], n: [dx, dy / (dy > 0 ? .7 : .5), dz / .6], k: [frei && dz > .06 ? v : null, beiQuer ? quer : null, beiZentral ? zentral : null] };
   },
   schlaefe([dx, dy, dz]) {
-    const x = -.14 + dx * .52, z = .33 + dz * .24, y = -.37 + dy * .2 + (x + .14) * .16, w = windung(x + 3, y, z), k = 1 - .1 * (1 - w);
-    return { r: [-.14 + (x + .14) * k, -.37 + (y + .37) * k, .33 + (z - .33) * k], n: [dx / .52, dy / .2, dz / .24], w };
+    const x = -.14 + dx * .52, z = .33 + dz * .24, y = -.37 + dy * .2 + (x + .14) * .16, v = falten(x + 3, y, z), s = 1 - .05 * (1 - windung(v));
+    return { r: [-.14 + (x + .14) * s, -.37 + (y + .37) * s, .33 + (z - .33) * s], n: [dx / .52, dy / .2, dz / .24], k: [v] };
   },
   /** Kleinhirn: feine, fast waagerechte Rillen */
   klein([dx, dy, dz]) {
-    const x = .6 + dx * .33, y = -.56 + dy * .23, z = dz * .5, w = stufe(-.5, .5, Math.sin((y + .1 * x + .25 * z * z) * 82)) * (1 - .8 * Math.exp(-((z / .05) ** 2))), k = 1 - .05 * (1 - w);
-    return { r: [.6 + (x - .6) * k, -.56 + (y + .56) * k, z * k], n: [dx / .33, dy / .23, dz / .5], w };
+    const x = .6 + dx * .33, y = -.56 + dy * .23, z = dz * .5;
+    return { r: [x, y, z], n: [dx / .33, dy / .23, dz / .5], k: [Math.sin((y + .1 * x + .25 * z * z) * 62)] };
   },
-  /** Hirnstamm: läuft nach unten schmaler zu */
-  stamm([dx, dy, dz], u) {
-    const l = Math.hypot(dx, dz) || 1, r = misch(.15, .075, u) + .035 * Math.exp(-(((u - .22) / .13) ** 2)), y = misch(-.42, -1.02, u);
-    return { r: [.2 + .16 * u + dx / l * r, y, dz / l * r], n: [dx / l, 0, dz / l], w: .75 };
+  /** Hirnstamm: läuft nach unten schmaler zu. Hier ist dy die Höhe. */
+  stamm([dx, dy, dz]) {
+    const u = (1 - dy) / 2, l = Math.hypot(dx, dz) || 1, r = misch(.15, .075, u) + .035 * Math.exp(-(((u - .22) / .13) ** 2)), y = misch(-.42, -.94, u);
+    return { r: [.2 + .16 * u + dx / l * r, y, dz / l * r], n: [dx / l, 0, dz / l], k: [Math.sin(u * 40) * (u < .42 ? 1 : NaN)] };
   },
 };
 const drin = ([x, y, z], [a, b, c], [u, v, w]) => ((x - a) / u) ** 2 + ((y - b) / v) ** 2 + ((z - c) / w) ** 2 < 1;
@@ -85,86 +88,136 @@ const verdeckt = {
   stamm: ([x, y]) => y > -.46,
 };
 
-let wolke = null;
-/** Punktwolke einmal rechnen: { anzahl, ort, normale, w, teil, netz (feine Linien), huelle (für den Bildausschnitt) } */
-export function gehirn() {
-  if (wolke) return wolke;
-  const z = wuerfel(7), ort = [], normale = [], hell = [], teil = [];
-  const mengen = [['hirn', 29000], ['schlaefe', 7000], ['klein', 6000], ['stamm', 900]];
-  for (const [name, soll] of mengen) for (let da = 0, versuch = 0; da < soll && versuch < soll * 6; versuch++) {
-    const y = z() * 2 - 1, w = z() * Math.PI * 2, l = Math.sqrt(1 - y * y), d = [Math.cos(w) * l, y, Math.sin(w) * l];
-    if (name !== 'klein' && name !== 'stamm') d[2] = Math.abs(d[2]);
-    const p = TEILE[name](d, z());
-    if (verdeckt[name](p.r) || z() > (name === 'klein' ? .05 : .17) + .83 * p.w) continue;                  // in den Furchen liegen wenige Punkte
-    const seite = name === 'klein' || name === 'stamm' || z() < .5 ? 1 : -1, nl = Math.hypot(...p.n), s = (z() - .5) * .014;
-    ort.push(...p.r.map((v, i) => (i === 2 ? seite : 1) * (v + p.n[i] / nl * s)));
-    normale.push(...p.n.map((v, i) => (i === 2 ? seite : 1) * v / nl));
-    hell.push(p.w); teil.push(name);
-    da++;
-  }
-  // Gut gemischt: Die Kachel zeichnet nur den Anfang der Liste und hat trotzdem ein ganzes Gehirn
-  for (let i = hell.length - 1; i > 0; i--) {
-    const j = Math.floor(z() * (i + 1));
-    for (const l of [hell, teil]) [l[i], l[j]] = [l[j], l[i]];
-    for (const l of [ort, normale]) for (let m = 0; m < 3; m++) [l[i * 3 + m], l[j * 3 + m]] = [l[j * 3 + m], l[i * 3 + m]];
-  }
-  const n = hell.length, bei = i => ort.slice(i * 3, i * 3 + 3), netz = [];
-  for (let k = 0; k < 330; k++) {                                                      // feine Nervenbahnen von Punkt zu Punkt
-    let i = Math.floor(z() * n), p = bei(i);
-    for (let m = 0; m < 3; m++) {
-      let best = null, d0 = 1;
-      for (let v = 0; v < 90; v++) { const q = bei(Math.floor(z() * n)), d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (d > .1 && d < .26 && d < d0) { d0 = d; best = q; } }
-      if (!best) break;
-      netz.push([p, best]); p = best;
+let form = null;
+/**
+ * Die Hülle einmal rechnen: { ort, normale, sicht, ecken, grob } (Dreiecksnetz, zeigt nur den leuchtenden Rand; grob = ein Viertel der Dreiecke für die Kachel),
+ * falten (Windungen als fertige Listen für die Grafik, 6 Ecken je Strecke), huelle (für den Bildausschnitt).
+ * Als Generator, damit das Rechnen in kleinen Häppchen geht und die App dabei nicht hängt.
+ */
+function* rechne() {
+  const ort = [], normale = [], sicht = [], ecken = [], grob = [], teil = [], linien = [], bahnen = [];
+  for (const [name, breit, hoch, seiten] of [['hirn', 150, 44, [1, -1]], ['schlaefe', 72, 36, [1, -1]], ['klein', 64, 44, [1]], ['stamm', 28, 16, [1]]]) {
+    const halb = seiten.length === 2 && name === 'hirn', gitter = [];
+    for (let j = 0; j <= hoch; j++) for (let i = 0; i < breit; i++) {
+      const w = i / breit * Math.PI * 2, h = j / hoch * Math.PI * (halb ? .5 : 1), s = Math.sin(h), c = Math.cos(h);
+      const d = halb ? [Math.cos(w) * s, Math.sin(w) * s, c] : [Math.cos(w) * s, c, Math.sin(w) * s], p = TEILE[name](name === 'stamm' ? [Math.cos(w), 1 - 2 * j / hoch, Math.sin(w)] : d), l = Math.hypot(...p.n) || 1;
+      if (i === breit - 1) yield;
+      gitter.push({ r: p.r, n: p.n.map(v => v / l), k: p.k, weg: verdeckt[name](p.r), da: name === 'schlaefe' ? 1 - stufe(-.42, -.24, p.r[1] - .34 * (p.r[0] + .45)) : name === 'stamm' ? stufe(0, .3, j / hoch) * (1 - stufe(.55, 1, j / hoch)) : 1 });
+    }
+    // Normalen aus der wirklichen Form: So folgt der leuchtende Rand den Windungen
+    if (halb || name === 'schlaefe') for (let j = 1; j < hoch; j++) for (let i = 0; i < breit; i++) {
+      if (!i) yield;
+      const q = (a, b) => gitter[(j + b) * breit + (i + a + breit) % breit].r, [a, b, c, d] = [q(1, 0), q(-1, 0), q(0, 1), q(0, -1)], u = a.map((v, m) => v - b[m]), v = c.map((w, m) => w - d[m]);
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], g = gitter[j * breit + i], l = Math.hypot(...n), um = l < 1e-9 ? 0 : Math.sign(n[0] * g.n[0] + n[1] * g.n[1] + n[2] * g.n[2]) / l;
+      if (um) { const m = g.n.map((w, k) => w + n[k] * um * .8), ml = Math.hypot(...m); g.n = m.map(w => w / ml); }
+    }
+    const zellen = [];
+    for (let j = 0; j < hoch; j++) for (let i = 0; i < breit; i++) { const a = j * breit + i, b = j * breit + (i + 1) % breit; zellen.push([a, b, a + breit], [b, b + breit, a + breit]); }
+    for (const seite of seiten) {
+      yield;
+      let zahl = 0;
+      const von = sicht.length, um = v => [v[0], v[1], v[2] * seite];
+      for (const g of gitter) { ort.push(...um(g.r)); normale.push(...um(g.n)); sicht.push(g.weg ? 0 : g.da); teil.push(name); }
+      for (const z of zellen) if (z.some(i => !gitter[i].weg)) ecken.push(...z.map(i => von + i));
+      for (let j = 0; j < hoch; j += 2) for (let i = 0; i < breit; i += 2) { const a = j * breit + i, b = j * breit + (i + 2) % breit, u = 2 * breit; for (const z of [[a, b, a + u], [b, b + u, a + u]]) if (z.some(q => !gitter[q].weg)) grob.push(...z.map(q => von + q)); }
+      // Wo ein Linienwert sein Vorzeichen wechselt, läuft eine Furche durch das Dreieck
+      for (const z of zellen) for (let m = 0; m < gitter[z[0]].k.length; m++) {
+        if (!(++zahl % 600)) yield;
+        const g = z.map(i => gitter[i]), k = g.map(q => q.k[m]), treffer = [];
+        if (k.some(v => v == null || Number.isNaN(v)) || g.some(q => q.weg || q.da < .3)) continue;
+        for (let e = 0; e < 3; e++) { const f = (e + 1) % 3; if ((k[e] < 0) !== (k[f] < 0)) { const u = k[e] / (k[e] - k[f]), auf = n => um(g[e][n].map((v, i) => misch(v, g[f][n][i], u))); treffer.push([auf('r'), auf('n')]); } }
+        if (treffer.length === 2) { linien.push([treffer[0][0], treffer[1][0], treffer[0][1], treffer[1][1], m ? 1 : name === 'klein' ? .5 : .62]); bahnen.push(name); }
+      }
     }
   }
-  const huelle = [];
-  for (let k = 0; k < 90; k++) { const y = 1 - 2 * (k + .5) / 90, l = Math.sqrt(1 - y * y), w = k * 2.39996, d = [Math.cos(w) * l, y, Math.sin(w) * l]; let best = 0, b0 = -9; for (let i = 0; i < n; i += 5) { const s = ort[i * 3] * d[0] + ort[i * 3 + 1] * d[1] + ort[i * 3 + 2] * d[2]; if (s > b0) { b0 = s; best = i; } } huelle.push(bei(best)); }
-  return (wolke = { anzahl: n, ort: new Float32Array(ort), normale: new Float32Array(normale), w: hell, teil, netz, huelle });
+  yield;
+  const n = sicht.length, huelle = [];
+  for (let k = 0; k < 120; k++) {
+    if (!(k % 10)) yield;
+    const y = 1 - 2 * (k + .5) / 120, l = Math.sqrt(1 - y * y), w = k * 2.39996, a = Math.cos(w) * l, c = Math.sin(w) * l;
+    let best = 0, b0 = -9;
+    for (let i = 0; i < n; i += 5) { if (sicht[i] < .4) continue; const s = ort[i * 3] * a + ort[i * 3 + 1] * y + ort[i * 3 + 2] * c; if (s > b0) { b0 = s; best = i; } }
+    huelle.push(ort.slice(best * 3, best * 3 + 3));
+  }
+  const m = linien.length, falten = { anzahl: m * 6, a: new Float32Array(m * 18), b: new Float32Array(m * 18), n: new Float32Array(m * 18), e: new Float32Array(m * 18) };
+  for (let i = 0; i < m; i++) {
+    if (!(i % 800)) yield;
+    const [a, b, na, nb, hell] = linien[i];
+    for (let q = 0; q < 6; q++) { const o = i * 18 + q * 3, [x, y] = ECKEN[q]; falten.a.set(a, o); falten.b.set(b, o); falten.n.set(x ? nb : na, o); falten.e[o] = x; falten.e[o + 1] = y; falten.e[o + 2] = hell; }
+  }
+  form = { anzahl: n, ort: new Float32Array(ort), normale: new Float32Array(normale), sicht: new Float32Array(sicht), ecken: new Uint16Array(ecken), grob: new Uint16Array(grob), teil, linien, bahnen, falten, huelle };
 }
+/** Ein Strich ist ein schmales Viereck aus zwei Dreiecken: [Anfang 0 oder Ende 1, Seite −1 oder 1] */
+export const ECKEN = [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]];
+const leere = g => { while (!g.next().done); };
+export function gehirn() { if (!form) leere(rechne()); return form; }
+let fertig = null;
+/** Alles in Häppchen von höchstens 6 ms vorbereiten. Danach liefern gehirn() und plaetze() sofort. */
+export const bereit = () => (fertig ??= new Promise(ok => {
+  const { port1, port2 } = new MessageChannel(), g = (function* () { if (!form) yield* rechne(); if (!reihen) yield* reihe(); })();
+  port1.onmessage = () => { const t = performance.now(); let q; do q = g.next(); while (!q.done && performance.now() - t < 6); if (q.done) { port1.close(); ok(); } else port2.postMessage(0); };
+  port2.postMessage(0);
+}));
 
 // ── Notizen einsetzen ────────────────────────────────────
-/** Jede Notiz bekommt ihren Platz in der Region ihres Bereichs (p.r) und ihre Farbe (p.farbe). Die zuletzt bearbeiteten liegen vorn außen. */
-export function setzeEin(netz, aktuell = []) {
-  const rang = new Map(aktuell.map((a, i) => [a.pfad, i])), zahl = {};
-  for (const p of netz.punkte) {
-    p.bereich = bereich(p.pfad);
-    const b = BEREICHE[p.bereich], k = zahl[p.bereich] = (zahl[p.bereich] ?? -1) + 1, z = wuerfel([...p.pfad].reduce((s, c) => (s * 31 + c.charCodeAt(0)) | 0, 7));
-    p.farbe = b.farbe; p.aktuell = rang.get(p.pfad) ?? -1;
-    const w = k * 2.39996 + z() * .6, h = z() * 2 - 1, l = Math.sqrt(1 - h * h), weit = Math.cbrt(.15 + .85 * z());
-    p.r = [Math.cos(w) * l, h, Math.sin(w) * l].map((v, i) => b.ort[i] + v * weit * b.weit[i]);
-    if (p.aktuell < 0) { if (k % 2) p.r[2] *= -1; } else p.r[2] = b.ort[2] + Math.abs(p.r[2] - b.ort[2]) + b.weit[2] * .5;
+/** Zu welcher Region gehört ein Ort im Großhirn? */
+const region = r => {
+  let nah = 'ich', d0 = 1e9;
+  for (const k of ['projekte', 'schule', 'ich', 'archiv']) { const b = BEREICHE[k], d = Math.hypot((r[0] - b.ort[0]) / b.weit[0], (r[1] - b.ort[1]) / b.weit[1], (Math.abs(r[2]) - b.ort[2]) / b.weit[2] * .4); if (d < d0) { d0 = d; nah = k; } }
+  return nah;
+};
+const REIHE = 160;
+let reihen = null;
+/** Feste Plätze je Region. Jeder nächste liegt da, wo noch am meisten frei ist: So füllt sich das Gehirn gleichmäßig, egal wie viele Notizen es gibt. */
+export function plaetze() { if (!reihen) leere(reihe()); return reihen; }
+function* reihe() {
+  const z = wuerfel(11), auswahl = Object.fromEntries(Object.keys(BEREICHE).map(k => [k, []]));
+  const innen = (name, mitte, eng) => {
+    const h = z() * 2 - 1, w = z() * Math.PI * 2, l = Math.sqrt(1 - h * h), d = [Math.cos(w) * l, h, Math.sin(w) * l], t = Math.cbrt(.04 + .96 * z()) * eng;
+    if (name === 'hirn') d[2] = Math.abs(d[2]);
+    const r = TEILE[name](d).r.map((v, i) => mitte[i] + (v - mitte[i]) * t);
+    if (name !== 'klein' && z() < .5) r[2] *= -1;
+    return r;
+  };
+  for (let k = 0; k < 4000; k++) { if (!(k % 200)) yield; const r = innen('hirn', [0, .04, .2], .9); if (!verdeckt.hirn([r[0], r[1], Math.abs(r[2])])) auswahl[region(r)].push(r); }
+  for (let k = 0; k < 900; k++) { const r = innen('schlaefe', [-.14, -.37, .33], .84); if (r[1] < -.26 + .34 * (r[0] + .45)) auswahl.ideen.push(r); auswahl.gym.push(innen('klein', [.6, -.56, 0], .86)); }
+  const alle = {};
+  for (const [k, l] of Object.entries(auswahl)) {
+    const m = BEREICHE[k].ort, liste = l.slice(0, 700), weit = liste.map(r => 9 + Math.hypot(r[0] - m[0], r[1] - m[1], Math.abs(r[2]) - m[2])), aus = [];
+    let i = weit.indexOf(Math.min(...weit));
+    while (aus.length < Math.min(REIHE, liste.length)) {
+      const p = liste[i]; aus.push(p);
+      if (!(aus.length % 20)) yield;
+      // Von der Seite gesehen zählt der Abstand mehr als in die Tiefe
+      let best = 0;
+      for (let j = 0; j < liste.length; j++) { const q = liste[j], d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (Math.abs(q[2]) - Math.abs(p[2])) ** 2 * .3 + (q[2] * p[2] < 0 ? .0025 : 0); if (d < weit[j]) weit[j] = d; if (weit[j] > weit[best]) best = j; }
+      i = best;
+    }
+    alle[k] = aus;
   }
-  // Was zuletzt dran war, soll nicht aufeinander kleben: Schilder und Lichtspur brauchen Platz
-  const A = netz.punkte.filter(p => p.aktuell >= 0);
-  for (let k = 0; k < 40; k++) for (const p of A) for (const q of A) {
-    if (p === q) continue;
-    const dx = p.r[0] - q.r[0], dy = p.r[1] - q.r[1], d = Math.hypot(dx, dy) || .01;
-    if (d < .34) { const f = (.34 - d) / d * .25; p.r[0] = klemme(p.r[0] + (dx || .01) * f, -.8, .8); p.r[1] = klemme(p.r[1] + dy * f, -.66, .56); q.r[0] = klemme(q.r[0] - dx * f, -.8, .8); q.r[1] = klemme(q.r[1] - dy * f, -.66, .56); }
-  }
-  // Nichts schwebt neben dem Gehirn
-  for (const p of netz.punkte) if (p.bereich !== 'gym') { const [x, y, q] = p.r, d = Math.hypot(x / .84, y / (y > 0 ? .6 : .52), q / (.52 - .16 * Math.abs(x))); if (d > 1) p.r = [x / d, y / d, q / d]; }
-  return netz;
+  reihen = alle;
 }
 
-/** Farbe und Größe je Wolkenpunkt: außen bläulich, ein Hauch Bereichsfarbe, und wo gerade etwas passiert, glüht es. glut: [{ r, farbe, kraft, weit }] */
-export function faerbe(glut) {
-  const G = gehirn(), aus = new Float32Array(G.anzahl * 4), z = wuerfel(21), B = Object.values(BEREICHE);
-  for (let i = 0; i < G.anzahl; i++) {
-    const x = G.ort[i * 3], y = G.ort[i * 3 + 1], q = Math.abs(G.ort[i * 3 + 2]), w = G.w[i], klein = G.teil[i] === 'klein', zufall = z();
-    let f = klein ? [.16, .74, .86] : [misch(.13, .3, w * zufall), misch(.34, .62, w * zufall), 1];
-    let nah = B[0], d0 = 9;
-    for (const b of B) { const d = Math.hypot((x - b.ort[0]) / b.weit[0], (y - b.ort[1]) / b.weit[1]) / 2; if (d < d0) { d0 = d; nah = b; } }
-    const hauch = .2 * (1 - stufe(.4, 1.1, d0));
-    f = f.map((v, k) => misch(v, nah.farbe[k], hauch));
-    let hell = (.2 + .8 * w) * (.3 + .7 * zufall);
-    for (const g of glut) {
-      const k = Math.exp(-((x - g.r[0]) ** 2 + (y - g.r[1]) ** 2 + ((q - Math.abs(g.r[2])) * .6) ** 2) / (g.weit * g.weit)) * g.kraft;
-      f = f.map((v, m) => misch(v, g.farbe[m], Math.min(1, k * 1.25)));
-      hell *= 1 + 1.5 * k;
-    }
-    const gross = 1 + (zufall > .97 ? 1.1 : zufall * .5);
-    aus.set([f[0] * hell, f[1] * hell, f[2] * hell, gross], i * 4);
+/**
+ * Jede Notiz behält ihren Platz, neue bekommen den nächsten freien in ihrer Region.
+ * gemerkt = { pfad: nummer } vom letzten Mal. Ergebnis: { platz: { pfad: nummer }, neu: [pfad] }
+ */
+export function verteile(pfade, gemerkt = {}) {
+  const platz = {}, belegt = {}, neu = [];
+  for (const p of pfade) { const n = Object.hasOwn(gemerkt, p) ? gemerkt[p] : null, b = belegt[bereich(p)] ??= new Set(); if (Number.isInteger(n) && n >= 0 && !b.has(n)) { b.add(n); platz[p] = n; } else neu.push(p); }
+  for (const p of neu) { const b = belegt[bereich(p)]; let n = 0; while (b.has(n)) n++; b.add(n); platz[p] = n; }
+  return { platz, neu };
+}
+
+/** Setzt die Notizen ein: Bereich, Farbe, Ort (p.r) und Rang unter den zuletzt bearbeiteten (p.aktuell, −1 = keiner). Die zuletzt bearbeiteten liegen auf der Seite, die man sieht. */
+export function setzeEin(netz, aktuell = [], platz = verteile(netz.punkte.map(p => p.pfad)).platz) {
+  const rang = new Map(aktuell.map((a, i) => [a.pfad, i])), R = plaetze();
+  for (const p of netz.punkte) {
+    p.bereich = bereich(p.pfad); p.farbe = BEREICHE[p.bereich].farbe; p.aktuell = rang.get(p.pfad) ?? -1;
+    const l = R[p.bereich], n = platz[p.pfad] ?? 0, runde = Math.floor(n / l.length);
+    p.r = [...l[n % l.length]];
+    if (runde) { const z = wuerfel(n * 97 + 5); p.r = p.r.map(v => v + (z() - .5) * .07); }     // mehr Notizen als Plätze: knapp daneben
+    if (p.aktuell >= 0) p.r[2] = Math.abs(p.r[2]);
   }
-  return aus;
+  return netz;
 }

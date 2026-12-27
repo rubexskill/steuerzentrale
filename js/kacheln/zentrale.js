@@ -1,13 +1,13 @@
 // Zentrale: Netz der Notizen im Raum + "Neu dazugekommen"; antippen öffnet das große Netz
 import { html, roh, zeige, $, ICON, sichererLink, esc } from '../hilfe.js';
 import { geraet } from '../speicher.js';
-import { schluessel } from '../github.js';
+import { schluessel, zentrale, zweig } from '../github.js';
 import { wannWar } from '../zeit.js';
 import { aktionen, schluckeKlick } from '../akt.js';
 import { blatt, meldung, istOffen } from '../blatt.js';
 import { ladeNetz, gemerktesNetz, ladeNeues, notiz } from '../netz.js';
 import { netzAnsicht } from '../netz3d.js';
-import { BEREICHE, GLUT, bereich, farbeAls } from '../gehirn.js';
+import { BEREICHE, bereich, farbeAls, verteile, bereit } from '../gehirn.js';
 import { fehlerText } from '../sync.js';
 
 export const dateien = [];
@@ -15,6 +15,18 @@ let netz = null, fehler = '', offen = false, klein = null;   // klein: { kennung
 
 /** Zuletzt bearbeitete Notizen, die es noch gibt; das Neueste zuerst */
 const aktuell = () => (netz ? geraet.hole('aktuell', []).filter(a => netz.punkte.some(p => p.pfad === a.pfad)) : []);
+
+/** Feste Plätze im Gehirn, auf dem Gerät gemerkt. `neu`: noch nicht mit Animation gezeigt, getrennt für Kachel und Vollbild. */
+const neu = { klein: new Set(), gross: new Set() };
+let platz = {}, platzFuer = null;
+function ordneEin() {
+  if (!netz || platzFuer === netz) return;
+  const alt = geraet.hole('gehirn', null), e = verteile(netz.punkte.map(p => p.pfad), alt?.platz);
+  platz = e.platz; platzFuer = netz;
+  for (const p of e.neu) { neu.klein.add(p); neu.gross.add(p); }
+  for (const p of alt?.neu ?? []) neu.gross.add(p);                    // kam dazu, als das große Netz zu war
+  geraet.setze('gehirn', { platz, neu: [...neu.gross] });
+}
 
 export function zeichne() {
   const neues = geraet.hole('neues', []), da = !!schluessel();
@@ -24,19 +36,20 @@ export function zeichne() {
   const kennung = netz && netz.stelle + aktuell().map(a => a.pfad).join();
   if (klein && klein.kennung !== kennung) { klein.ansicht.weg(); klein = null; }
   if (!netz) return;
-  klein ??= { kennung, ansicht: netzAnsicht(netz, { aktuell: aktuell(), gezogen: schluckeKlick, ruht: istOffen }) };
+  ordneEin();
+  if (!klein) { klein = { kennung, ansicht: netzAnsicht(netz, { aktuell: aktuell(), platz, neu: [...neu.klein], gezogen: schluckeKlick, ruht: istOffen }) }; neu.klein.clear(); }
   const feld = $('#zentrale .netz');
   if (klein.ansicht.el.parentElement !== feld) feld.append(klein.ansicht.el);
 }
 
 export async function lade() {
   if (!schluessel()) return;
-  if (!netz) { netz = await gemerktesNetz(); if (netz) zeichne(); }
+  if (!netz) { const alt = await gemerktesNetz(); await bereit(); if (alt) { netz = alt; zeichne(); } }
   try { await ladeNeues(); netz = await ladeNetz(); fehler = ''; } catch (e) { fehler = fehlerText(e); }
   zeichne();
 }
 /** Nach dem Entfernen des Schlüssels nichts mehr zeigen. */
-export function vergiss() { netz = null; geraet.setze('neues', null); zeichne(); }
+export function vergiss() { netz = null; geraet.setze('neues', null); geraet.setze('gehirn', null); zeichne(); }
 
 // ── Notiz anzeigen (kleines, sicheres Markdown) ──────────
 const zeile = s => esc(s)
@@ -70,13 +83,19 @@ aktionen.netz = () => {
   if (offen) return;
   offen = true;
   let wahl = null;
-  const ansicht = netzAnsicht(netz, { gross: true, aktuell: aktuell(), tipp: i => (i >= 0 ? zeigeNotiz(i) : zuNotiz()) });
-  const b = blatt({ titel: 'Zentrale', art: 'voll', inhalt: html`<div class="netzgross"></div>`, beimZu: () => { offen = false; ansicht.weg(); } });
-  b.flaeche.style.cssText = 'padding:0;overflow:hidden';
-  const box = $('.netzgross', b.el);
+  ordneEin();
+  const box = Object.assign(document.createElement('div'), { className: 'netzgross' });
+  let kopf = 0, fuss = 0;
+  const ansicht = netzAnsicht(netz, { gross: true, aktuell: aktuell(), platz, neu: [...neu.gross], raender: () => [kopf, fuss], tipp: i => (i >= 0 ? zeigeNotiz(i) : zuNotiz()) });
+  neu.gross.clear(); geraet.setze('gehirn', { platz, neu: [] });
+  const b = blatt({ titel: 'Zentrale', art: 'voll ganz', inhalt: '', beimZu: () => { offen = false; ansicht.weg(); masse.disconnect(); } });
+  b.flaeche.replaceWith(box);
   box.append(ansicht.el);
   const da = new Set(netz.punkte.map(p => bereich(p.pfad)));
-  box.insertAdjacentHTML('beforeend', String(html`<div class="legende"><span class="hitze"><i style="background:linear-gradient(90deg,${GLUT.map(farbeAls).join(',')})"></i>gerade → vorher</span>${Object.entries(BEREICHE).filter(([k]) => da.has(k)).map(([, b]) => html`<span><i style="background:${farbeAls(b.farbe)}"></i>${b.name}</span>`)}</div>`));
+  box.insertAdjacentHTML('beforeend', String(html`<div class="legende">${Object.entries(BEREICHE).filter(([k]) => da.has(k)).map(([, b]) => html`<span><i style="background:${farbeAls(b.farbe)}"></i>${b.name}</span>`)}</div>`));
+  // Das Gehirn geht über das ganze Fenster und hält nur Platz für Kopfzeile und Legende
+  const masse = new ResizeObserver(() => { const u = parseFloat(getComputedStyle($('.legende', box)).bottom) || 0; kopf = $('.blattkopf', b.el).offsetHeight; fuss = $('.legende', box).offsetHeight + u; });
+  masse.observe(box);
 
   async function zeigeNotiz(i) {
     wahl = i;
@@ -87,9 +106,9 @@ aktionen.netz = () => {
     box.append(n);
     // Der gewählte Punkt rückt in die Mitte der Fläche, die neben oder über der Notiz frei bleibt.
     const breit = n.offsetWidth < box.clientWidth * .7;
-    ansicht.waehle(i, breit ? [-(box.clientWidth - n.offsetLeft) / 2, 0] : [0, -(box.clientHeight - n.offsetTop) / 2]);
+    ansicht.waehle(i, breit ? [-(box.clientWidth - n.offsetLeft) / 2, 0] : [0, (kopf - box.clientHeight + n.offsetTop) / 2]);
     let inhalt;
-    try { inhalt = String(alsHtml(await notiz(p.sha))); }
+    try { inhalt = /\.md$/i.test(p.pfad) ? String(alsHtml(await notiz(p.sha))) : String(html`<p>Das ist keine Notiz, sondern eine Datei.</p><p><a href="https://github.com/${zentrale()}/blob/${zweig()}/${p.pfad.split('/').map(encodeURIComponent).join('/')}" target="_blank" rel="noopener" style="color:var(--violett)">Auf GitHub öffnen</a></p>`); }
     catch (e) { inhalt = String(html`<p class="hinweis">${fehlerText(e)}</p>`); }
     if (wahl === i) $('.md', n).innerHTML = inhalt;
   }

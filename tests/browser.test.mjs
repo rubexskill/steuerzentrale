@@ -574,7 +574,7 @@ test('Kopfzeile: laufende Sitzungen mit Projektname, ohne Lebenszeichen „frei�
   return p;
 });
 test('Gehirn: Kamera gleitet von Notiz zu Notiz, zuletzt Bearbeitetes hat Namen, Legende steht frei', async () => {
-  const p = await mitNetz({ groesse: [900, 700] }); await ruhe(p); await p.locator('.neuheit').first().waitFor(); await ruhe(p);
+  const p = await mitNetz({ groesse: [900, 700], ...LEICHT }); await ruhe(p); await p.locator('.neuheit').first().waitFor(); await ruhe(p);
   assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('sz.geraet.aktuell')).map(a => a.pfad)), ['projekte/beispiel-app.md', 'schule.md', 'gym-ideen.md', 'ferien-plan.md']);
   await p.evaluate(() => { const alt = CanvasRenderingContext2D.prototype.fillText; window.worte = new Set(); CanvasRenderingContext2D.prototype.fillText = function (t, ...r) { window.worte.add(t); return alt.call(this, t, ...r); }; });
   await p.locator('.netz').tap(); for (let i = 0; i < 6; i++) await p.clock.runFor(400);
@@ -582,7 +582,37 @@ test('Gehirn: Kamera gleitet von Notiz zu Notiz, zuletzt Bearbeitetes hat Namen,
   const orte = []; for (let k = 0; k < 3; k++) { orte.push(await punkte(p, '.netzgross')); if (k < 2) for (let i = 0; i < 10; i++) await p.clock.runFor(400); }
   for (let k = 1; k < 3; k++) { const weg = Math.max(...orte[k].map((q, i) => Math.hypot(q[0] - orte[k - 1][i][0], q[1] - orte[k - 1][i][1]))); assert.ok(weg > 15 && weg < 700, `gleitet: ${weg}`); }
   const { b, h } = await p.evaluate(() => { const c = document.querySelector('.netzgross canvas'); return { b: c.clientWidth, h: c.clientHeight }; }); assert.ok(orte.flat().every(([x, y]) => x > 0 && y > 0 && x < b && y < h - 20), 'keine Notiz fährt aus dem Bild');
-  assert.equal(await p.locator('.legende span').count(), 7); assert.equal(await p.locator('.blatt input').count(), 0);
+  assert.equal(await p.locator('.legende span').count(), 6); assert.equal(await p.locator('.blatt input').count(), 0);
+  return p;
+});
+/** Wo liegt die Hülle des Gehirns auf dem Bildschirm? */
+const huelle = p => p.evaluate(async () => { const { gehirn } = await import('./js/gehirn.js'), c = document.querySelector('.netzgross canvas'), r = c.getBoundingClientRect(), l = gehirn().huelle.map(q => c.punkte.wohin(q)), x = l.map(q => q[0] + r.left), y = l.map(q => q[1] + r.top), L = document.querySelector('.legende').getBoundingClientRect(), K = document.querySelector('.ganz .blattkopf').getBoundingClientRect(); return { feld: [r.left, r.top, r.width, r.height], l: Math.min(...x), r: Math.max(...x), o: Math.min(...y), u: Math.max(...y), legende: [L.top, L.bottom], kopf: K.bottom, w: innerWidth, h: innerHeight }; });
+for (const [name, groesse, rand, breit, hoch] of [['iPad quer', [1366, 1024], IPAD, .78, .8], ['iPad 11 quer', [1180, 820], IPAD, .7, .78], ['iPad hoch', [1024, 1366], IPAD, .78, .8], ['iPhone', [393, 852], IPHONE, .8, .6]]) test(`Gehirn-Vollbild (${name}): füllt den ganzen Bildschirm, mittig, Legende am unteren Rand`, async () => {
+  const p = await mitNetz({ groesse, rand, ...LEICHT }); await ruhe(p); await p.locator('.neuheit').first().waitFor(); await ruhe(p);
+  await p.evaluate(() => { document.documentElement.style.setProperty('--tasten', '342px'); document.querySelector('#zentrale .oeffnen').click(); });   // auch wenn noch Platz für eine Tastatur gemerkt ist
+  const pruefe = async was => {
+    const m = await huelle(p), t = was + ' ' + JSON.stringify(m); assert.deepEqual(m.feld, [0, 0, m.w, m.h], 'ganzer Bildschirm ' + t);
+    assert.ok(m.l > 0 && m.r < m.w && m.o >= m.kopf - 4 && m.u <= m.legende[0] + 4, 'ganz zu sehen ' + t);
+    assert.ok((m.r - m.l) / m.w > breit && (m.u - m.o) / m.h > hoch, 'groß genug ' + t);
+    assert.ok(Math.abs((m.l + m.r) / 2 - m.w / 2) < m.w * .03 && Math.abs((m.o + m.u) / 2 - m.h / 2) < m.h * .06, 'mittig ' + t); assert.ok(m.h - m.legende[1] < 40 && m.legende[1] <= m.h - Math.min(8, rand.bottom), 'Legende unten ' + t);
+  };
+  await steht(p);
+  for (let i = 0; i < 3; i++) { await p.clock.runFor(1700); await pruefe('Bild ' + i); }
+  if (groesse[0] > 700) { await p.setViewportSize({ width: groesse[1], height: groesse[0] }); await p.waitForTimeout(150); await p.clock.runFor(4000); await steht(p); const m = await huelle(p), t = 'gedreht ' + JSON.stringify(m); assert.deepEqual(m.feld, [0, 0, m.w, m.h], t); assert.ok(m.l > 0 && m.r < m.w && m.u <= m.legende[0] + 4 && (m.r - m.l) / m.w > .68 && (m.u - m.o) / m.h > .74, t); }
+  return p;
+});
+test('Gehirn wächst: neue Notiz erscheint mit Animation, alle anderen bleiben, Dateien sind auch Punkte', async () => {
+  const g = new FalschesGitHub({ ...notizen(), 'auftraege/entwurf.png': 'x', 'dashboard-daten/gym.json': '{}' }, { commits: COMMITS }), p = await mitNetz({ github: g, ...LEICHT }); await ruhe(p); await p.locator('.neuheit').first().waitFor(); await ruhe(p); await p.clock.runFor(4000);
+  const platz = () => p.evaluate(() => JSON.parse(localStorage.getItem('sz.geraet.gehirn'))), vor = await platz(), n = Object.keys(vor.platz).length;
+  assert.equal(n, Object.keys(g.dateien).filter(f => !/^dashboard-daten\/.*json$/.test(f)).length, 'jede Datei ein Punkt'); assert.ok(vor.platz['auftraege/entwurf.png'] >= 0); assert.equal((await punkte(p, '.netz')).length, n);
+  g.dateien['projekte/ganz-neu.md'] = '# Neu\n[[start]]';
+  await p.evaluate(async () => { await (await import('./js/kacheln/zentrale.js')).lade(); }); await p.clock.runFor(150);   // ein, zwei Bilder, noch vor dem Wachsen
+  const nach = await platz(); assert.deepEqual(nach.neu.includes('projekte/ganz-neu.md'), true); for (const k in vor.platz) assert.equal(nach.platz[k], vor.platz[k]);
+  const i = await p.evaluate(async () => (await import('./js/netz.js')).gemerktesNetz().then(n => n.punkte.findIndex(q => q.pfad === 'projekte/ganz-neu.md'))), r = async f => (await punkte(p, f))[i][2];
+  assert.ok(await r('.netz') < .05, 'fängt bei null an'); await p.clock.runFor(1600); assert.ok(await r('.netz') > .5, 'ist gewachsen');
+  await p.locator('#zentrale .oeffnen').tap(); await p.clock.runFor(200); assert.ok(await r('.netzgross') < 1, 'im Vollbild auch'); await p.clock.runFor(3500); assert.ok(await r('.netzgross') > 4); assert.deepEqual((await platz()).neu, []);
+  // Zweites Öffnen: nichts wächst noch einmal
+  await p.locator('.blatt [data-zu]').tap(); await p.clock.runFor(500); await p.locator('#zentrale .oeffnen').tap(); await p.clock.runFor(200); assert.ok(await r('.netzgross') > 4);
   return p;
 });
 test('Projekte: Name öffnet die App, ohne App den Auftrag, „…“ zeigt Auftrag und Repo', async () => {
@@ -598,6 +628,8 @@ test('Projekte: Name öffnet die App, ohne App den Auftrag, „…“ zeigt Auft
 /** Bildschirmstelle des vordersten großen Punkts, Zustand des Netzes */
 const punktIm = (p, feld = '.netzgross') => p.evaluate(feld => { const c = document.querySelector(feld + ' canvas'), r = c.getBoundingClientRect(); const q = [...c.punkte].sort((a, b) => (b[2] ?? 0) - (a[2] ?? 0))[0]; return [r.left + q[0], r.top + q[1]]; }, feld);
 const punkte = (p, feld) => p.evaluate(feld => document.querySelector(feld + ' canvas').punkte.map(q => q.slice(0, 3)), feld);
+/** Für Tests, die nur Lage und Größe prüfen: Die Grafik malt nichts und es gibt 17 Bilder pro Sekunde. In Software dauert ein großes Bild sonst zu lange. */
+const LEICHT = { vorher: p => p.addInitScript(() => { for (const n of ['drawArrays', 'drawElements']) WebGLRenderingContext.prototype[n] = () => {}; window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 58); window.cancelAnimationFrame = clearTimeout; }) };
 const mitNetz = (o = {}) => oeffne({ touch: true, rand: IPAD, github: new FalschesGitHub(notizen(), { commits: COMMITS }), token: 'github_pat_test', ...o });
 /** Leuchtet wirklich etwas auf dem Bild? Zählt helle lila Bildpunkte in einem Bildschirmfoto. */
 const leuchtet = async (p, sel) => { const url = 'data:image/png;base64,' + (await p.locator(sel).screenshot()).toString('base64'); return p.evaluate(async url => { const i = new Image(); i.src = url; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }), x = c.getContext('2d'); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let j = 0; j < d.length; j += 4) if (d[j + 2] > 150 && d[j + 2] > d[j + 1] + 25) n++; return n; }, url); };
@@ -658,7 +690,7 @@ test('Bösartige Inhalte werden nur als Text gezeigt', async () => {
 const steht = p => p.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity));
 // Zügige Bewegung: Die Uhr der Seite steht so lange, sonst wird auf einem langsamen Rechner ein langes Drücken daraus
 const zuegig = async (p, tu) => {
-  await p.clock.pauseAt(await p.evaluate(() => Date.now()) + 100);
+  await p.clock.pauseAt(await p.evaluate(() => Date.now()) + 400);
   await tu();
   await p.clock.resume();
 };
@@ -870,6 +902,7 @@ for (const [name, groesse, rand] of [['iPad quer', [1366, 1024], IPAD], ['iPad 1
     const g = new FalschesGitHub(notizen(), { commits: COMMITS });
     const p = await oeffne({ touch: true, groesse, rand, github: g, token: 'github_pat_test' }), f = await finger(p), hoch = groesse[0] < 700;
     for (let i = 0; i < 4; i++) { await p.clock.runFor(700); await p.waitForTimeout(60); }
+    await p.locator('.netzbild').waitFor(); await p.clock.runFor(200);
     const vorher = await p.evaluate(() => ({ ...localStorage }));
     // Lage relativ zum Inhalt: rollen darf auf dem iPhone nur der Inhalt als Ganzes
     const lage = sel => p.evaluate(sel => { const q = document.querySelector(sel).getBoundingClientRect(), k = document.querySelector(sel).closest('.karte')?.getBoundingClientRect() ?? { left: 0, top: 0 }, a = document.querySelector('#app'), r = document.querySelector('#raster'); return [q.left - k.left, q.top - k.top, q.width, q.height, k.left, scrollX, scrollY, a.scrollLeft, a.scrollTop, r.scrollLeft].map(Math.round); }, sel);
@@ -1338,7 +1371,7 @@ test('Kopf: Gruß und Datum liegen unter dem Schleier von iOS 26, Überschriften
 });
 test('Gehirn in der Kachel füllt das Feld und bleibt ganz drin', async () => {
   for (const groesse of [[1366, 1024], [1180, 820], [393, 852]]) {
-    const p = await oeffne({ groesse, touch: true, github: new FalschesGitHub(notizen(), { commits: COMMITS }), token: 'github_pat_test' });
+    const p = await oeffne({ groesse, touch: true, github: new FalschesGitHub(notizen(), { commits: COMMITS }), token: 'github_pat_test', ...LEICHT });
     await p.locator('#zentrale .neuheit').first().waitFor(); await p.locator('#zentrale').scrollIntoViewIfNeeded();
     for (let i = 0; i < 6; i++) {
       await p.clock.runFor(900); await p.waitForTimeout(60);

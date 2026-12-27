@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 11, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 12, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -112,7 +112,15 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
-- **Neu in Version 11 – Energie aus Athlytic:**
+- **Neu in Version 12 – das Gehirn wächst mit der Zentrale:**
+  - **Keine Deko-Punkte mehr:** Das Gehirn ist eine feine leuchtende Hülle mit Umriss, Windungen und Kleinhirn. Jeder Punkt darin ist eine echte Datei der Zentrale, in der Farbe ihres Bereichs und antippbar. Nur die Speicherdateien dieser App (`dashboard-daten/*.json`) fehlen.
+  - **Linien** kommen nur aus echten `[[Links]]`. Nur genannte Dateinamen verbinden nicht mehr.
+  - **Wachsen:** Jede Notiz behält ihren Platz, eine neue bekommt den nächsten freien in ihrer Region und erscheint mit einer kleinen Animation. So füllt sich das Gehirn gleichmäßig.
+  - **Zuletzt bearbeitet:** weiter mit Namensschild, Ring, Kamerafahrt und Lichtimpuls.
+  - **Vollbild:** Das Gehirn füllt den ganzen Bildschirm und liegt in der Mitte, die Legende steht klein am unteren Rand. Hochkant (iPad und iPhone) schaut man von oben auf beide Hälften, sonst bliebe dort viel leer.
+  - **Leerer Balken unten:** Vermutlich hielt das Fenster nach dem Drehen des iPads Platz für eine Tastatur frei, die gar nicht da war. Das passiert jetzt in keinem Fenster mehr.
+  - **Start:** Die Form wird in kleinen Häppchen gerechnet, die App hängt dabei nicht mehr.
+- **Version 11 – Energie aus Athlytic** (geklärt: Athlytic liefert keine Kalorien, es bleibt Apple Health)**:**
   - Die Kachel nimmt die Kalorien vom Tag aus dem Athlytic-Export. Apple Health („Aktive Energie“) springt nur ein, wenn Athlytic keine liefert.
   - Gegessene Kalorien, Grundumsatz allein, Ziele und einzelne Trainings zählen nicht. Kilojoule werden umgerechnet.
   - „Erkannte Felder“ zeigt das benutzte Feld. Liefert Athlytic gesamt und aktiv, lässt sich dort umschalten (Standard: gesamt).
@@ -178,19 +186,16 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 
 ## Als Erstes testen (auf dem echten iPad)
-App einmal ganz schließen und neu öffnen. Unten muss „Version 11“ stehen.
+App einmal ganz schließen und neu öffnen. Unten muss „Version 12“ stehen.
 
-**Neu in Version 11**
-1. Kurzbefehl „Gesundheit“ einmal starten, abgleichen, „Erkannte Felder“ öffnen. Steht bei Energie ein Feld aus Athlytic, und stimmt die Zahl?
-
-**Aus Version 10**
-1. Kurzbefehl „Gesundheit“ auf dem iPhone einmal starten, dann im Dashboard abgleichen. Zeigt Schlaf dieselbe Zahl wie Athlytic?
-2. „Erkannte Felder“ öffnen. Steht bei Erholung, Schlaf und Belastung ein Feldname? Wenn nicht oder wenn eine Zahl nicht stimmt: „Feldnamen kopieren“ und an Claude schicken.
+**Neu in Version 12**
+1. „Netz öffnen“ auf dem iPad quer, hoch und auf dem iPhone. Füllt das Gehirn den ganzen Bildschirm, ohne Balken unten? Dreh das iPad auch, während es offen ist.
+2. Läuft es flüssig: drehen, zoomen, einen Punkt antippen?
+3. In der Zentrale eine neue Notiz anlegen lassen, dann abgleichen. Erscheint der neue Punkt mit einer kleinen Welle?
 
 **Neu in Version 9**
 1. **Rollen in der Kachel:** in einer vollen Liste (To-dos, Projekte) mit dem Finger hoch und runter. Läuft es weich, und bleibt die Seite dahinter stehen?
 2. **Wischen darin:** in derselben Liste einen Eintrag nach links wischen. Kommt „Löschen“, ohne dass die Liste mitrollt?
-3. **Gehirn groß:** drehen und zoomen. Das kann ich hier nicht wie auf dem iPad messen.
 
 **Aus Version 7 und 8**
 1. **Gesundheit:** Kurzbefehl nach der Anleitung oben bauen. Kommt „✓ Verschlüsselt angekommen“?
@@ -198,8 +203,7 @@ App einmal ganz schließen und neu öffnen. Unten muss „Version 11“ stehen.
 3. **Löschen:** Eintrag langsam nach links wischen. Bleiben die Buchstaben scharf?
 4. **Tastatur:** neues To-do direkt in der Liste schreiben. Bleibt die Zeile über der Tastatur sichtbar?
 5. **Hausaufgaben:** Mikro halten und alle Hausaufgaben in einem Satz sagen. Stimmen Fach und Frist?
-6. **Gehirn:** Läuft es flüssig, klein und groß? Mit dem Finger drehen, zoomen, eine Notiz antippen.
-7. **Limits:** nach dem Einrichten eine Claude-Code-Sitzung starten. Wird der Punkt nach etwa einer Minute grün?
+6. **Limits:** nach dem Einrichten eine Claude-Code-Sitzung starten. Wird der Punkt nach etwa einer Minute grün?
 
 **Weiterhin**
 1. **iPad:** über die Wetter-Figur, das Körpermodell und den Rand wischen. Es darf sich nichts bewegen.
@@ -214,7 +218,7 @@ App einmal ganz schließen und neu öffnen. Unten muss „Version 11“ stehen.
 ## Fehlt / noch nicht sicher
 - **Nur im Emulator getestet** (Chromium, alle Größen, Finger und Stift nachgestellt). Safari auf dem echten iPad und iPhone noch nicht. Der Gummiband-Effekt selbst lässt sich in Chromium nicht nachstellen, geprüft ist nur, dass sich beim Wischen nichts bewegt.
 - **iPad-Höhe:** Die zu kurze Fensterhöhe ist nachgestellt und behoben. Ob es auf dem echten Gerät genau diese Ursache ist, zeigt erst Test 1.
-- **Gehirn:** Die Bedienung ist im Emulator geprüft, unser Rechenanteil liegt bei unter 1 ms je Bild. Wie flüssig es auf iPhone und iPad läuft, zeigt erst das Gerät.
+- **Gehirn:** Mit vierfach gebremster CPU braucht die App rund 2 ms Rechenzeit je Bild (95 % unter 5 ms), mit sechsfach gebremster und 200 Notizen rund 3 ms (95 % unter 9 ms). Für 60 Bilder pro Sekunde sind 16 ms erlaubt. Die Grafikkarte lässt sich hier nicht messen, das zeigt erst das Gerät.
 - **Schultage:** Ist die Tagesvorlage „Schultag“ leer, kennt das Dashboard deine Schulzeit nicht und verteilt dort erst ab 17:30.
 - **Termine ohne Uhrzeit** sperren beim Verteilen den ganzen Tag, Termine ohne Ende zählen 1 Stunde.
 - **Verpasste Blöcke** kommen erst nach einem Abgleich zurück in den Pool, falls sie auf dem anderen Gerät schon abgehakt sind.
@@ -227,7 +231,6 @@ App einmal ganz schließen und neu öffnen. Unten muss „Version 11“ stehen.
 - **Limits automatisch:** Von Hand ausgelöst hat der Hook aus einer Cloud-Sitzung echte Werte eingetragen. Ob das Setup-Skript ihn in neuen Cloud-Sitzungen von allein startet, zeigt die nächste Sitzung. Auf dem Surface ist er noch nicht eingerichtet. In der Cloud kostet eine Abfrage gut 1000 Tokens des kleinsten Modells, höchstens alle 10 Minuten.
 - **Limits ohne Claude Code:** Nutzt du nur den normalen Claude-Chat, erfährt das Dashboard davon nichts. Der Ring wird dann blasser.
 - **Hausaufgaben:** Fächer erkennt die App an einer festen Liste und an Fächern, die schon eingetragen sind.
-- **Energie aus Athlytic:** Athlytic beschreibt seinen Export mit Erholung, Belastung, Trainingslast, Schlaf und Trainings. Kalorien vom Tag stehen dort nicht. Vielleicht fehlen sie also im Export, dann bleibt Apple Health. Ob die Startseite von Athlytic gesamt oder aktiv zeigt, ist nirgends beschrieben.
 - **Gesundheits-Kurzbefehl:** Verschlüsseln, Hochladen und Anzeigen sind im Emulator durchgetestet. Die Aktionen auf dem iPhone selbst konnte ich nicht ausprobieren, ihre deutschen Namen können leicht abweichen. Den Aufbau des Athlytic-Exports kenne ich nicht aus erster Hand, die App erkennt die Felder am Namen. Getestet mit 14 erfundenen Bauarten.
 
 ## Als Nächstes

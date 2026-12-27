@@ -132,25 +132,39 @@ test('Tagesvorlage: Ferien, Schultag, Wochenende, einzelne Tage', async () => {
   assert.deepEqual(an('2027-03-13', { vorlagen: { ...e.vorlagen, wochenende: { bloecke: [b('W')] } } }), ['W']);
   for (const kaputt of [undefined, null, [], 'x', { schultag: [] }, { schultag: { bloecke: 'x' } }]) assert.deepEqual(an('2027-03-10', { vorlagen: kaputt }), []);
 });
-test('Gehirn: Form, Bereiche und Plätze der Notizen, immer gleich', async () => {
-  const { gehirn, setzeEin, faerbe, bereich, BEREICHE, GLUT } = await import('../js/gehirn.js'), G = gehirn();
-  assert.ok(G.anzahl > 30000 && G.ort.every(Number.isFinite) && G.normale.every(Number.isFinite));
-  const teil = n => { const l = []; G.teil.forEach((t, i) => t === n && l.push([0, 1, 2].map(m => G.ort[i * 3 + m]))); return l; }, spanne = (l, m) => [Math.min(...l.map(p => p[m])), Math.max(...l.map(p => p[m]))];
+test('Gehirn: Hülle aus zwei Hälften, Kleinhirn und Hirnstamm, nur Linien, keine Deko-Punkte', async () => {
+  const { gehirn, bereich } = await import('../js/gehirn.js'), G = gehirn();
+  assert.ok(G.anzahl < 65536 && [G.ort, G.normale, G.sicht, G.falten.a, G.falten.b, G.falten.n, G.falten.e].every(l => l.every(Number.isFinite)) && G.ecken.every(i => i < G.anzahl));
+  const teil = n => { const l = []; G.teil.forEach((t, i) => t === n && G.sicht[i] && l.push([0, 1, 2].map(m => G.ort[i * 3 + m]))); return l; }, spanne = (l, m) => [Math.min(...l.map(p => p[m])), Math.max(...l.map(p => p[m]))];
   const hirn = teil('hirn'), klein = teil('klein'), stamm = teil('stamm');
-  assert.ok(Math.abs(hirn.filter(p => p[2] > 0).length / hirn.length - .5) < .03, 'zwei gleich große Hälften'); assert.ok(hirn.every(p => Math.abs(p[2]) > .002), 'Spalt dazwischen');
+  assert.equal(hirn.filter(p => p[2] > 0).length * 2, hirn.length, 'zwei gleich große Hälften'); assert.ok(hirn.every(p => Math.abs(p[2]) > .002), 'Spalt dazwischen');
   assert.ok(spanne(klein, 1)[1] < 0 && spanne(klein, 0)[0] > .2, 'Kleinhirn hinten unten'); assert.ok(spanne(stamm, 1)[0] < spanne(klein, 1)[0], 'Hirnstamm reicht am tiefsten');
+  assert.ok(G.linien.every(([a, b]) => Math.hypot(...a.map((v, i) => v - b[i])) < .15), 'Linien laufen auf der Hülle, keine Querstriche'); assert.ok(['hirn', 'schlaefe', 'klein'].every(n => G.bahnen.filter(x => x === n).length > 300));
   assert.deepEqual(['archiv/chats/schule.md', 'schule.md', 'projekte/x.md', 'auftraege/y.md', 'prompts.md', 'gym-plan.md', 'profil.md', 'README.md'].map(bereich), ['archiv', 'schule', 'projekte', 'projekte', 'ideen', 'gym', 'ich', 'ich']);
-  const netz = () => baueNetz(Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`${['projekte/', 'archiv/', 'gym-', '', 'ideen-'][i % 5]}n${i}.md`, '']))), aktuell = [{ pfad: 'projekte/n0.md' }, { pfad: 'projekte/n5.md' }, { pfad: 'gym-n2.md' }];
-  const a = setzeEin(netz(), aktuell).punkte, b = setzeEin(netz(), aktuell).punkte;
-  assert.deepEqual(a.map(p => p.r), b.map(p => p.r)); assert.ok(a.every(p => p.r.every(v => Math.abs(v) < 1) && p.farbe === BEREICHE[p.bereich].farbe));
-  const [x, y] = [a.find(p => p.aktuell === 0), a.find(p => p.aktuell === 1)]; assert.ok(Math.hypot(x.r[0] - y.r[0], x.r[1] - y.r[1]) > .2, 'aktuelle Notizen kleben nicht aufeinander');
-  const rot = f => { let n = 0; for (let i = 0; i < G.anzahl; i++) if (f[i * 4] > f[i * 4 + 2] * 1.5) n++; return n; }; assert.ok(rot(faerbe([{ r: x.r, farbe: GLUT[0], kraft: 1, weit: .3 }])) > rot(faerbe([])) + 500, 'Region glüht');
+});
+test('Gehirn wächst: jede Notiz in ihrer Region, feste Plätze, neue auf den nächsten freien', async () => {
+  const { setzeEin, plaetze, verteile, BEREICHE, gehirn, bereich } = await import('../js/gehirn.js'), ab = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), G = gehirn();
+  const pfade = Array.from({ length: 60 }, (_, i) => `${['projekte/', 'archiv/', 'gym-', '', 'ideen-', 'schule-'][i % 6]}n${i}.md`), netz = l => baueNetz(Object.fromEntries(l.map(p => [p, '']))), aktuell = [{ pfad: 'projekte/n0.md' }, { pfad: 'gym-n2.md' }];
+  const a = verteile(pfade), n1 = setzeEin(netz(pfade), aktuell, a.platz).punkte;
+  assert.equal(a.neu.length, 60); assert.deepEqual(n1.map(p => p.r), setzeEin(netz(pfade), aktuell, verteile(pfade).platz).punkte.map(p => p.r), 'immer gleich');
+  assert.ok(n1.every(p => p.farbe === BEREICHE[p.bereich].farbe)); assert.deepEqual(aktuell.map(x => n1.find(p => p.pfad === x.pfad).aktuell), [0, 1]);
+  // Kommt etwas dazu oder fällt etwas weg, bleibt alles andere stehen
+  const mehr = [...pfade.slice(1), 'archiv/aa.md', 'projekte/aa.md'], b = verteile(mehr, a.platz), n2 = setzeEin(netz(mehr), aktuell, b.platz).punkte;
+  assert.deepEqual(b.neu, ['archiv/aa.md', 'projekte/aa.md']); assert.equal(b.platz['projekte/aa.md'], a.platz['projekte/n0.md'], 'freier Platz wird wieder benutzt');
+  for (const p of n2) if (!b.neu.includes(p.pfad)) assert.deepEqual(p.r, n1.find(q => q.pfad === p.pfad).r);
+  for (const kaputt of [{ x: 1, 'schule-n5.md': -3, 'schule-n11.md': 'a' }, { 'schule-n5.md': 2, 'schule-n11.md': 2 }]) { const l = Object.entries(verteile(pfade, kaputt).platz).map(([p, n]) => bereich(p) + n); assert.equal(new Set(l).size, 60, 'nie zwei auf einem Platz'); }
+  // Alle Plätze liegen im Gehirn, die ersten weit auseinander
+  for (const [k, l] of Object.entries(plaetze())) {
+    assert.ok(l.length >= 100, k); assert.ok(l.every(r => { let d = 9; for (let i = 0; i < G.anzahl; i += 3) d = Math.min(d, ab(r, [G.ort[i * 3], G.ort[i * 3 + 1], G.ort[i * 3 + 2]])); return d < .5; }), k + ' schwebt nicht draußen');
+    assert.ok(Math.min(...l.slice(0, 10).flatMap((p, i) => l.slice(0, i).map(q => ab(p, q)))) > .09, k + ': die ersten zehn kleben nicht aufeinander');
+  }
+  const viele = Array.from({ length: 400 }, (_, i) => `archiv/n${i}.md`); assert.equal(new Set(setzeEin(netz(viele)).punkte.map(p => p.r.join())).size, 400, 'auch mehr Notizen als Plätze');
 });
 test('Netz', { skip: !baueNetz && 'braucht Browser' }, () => {
   const n = ordne(baueNetz({ 'a.md': '[[b]] [[c|x]] [[fehlt]]', 'o/b.md': '[[a#x]]', 'c.md': '[[a]]', 'd.md': '[[A]]' }));
   assert.equal(n.kanten.length, 3);
-  const m = baueNetz({ 'README.md': 'siehe `archiv/INDEX.md`', 'archiv/INDEX.md': 'chats/2027-01-01_Test_0123abcd.md und README.md', 'archiv/chats/2027-01-01_Test_0123abcd.md': '' });
-  assert.deepEqual([m.punkte.map(p => p.name), m.kanten.length], [['Zentrale', 'archiv', 'Test'], 2]);
+  const m = baueNetz({ 'README.md': 'siehe `archiv/INDEX.md` und [[bild.png]]', 'archiv/INDEX.md': 'chats/2027-01-01_Test_0123abcd.md und README.md', 'archiv/chats/2027-01-01_Test_0123abcd.md': '', 'bild.png': '' });
+  assert.deepEqual([m.punkte.map(p => p.name), m.kanten], [['Zentrale', 'archiv', 'Test', 'bild.png'], [[0, 3]]], 'nur echte [[Links]], genannte Dateinamen zählen nicht');
   assert.ok(n.punkte.every(p => p.x >= 0 && p.x <= 1 && Number.isFinite(p.y)));
 });
 
