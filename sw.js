@@ -1,5 +1,5 @@
 // Service Worker: App startet offline. Version immer zusammen mit js/version.js hochzählen.
-const VERSION = 10;
+const VERSION = 11;
 const CACHE = `steuerzentrale-v${VERSION}`;
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'fonts/inter.woff2',

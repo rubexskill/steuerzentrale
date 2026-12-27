@@ -1,10 +1,10 @@
 // Einrichten: Gesundheits-Passwort und Kurzbefehl
 import { html, $, PFEIL } from './hilfe.js';
-import { geraet } from './speicher.js';
+import { geraet, hole, setze } from './speicher.js';
 import { schluessel } from './github.js';
 import { gleicheAlles, pruefeTresor, fehlerText } from './sync.js';
 import { tresor, leiteAb } from './tresor.js';
-import { kurzbefehlAdresse, vergissGesundheit, aktuell, beiGesundheit, felder } from './gesundheit.js';
+import { kurzbefehlAdresse, vergissGesundheit, aktuell, beiGesundheit, felder, energieArt, neuZeigen } from './gesundheit.js';
 import { wannWar, uhr } from './zeit.js';
 import { aktionen } from './akt.js';
 import { blatt, meldung } from './blatt.js';
@@ -72,12 +72,12 @@ aktionen.gesundheit = () => {
 const umbruch = n => n.split('.').map((s, i) => html`${i ? html`.<wbr>` : ''}${s}`);
 /** Welche Felder aus dem Export benutzt werden: [Name, Feld oder '', Erklärung] */
 function zuordnung(f) {
-  const g = f.genutzt ?? {};
+  const g = f.genutzt ?? {}, aktiv = g.energieAktiv && (energieArt() === 'aktiv' || !g.energieGesamt);
   return [
     ['Erholung', g.erholung, 'Kein Feld gefunden, wird geschätzt'],
     ['Schlaf', g.schlaf, g.schlafMin ? `Kein eigener Wert gefunden, aus der Dauer gerechnet: ${g.schlafMin}` : 'Kein Feld gefunden'],
     ['Belastung', g.belastung, 'Kein Feld gefunden, wird geschätzt'],
-    ['Energie', '', 'Nicht aus Athlytic, sondern „Aktive Energie“ aus Apple Health'],
+    [aktiv ? 'Energie (aktiv)' : g.energieGesamt ? 'Energie (gesamt)' : 'Energie', aktiv ? g.energieAktiv : g.energieGesamt, 'Athlytic liefert keine Kalorien, deshalb „Aktive Energie“ aus Apple Health'],
   ];
 }
 const alsText = f => `Erkannte Felder (nur Namen, keine Werte)\n${zuordnung(f).map(([n, feld, sonst]) => `${n}: ${feld || sonst}`).join('\n')}\n\nAlle Felder:\n${f.namen.join('\n')}`;
@@ -92,11 +92,15 @@ aktionen.felder = () => {
       const z = new Date(f.stand);
       return html`<p class="hinweis">Nur die Namen aus dem Athlytic-Export, keine Werte. Stand: ${wannWar(z)}, ${uhr(z)}</p>
         <h3>Benutzt für</h3><div class="gruppe">${zuordnung(f).map(([n, feld, sonst]) => html`<div class="gzl"><span class="links">${n}<small class="${feld ? 'feldname' : ''}">${feld ? umbruch(feld) : sonst}</small></span></div>`)}</div>
+        ${f.genutzt?.energieGesamt && f.genutzt?.energieAktiv ? html`<h3>Energie in der Kachel</h3><div class="auswahl">${[['gesamt', 'Gesamt'], ['aktiv', 'Aktiv']].map(([k, t]) => html`<button type="button" data-energie="${k}" aria-pressed="${String(energieArt() === k)}">${t}</button>`)}</div>
+        <p class="hinweis">Athlytic liefert beides. Nimm das, was zur Zahl in Athlytic passt.</p>` : ''}
         <button class="knopf blau" data-kopieren style="flex:none">Feldnamen kopieren</button>
         <h3>Alle Felder (${f.namen.length})</h3><div class="gruppe feldliste">${f.namen.map(n => html`<p class="feldname">${umbruch(n)}</p>`)}</div>`;
     },
   });
   felderOffen.el.addEventListener('click', async e => {
+    const art = e.target.closest('[data-energie]')?.dataset.energie;
+    if (art) { setze('einstellungen', 'anzeige', { ...hole('einstellungen').anzeige, energie: art }); neuZeigen(); return; }
     if (!e.target.closest('[data-kopieren]')) return;
     try { await navigator.clipboard.writeText(alsText(felder())); meldung('Kopiert. Nur Namen, keine Werte.'); }
     catch { meldung('Kopieren ging nicht. Tipp noch einmal.'); }

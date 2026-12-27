@@ -366,15 +366,18 @@ test('Gesundheit: Passwort, Kurzbefehl verschlüsselt, Kachel zeigt an, zweites 
 for (const [name, groesse, rand] of [['iPad 13', [1366, 1024], IPAD], ['iPad 11', [1180, 820], IPAD], ['iPhone', [393, 852], IPHONE]]) {
   test(`Gesundheit (${name}): Erholung noch nicht berechnet, Schlaf aus Athlytic, Erkannte Felder`, async () => {
     const namen = ['days.date', 'days.recovery.score', 'days.sleep.score', 'days.sleep.durationMinutes', 'days.exertion.score', 'days.sleep.einSehrLangerErfundenerFeldnameFuerDenUmbruch'];
-    const g = { tage: { '2027-03-09': { erholung: 81, belastung: 6 }, [HEUTE]: { erholung: 0, schlaf: 77, schlafMin: 500, belastung: 1.4, energie: 300, schritte: 2100, stand: ZEIT } }, felder: { stand: ZEIT, namen, genutzt: { erholung: 'days.recovery.score', schlaf: 'days.sleep.score', schlafMin: 'days.sleep.durationMinutes' } } };
+    const g = { tage: { '2027-03-09': { erholung: 81, belastung: 6 }, [HEUTE]: { erholung: 0, schlaf: 77, schlafMin: 500, belastung: 1.4, energie: 300, energieGesamt: 2310, energieAktiv: 640, schritte: 2100, stand: ZEIT } }, felder: { stand: ZEIT, namen, genutzt: { erholung: 'days.recovery.score', schlaf: 'days.sleep.score', schlafMin: 'days.sleep.durationMinutes', energieGesamt: 'days.energy.totalCalories', energieAktiv: 'days.energy.activeCalories' } } };
     const p = await oeffne({ groesse, rand, touch: true, token: 'github_pat_test', github: new FalschesGitHub({}), vorher: p => p.addInitScript(g => { localStorage.setItem('sz.geraet.gesundheit', JSON.stringify(g)); localStorage.setItem('sz.geraet.tresor', JSON.stringify({ gym: 'x', gesundheit: 'x' })); }, g) });
-    assert.match(await p.locator('#gym .werte').textContent(), /ERHOLUNG\s*0%noch nicht berechnet.*SCHLAF\s*77%8 h 20 min.*1,4\/10/s);
+    assert.match(await p.locator('#gym .werte').textContent(), /ERHOLUNG\s*0%noch nicht berechnet.*SCHLAF\s*77%8 h 20 min.*1,4\/10.*ENERGIE\s*2310/s);
     assert.deepEqual(await p.locator('#gym .wert').evaluateAll(l => l.filter(w => [...w.children].some(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().bottom > w.getBoundingClientRect().bottom - 2)).map(w => w.textContent)), []);
     await p.locator('#gym .titel').tap(); await p.clock.runFor(500); await steht(p);
     await p.locator('.blatt [data-akt=gesundheit]').tap(); await p.clock.runFor(500); await steht(p);
     await p.locator('.blatt [data-akt=felder]').tap(); await p.clock.runFor(500); await steht(p);
     const b = p.locator('.blatt').last(), text = await b.textContent();
-    assert.match(text, /Erholungdays\.recovery\.scoreSchlafdays\.sleep\.scoreBelastungKein Feld gefunden, wird geschätztEnergieNicht aus Athlytic/);
+    assert.match(text, /Erholungdays\.recovery\.scoreSchlafdays\.sleep\.scoreBelastungKein Feld gefunden, wird geschätztEnergie \(gesamt\)days\.energy\.totalCalories\s*Energie in der Kachel/);
+    await b.locator('[data-energie=aktiv]').tap(); await p.clock.runFor(300);
+    assert.match(await b.textContent(), /Energie \(aktiv\)days\.energy\.activeCalories/); assert.equal(await b.locator('[data-energie=aktiv]').getAttribute('aria-pressed'), 'true');
+    assert.match(await p.locator('#gym .werte').textContent(), /ENERGIE\s*640/);
     assert.equal(await b.locator('.feldliste p').count(), namen.length);
     assert.equal(await b.evaluate(e => { const i = e.querySelector('.blattinhalt'); return i.scrollWidth - i.clientWidth; }), 0);
     await p.evaluate(() => { navigator.clipboard.writeText = async t => { window.kopiert = t; }; });

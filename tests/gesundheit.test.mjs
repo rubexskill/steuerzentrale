@@ -7,7 +7,7 @@ process.env.TZ = 'Europe/Berlin';
 await import('../js/kurzbefehl.js');
 const K = globalThis.Kurzbefehl;
 const T = await import('../js/tresor.js');
-const { belastungVon, erholungVon, aktuell, trainingsAus, schlafProzent } = await import('../js/gesundheit.js');
+const { belastungVon, erholungVon, aktuell, trainingsAus, schlafProzent, energieVon } = await import('../js/gesundheit.js');
 const JETZT = new Date('2027-03-10T08:00:00+01:00'), HEUTE = '2027-03-10';
 
 test('Kurzbefehl und Dashboard verstehen sich gegenseitig, falsches Passwort fällt auf', async () => {
@@ -122,6 +122,39 @@ test('Erholung und Belastung: das passende Feld, nie ein alter Wert oder ein Tei
   assert.deepEqual(erholungVon({ [HEUTE]: { erholung: 0, schlafMin: 480 } }, HEUTE), { wert: 0, geschaetzt: false, offen: true });
   // Der letzte Lauf überschreibt einen früheren Wert vom selben Tag mit dem neuen
   const f = K.fuege({ tage: { [HEUTE]: { erholung: 0 } } }, { [HEUTE]: { erholung: 64 } }, JETZT); assert.equal(f.tage[HEUTE].erholung, 64);
+});
+test('Energie: Kalorien vom Tag aus Athlytic, gesamt und aktiv getrennt, Apple Health nur als Ersatz', () => {
+  const mit = (o, vorne = '') => K.lies(vorne + 'Athlytic: ' + (typeof o === 'string' ? o : JSON.stringify(o)), JETZT), T = mehr => ({ days: [{ date: HEUTE, ...mehr }] });
+  for (const [o, gesamt, aktiv, feld] of [
+    [T({ energy: 2310 }), 2310, undefined, 'days.energy'],
+    [T({ energyBurned: { value: 2310.4, unit: 'kcal' } }), 2310, undefined, 'days.energyBurned.value'],
+    [T({ caloriesBurned: '2,310 kcal', caloriesConsumed: 1900, netCalories: -410 }), 2310, undefined, 'days.caloriesBurned'],
+    [T({ energy: { activeCalories: 640, restingCalories: 1670, totalCalories: 2310, goalCalories: 900 } }), 2310, 640, 'days.energy.totalCalories'],
+    [T({ energy: { active_kcal: 640, burned: 2310, average: 2200, dietary: 1800 } }), 2310, 640, 'days.energy.burned'],
+    [T({ totalEnergyBurned: { value: 9665, unit: 'kJ' } }), 2310, undefined, 'days.totalEnergyBurned.value'],
+    [T({ exertion: { score: 5, activeEnergyKJ: 2677.8 } }), undefined, 640, 'days.exertion.activeEnergyKJ'],
+    [T({ activity: { totalCalories: 2310, activeCalories: 640, steps: 9000 } }), 2310, 640, 'days.activity.totalCalories'],
+    [`${HEUTE}\nEnergy Burned: 2,310 kcal\nActive Calories: 640`, 2310, 640, 'Energy Burned'],
+    [{ summary: { calories: 1999 }, days: [{ date: '2027-03-09', calories: 2500 }, { date: HEUTE, calories: 2310 }] }, 2310, undefined, 'days.calories'],
+  ]) {
+    const x = mit(o, 'Energie: 512 kcal\n'), t = x.tage[HEUTE];
+    assert.deepEqual([t.energieGesamt, t.energieAktiv, t.energie, energieVon(t, 'gesamt').wert, x.athlytic.genutzt.energieGesamt ?? x.athlytic.genutzt.energieAktiv], [gesamt, aktiv, 512, gesamt ?? aktiv, feld], JSON.stringify(o));
+    assert.equal(t.ruhepuls, undefined, 'Grundumsatz ist kein Ruhepuls');
+  }
+  // Nur Trainings, Gegessenes oder „unavailable“: Apple Health springt ein
+  for (const o of [T({ workouts: [{ type: 'Hockey', calories: 700, durationMinutes: 80 }], recovery: 60 }), T({ energyConsumed: 1800, restingEnergy: 1650, energyLevel: 70, sleep: { energy: 300 } }), T({ energy: 'unavailable', recovery: 60 }), T({ energy: null })]) {
+    const x = mit(o, 'Energie: 512 kcal\n'), t = x.tage[HEUTE];
+    assert.deepEqual(energieVon(t, 'gesamt'), { wert: 512, feld: 'energie', name: 'Aktive Energie (Apple Health)' }, JSON.stringify(o));
+    assert.equal(x.athlytic.genutzt.energieGesamt ?? x.athlytic.genutzt.energieAktiv, undefined); assert.match(K.bericht(x), /Aktive Energie \(Apple Health\): 512 kcal/);
+  }
+  const beide = { energieGesamt: 2310, energieAktiv: 640, energie: 512 };
+  assert.deepEqual([energieVon(beide, 'gesamt').wert, energieVon(beide, 'aktiv').wert, energieVon(beide).wert, energieVon({})], [2310, 640, 2310, null]);
+  assert.match(K.bericht(mit(T({ energy: { activeCalories: 640, totalCalories: 2310 } }))), /Energie \(Athlytic\): 2310 kcal gesamt, 640 kcal aktiv/);
+  // Verglichen wird nur mit derselben Art von Zahl
+  assert.equal(aktuell(HEUTE, { '2027-03-08': { energie: 500 }, '2027-03-09': { energieGesamt: 2500, energie: 600 }, [HEUTE]: beide }).energieZiel, 2500);
+  // Läuft der Kurzbefehl später ohne Athlytic, bleibt kein alter Morgenwert stehen
+  const f = K.fuege({ tage: { [HEUTE]: { energieGesamt: 900, erholung: 60 } } }, { [HEUTE]: { energie: 700 } }, JETZT).tage[HEUTE];
+  assert.deepEqual([energieVon(f).wert, f.erholung], [700, 60]);
 });
 test('Erkannte Felder: nur Namen, keine Werte, bleiben ohne neuen Export stehen', () => {
   const x = ausExport({ [HEUTE]: { sleep: { score: 77 }, '12345': { note: 'geheim' }, '0f8fad5b-d9cb-469f-a165-70867728950e': { art: 'Hockey' } }, workouts: [{ type: 'Hockey', durationMinutes: 80 }] });

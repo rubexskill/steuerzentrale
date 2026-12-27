@@ -182,6 +182,14 @@
       if (!p || typeof v === 'boolean') return;
       const n = zahl(v), wo = { d, fest, pfad }, ziel = /target|range|goal|optimal|ziel|need|recommend/.test(p);
       const rechnung = /baseline|average|avg|mean|trend|previous|yesterday|delta|change|zone|acute|chronic|rolling|typical|weekly|monthly/.test(p);
+      // Energie vom ganzen Tag. Gegessenes, Grundumsatz allein, einzelne Trainings und Stundenwerte zählen nicht.
+      if (/energ|calor|kalor|kcal|kilojoule|kj([^a-z]|$)/.test(p)) {
+        if (ziel || rechnung || /consum|intake|diet|eaten|food|nutri|meal|macro|protein|carb|fat|net|balance|deficit|surplus|resting|basal|bmr|ruhe|grundumsatz|workout|training|activities|sport|hourly|per_?hour|sample|interval|score|level|percent|status|battery|index|sleep|schlaf|load|heart|zone/.test(p) || /unit|einheit|date|count|time|label|text/.test(k) || leer) return;
+        const t = typeof v === 'string' && /^\D*\d{1,3}(,\d{3})+(?!\d)/.test(v) ? zahl(v.replace(/,/g, '')) : n;      // „2,345 kcal“ ist englisch
+        const kcal = t / (/kilojoule|kj([^a-z]|$)/.test(p) || /^kj|kilojoule/i.test(einheit) || (typeof v === 'string' && /kj/i.test(v)) ? 4.184 : 1);
+        if (kcal > 0 && kcal < 15000) fund(/active|aktiv(?!it)|move/.test(p) ? 'energieAktiv' : 'energieGesamt', wo, /total|gesamt|tdee/.test(p) ? 0 : 1, Math.round(kcal));
+        return;
+      }
       if (/hrv|variab/.test(p)) { if (!rechnung && n != null && !/score|percent/.test(k)) fund('hrv', wo, 0, Math.round(n)); return; }
       if (/rhr|resting|ruhepuls/.test(p)) { if (!rechnung && n != null && !/score|percent/.test(k)) fund('ruhepuls', wo, 0, Math.round(n)); return; }
       if (/load|heart|zone|debt/.test(p)) return;
@@ -289,7 +297,9 @@
   /** Neue Werte einsortieren. Was diesmal fehlt, bleibt stehen. Vom Export kommen nur Feldnamen dazu, für die Ansicht „Erkannte Felder“. */
   function fuege(alt, neu, jetzt = new Date(), a = null) {
     const tage = { ...(alt?.tage ?? {}) };
-    for (const [d, x] of Object.entries(neu)) tage[d] = { ...tage[d], ...x, stand: jetzt.toISOString() };
+    // Neuer Wert aus Apple Health, aber keiner aus Athlytic: Der von vorhin aus Athlytic ist dann veraltet
+    const ohneAlte = (alt, x) => { if (!alt || x.energie == null || x.energieGesamt != null || x.energieAktiv != null) return alt; const { energieGesamt, energieAktiv, ...rest } = alt; return rest; };
+    for (const [d, x] of Object.entries(neu)) tage[d] = { ...ohneAlte(tage[d], x), ...x, stand: jetzt.toISOString() };
     const felder = a?.felder?.length ? { stand: jetzt.toISOString(), namen: a.felder.slice(0, 300), genutzt: a.genutzt } : alt?.felder;
     return { tage: Object.fromEntries(Object.entries(tage).sort(([a], [b]) => a.localeCompare(b)).slice(-TAGE_BEHALTEN)), ...(felder && { felder }) };
   }
@@ -301,7 +311,8 @@
     if (x.erholung != null || a?.genutzt?.erholung) l.push(`Erholung: ${x.erholung ? x.erholung + ' %' : 'noch nicht berechnet'}`);
     if (x.belastung != null) l.push(`Belastung: ${String(x.belastung).replace('.', ',')}`);
     if (x.schritte != null) l.push(`Schritte: ${x.schritte}`);
-    if (x.energie != null) l.push(`Aktive Energie: ${x.energie} kcal`);
+    const kcal = [x.energieGesamt != null && `${x.energieGesamt} kcal${x.energieAktiv != null ? ' gesamt' : ''}`, x.energieAktiv != null && `${x.energieAktiv} kcal aktiv`].filter(Boolean);
+    if (kcal.length) l.push(`Energie (Athlytic): ${kcal.join(', ')}`); else if (x.energie != null) l.push(`Aktive Energie (Apple Health): ${x.energie} kcal`);
     if (x.trainingsMin != null) l.push(`Trainingsminuten: ${x.trainingsMin}`);
     if (a && !a.erkannt && !a.felder.length) l.push('Athlytic: kein Text angekommen. Füg nach der Athlytic-Aktion die Aktion „Text aus Eingabe abrufen“ ein.');
     else if (a) l.push(a.erkannt ? `Athlytic: ${a.erkannt} ${a.erkannt === 1 ? 'Tag' : 'Tage'} erkannt` : `Athlytic: nichts erkannt. Felder: ${a.felder.slice(0, 40).join(', ')}`);

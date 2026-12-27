@@ -1,5 +1,5 @@
 // Gesundheitswerte vom iPhone-Kurzbefehl: lesen (entschlüsselt nur auf dem Gerät), einordnen, Fehlendes schätzen.
-import { geraet } from './speicher.js';
+import { geraet, hole } from './speicher.js';
 import { schluessel, zentrale, zweig } from './github.js';
 import { tresor, entschluessle, istHuelle } from './tresor.js';
 import { tag, plusTage, tageBis } from './zeit.js';
@@ -7,6 +7,7 @@ import { klemme } from './hilfe.js';
 
 const hoerer = new Set();
 export const beiGesundheit = f => hoerer.add(f);
+export const neuZeigen = () => hoerer.forEach(f => f());
 let daten = geraet.hole('gesundheit', { tage: {} });
 export const tage = () => daten.tage ?? {};
 /** Feldnamen aus dem letzten Athlytic-Export, ohne Werte: { stand, namen, genutzt: { erholung, schlaf, schlafMin, belastung } } */
@@ -48,7 +49,7 @@ export const schlafProzent = x => n(x?.schlaf) ?? n(x?.schlafQualitaet) ?? (n(x?
 export function belastungVon(x) {
   if (!x) return null;
   if (n(x.belastung) != null) return { wert: x.belastung, geschaetzt: false };
-  const min = n(x.trainingsMin) ?? (x.trainings?.length ? x.trainings.reduce((s, t) => s + (n(t.min) ?? 0), 0) : null), kcal = n(x.energie);
+  const min = n(x.trainingsMin) ?? (x.trainings?.length ? x.trainings.reduce((s, t) => s + (n(t.min) ?? 0), 0) : null), kcal = n(x.energie) ?? n(x.energieAktiv);
   if (min == null && kcal == null) return null;
   const last = Math.max(min ?? 0, kcal == null ? 0 : (kcal - 400) / 9);
   return { wert: Math.round(klemme(10 * (1 - Math.exp(-Math.max(0, last) / 75)), 0, 10) * 10) / 10, geschaetzt: true };
@@ -73,16 +74,27 @@ export function erholungVon(alle, d, vonAthlytic = false) {
   return { wert: Math.round(klemme(p, 5, 99)), geschaetzt: true };
 }
 
+/**
+ * Energie: immer zuerst aus Athlytic. Liefert es gesamt und aktiv, gilt `art` ('gesamt' | 'aktiv', wählbar unter „Erkannte Felder“).
+ * Apple Health (nur aktive Energie) ist der Ersatz. Ergebnis: { wert, feld, name } – `feld` für den Vergleich mit anderen Tagen.
+ */
+export const energieArt = () => (hole('einstellungen').anzeige?.energie === 'aktiv' ? 'aktiv' : 'gesamt');
+export function energieVon(x, art = energieArt()) {
+  const l = [['energieGesamt', 'Energie gesamt (Athlytic)'], ['energieAktiv', 'Aktive Energie (Athlytic)']];
+  const [feld, name] = [...(art === 'aktiv' ? l.reverse() : l), ['energie', 'Aktive Energie (Apple Health)']].find(([k]) => n(x?.[k]) != null) ?? [];
+  return feld ? { wert: x[feld], feld, name } : null;
+}
+
 /** Der neueste Tag mit Werten, höchstens eine Woche alt. */
 export function aktuell(heute = tag(), alle = tage(), vonAthlytic = !!felder()?.genutzt?.erholung) {
   const d = Object.keys(alle).filter(t => t <= heute && tageBis(heute, t) < 7).sort().at(-1);
   if (!d) return null;
-  const x = alle[d], b = belastungVon(x), e = erholungVon(alle, d, vonAthlytic);
+  const x = alle[d], b = belastungVon(x), e = erholungVon(alle, d, vonAthlytic), kcal = energieVon(x);
   // Morgens gibt es noch keinen Schlaf von heute, wenn die Uhr noch nicht abgeglichen hat: dann nichts von gestern zeigen
-  const energien = Object.entries(alle).filter(([t]) => t < d).slice(-14).map(([, y]) => n(y.energie)).filter(v => v != null);
+  const energien = Object.entries(alle).filter(([t]) => t < d).slice(-14).map(([, y]) => n(y[kcal?.feld])).filter(v => v != null);
   return {
-    datum: d, stand: x.stand, schlaf: schlafProzent(x), schlafGeschaetzt: n(x.schlaf) == null && n(x.schlafQualitaet) == null, schlafMin: n(x.schlafMin), schritte: n(x.schritte), energie: n(x.energie),
-    energieZiel: Math.max(300, Math.round(schnitt(energien) ?? 600)),
+    datum: d, stand: x.stand, schlaf: schlafProzent(x), schlafGeschaetzt: n(x.schlaf) == null && n(x.schlafQualitaet) == null, schlafMin: n(x.schlafMin), schritte: n(x.schritte), energie: kcal?.wert ?? null, energieName: kcal?.name ?? '',
+    energieZiel: Math.max(300, Math.round(schnitt(energien) ?? (kcal?.feld === 'energieGesamt' ? 2600 : 600))),
     belastung: b?.wert ?? null, belastungGeschaetzt: !!b?.geschaetzt, ziel: Array.isArray(x.ziel) ? x.ziel : null,
     erholung: e?.wert ?? null, erholungGeschaetzt: !!e?.geschaetzt, erholungOffen: !!e?.offen, hrv: n(x.hrv), ruhepuls: n(x.ruhepuls),
   };
