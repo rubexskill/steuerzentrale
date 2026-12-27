@@ -7,7 +7,7 @@ process.env.TZ = 'Europe/Berlin';
 await import('../js/kurzbefehl.js');
 const K = globalThis.Kurzbefehl;
 const T = await import('../js/tresor.js');
-const { belastungVon, erholungVon, aktuell, trainingsAus } = await import('../js/gesundheit.js');
+const { belastungVon, erholungVon, aktuell, trainingsAus, schlafProzent } = await import('../js/gesundheit.js');
 const JETZT = new Date('2027-03-10T08:00:00+01:00'), HEUTE = '2027-03-10';
 
 test('Kurzbefehl und Dashboard verstehen sich gegenseitig, falsches Passwort fällt auf', async () => {
@@ -80,6 +80,56 @@ test('Athlytic-Export: verschiedene Bauarten, Ziel und Durchschnitt werden nicht
   pruefeAthlytic(lies({ recovery: [{ date: HEUTE, value: 72, hrv: { value: 61, unit: 'ms' }, rhr: 52 }], exertion: [{ date: HEUTE, exertion: 5.4, target_low: 4.2, target_high: 6.8 }], sleep: [{ date: HEUTE, sleep_duration_hours: 7.583, sleep_need_hours: 8 }] }).tage);
   pruefeAthlytic(lies({ [HEUTE]: { recoveryPercentage: 72, hrv: 61, restingHR: 52, exertion: 5.4, exertionTargetMin: 4.2, exertionTargetMax: 6.8, totalSleepSeconds: 27300 } }).tage);
   pruefeAthlytic(lies(`Athlytic Export\n${HEUTE}\nRecovery: 72 %\nHRV: 61 ms\nResting Heart Rate: 52 bpm\nExertion: 5.4\nExertion Target: 4.2–6.8\nSleep Duration: 7h 35m\n`).tage);
+});
+const ausExport = o => K.lies('Athlytic: ' + (typeof o === 'string' ? o : JSON.stringify(o)), JETZT);
+test('Schlaf: Athlytics eigener Wert gewinnt immer vor der Dauer', () => {
+  const tagVon = (sleep, mehr) => ({ days: [{ date: HEUTE, sleep, ...mehr }] });
+  for (const [o, feld] of [
+    [tagVon({ durationMinutes: 500, score: 77 }), 'days.sleep.score'],
+    [tagVon({ score: { value: 77, unit: '%' }, duration: { value: 8.33, unit: 'h' }, coreScore: 50 }), 'days.sleep.score.value'],
+    [tagVon({ total_sleep_hours: 8.33, sleep_performance: 0.77 }), 'days.sleep.sleep_performance'],
+    [tagVon({ quality: 91, performance: 77, durationSeconds: 30000 }), 'days.sleep.performance'],
+    [tagVon({ qualityScore: 91, sleepScore: 77, efficiencyScore: 99, deepPercentage: 20, consistencyScore: 60, durationMinutes: 500 }), 'days.sleep.sleepScore'],
+    [tagVon({ quality: 77, asleepMinutes: 500, averageScore: 88, scoreTarget: 85 }), 'days.sleep.quality'],
+    [tagVon({ percentage: 77, minutes: 500 }), 'days.sleep.percentage'],
+    [tagVon({ percentOfNeed: 77, durationMinutes: 500, needMinutes: 480 }), 'days.sleep.percentOfNeed'],
+    [tagVon({ score: 77, durationMinutes: 500, startDate: '2027-03-09T23:00:00+01:00', endDate: '2027-03-10T07:20:00+01:00' }), 'days.sleep.score'],
+    [tagVon({ score: 77, durationMinutes: 500 }, { recovery: { score: 60, sleepScore: 12 } }), 'days.sleep.score'],
+    [{ days: [{ date: HEUTE, recovery: 60, sleep: 77, sleepDuration: '8h 20m' }] }, 'days.sleep'],
+    [{ sleep: { [HEUTE]: { score: 77, durationMinutes: 500 } } }, 'sleep.score'],
+    [`${HEUTE}\nSleep Duration: 8h 20m\nSleep Score: 77 %`, 'Sleep Score'],
+    [`${HEUTE}\nSleep: 8h 20m (77%)`, 'Sleep'],
+  ]) {
+    const x = ausExport(o), t = x.tage[HEUTE];
+    assert.deepEqual([t.schlaf, schlafProzent(t), x.athlytic.genutzt.schlaf], [77, 77, feld], JSON.stringify(o));
+    assert.ok(t.schlafMin >= 499 && t.schlafMin <= 501 || o.days?.[0].sleep.sleepDuration !== undefined, 'Dauer bleibt daneben erhalten: ' + JSON.stringify(o));
+  }
+  const ohne = ausExport(tagVon({ durationMinutes: 500, deepMinutes: 70 }));
+  assert.deepEqual([ohne.tage[HEUTE].schlaf, ohne.tage[HEUTE].schlafMin, ohne.athlytic.genutzt.schlaf], [undefined, 500, undefined]);
+  assert.equal(schlafProzent(ohne.tage[HEUTE]), 100, 'ohne eigenen Wert zählt die Dauer');
+});
+test('Erholung und Belastung: das passende Feld, nie ein alter Wert oder ein Teilwert', () => {
+  let x = ausExport({ latest: { recovery: { score: 88 }, exertion: 9 }, days: [
+    { date: '2027-03-09', recovery: { score: 41 }, exertion: { score: 7.1 } },
+    { date: HEUTE, recovery: { recoveryTimeHours: 14, sleepScore: 33, previousScore: 41, score: 0 }, exertion: { workoutCount: 2, maxExertion: 8, averageExertion: 5, score: 1.4 } }] });
+  assert.deepEqual([x.tage[HEUTE].erholung, x.tage[HEUTE].belastung, x.tage['2027-03-09'].erholung], [0, 1.4, 41]);
+  assert.deepEqual(x.athlytic.genutzt, { erholung: 'days.recovery.score', belastung: 'days.exertion.score', schlaf: 'days.recovery.sleepScore' });
+  assert.match(K.bericht(x), /Erholung: noch nicht berechnet/);
+  // Fehlt der Wert von heute ganz, wird weder der alte noch eine Schätzung gezeigt
+  x = ausExport({ latest: { recovery: 88 }, days: [{ date: '2027-03-09', recovery: 41 }, { date: HEUTE, recovery: null, sleep: { durationMinutes: 500 } }] });
+  assert.equal(x.tage[HEUTE].erholung, undefined); assert.equal(x.athlytic.genutzt.erholung, 'days.recovery');
+  const a = aktuell(HEUTE, x.tage, true); assert.deepEqual([a.erholung, a.erholungOffen, a.erholungGeschaetzt], [0, true, false]);
+  assert.deepEqual(erholungVon({ [HEUTE]: { erholung: 0, schlafMin: 480 } }, HEUTE), { wert: 0, geschaetzt: false, offen: true });
+  // Der letzte Lauf überschreibt einen früheren Wert vom selben Tag mit dem neuen
+  const f = K.fuege({ tage: { [HEUTE]: { erholung: 0 } } }, { [HEUTE]: { erholung: 64 } }, JETZT); assert.equal(f.tage[HEUTE].erholung, 64);
+});
+test('Erkannte Felder: nur Namen, keine Werte, bleiben ohne neuen Export stehen', () => {
+  const x = ausExport({ [HEUTE]: { sleep: { score: 77 }, '12345': { note: 'geheim' }, '0f8fad5b-d9cb-469f-a165-70867728950e': { art: 'Hockey' } }, workouts: [{ type: 'Hockey', durationMinutes: 80 }] });
+  assert.deepEqual(x.athlytic.felder, ['note', 'sleep.score', 'art', 'workouts.type', 'workouts.durationMinutes']);
+  const f = K.fuege(null, x.tage, JETZT, x.athlytic);
+  assert.deepEqual(f.felder, { stand: JETZT.toISOString(), namen: x.athlytic.felder, genutzt: { schlaf: 'sleep.score' } });
+  assert.deepEqual(K.fuege(f, { [HEUTE]: { schritte: 5 } }, JETZT, null).felder, f.felder);
+  assert.doesNotMatch(ausExport(`${HEUTE}\nRuhetag 77 von 100\nSleep\nScore: 77`).athlytic.felder.join(), /\d/);
 });
 test('Athlytic: Unbekanntes meldet nur Feldnamen, keine Werte', () => {
   const x = K.lies('Athlytic: {"foo":{"bar":123456}}', JETZT), b = K.bericht(x);

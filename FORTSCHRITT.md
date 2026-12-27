@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 9, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 10, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -112,7 +112,12 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
-- **Neu in Version 9 – große Test- und Politur-Runde:**
+- **Neu in Version 10 – Werte aus Athlytic:**
+  - **Schlaf:** Das Dashboard nimmt zuerst Athlytics eigenen Schlafwert, die Dauer nur, wenn es keinen gibt. Grund für den Fehler: Das Feld wurde übersprungen, weil in „score“ das Wort „core“ (Kernschlaf) steckt.
+  - **Erholung und Belastung:** Es gewinnt das am besten passende Feld, nicht mehr das erste. Durchschnitte, Höchstwerte, Werte von gestern und Werte ohne Datum zählen nicht, wenn es einen Tageswert gibt.
+  - **Noch nicht berechnet:** Hat Athlytic die Erholung von heute noch nicht, stehen dort 0 % und „noch nicht berechnet“, kein alter und kein geschätzter Wert.
+  - **Erkannte Felder:** Gym & Health → „Kurzbefehl und Passwort“ → „Erkannte Felder“ zeigt die Feldnamen aus dem Export und welches Feld wofür benutzt wird. Nur Namen, keine Werte, mit Knopf zum Kopieren.
+- **Version 9 – große Test- und Politur-Runde:**
   - **Volle Kacheln:** Listen verstecken nichts mehr, sie rollen in der Kachel mit weichem Rand. Ausprobiert mit 12 Gewohnheiten, 30 To-dos, 10 Terminen an einem Tag, 25 Inbox-Einträgen, 12 Projekten, 10 Hausaufgaben und 6 Klausuren.
   - **Gewohnheiten:** Bis 6 rücken sie zusammen, ab 7 rollt die Liste in normaler Größe. Nur kleiner machen war unlesbar.
   - **Termine:** alle vom Tag, die Liste startet beim aktuellen. **Schule:** Klausuren bleiben auch neben vielen Hausaufgaben zu sehen.
@@ -169,7 +174,11 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 
 ## Als Erstes testen (auf dem echten iPad)
-App einmal ganz schließen und neu öffnen. Unten muss „Version 9“ stehen.
+App einmal ganz schließen und neu öffnen. Unten muss „Version 10“ stehen.
+
+**Neu in Version 10**
+1. Kurzbefehl „Gesundheit“ auf dem iPhone einmal starten, dann im Dashboard abgleichen. Zeigt Schlaf dieselbe Zahl wie Athlytic?
+2. „Erkannte Felder“ öffnen. Steht bei Erholung, Schlaf und Belastung ein Feldname? Wenn nicht oder wenn eine Zahl nicht stimmt: „Feldnamen kopieren“ und an Claude schicken.
 
 **Neu in Version 9**
 1. **Rollen in der Kachel:** in einer vollen Liste (To-dos, Projekte) mit dem Finger hoch und runter. Läuft es weich, und bleibt die Seite dahinter stehen?
@@ -211,7 +220,7 @@ App einmal ganz schließen und neu öffnen. Unten muss „Version 9“ stehen.
 - **Limits automatisch:** Von Hand ausgelöst hat der Hook aus einer Cloud-Sitzung echte Werte eingetragen. Ob das Setup-Skript ihn in neuen Cloud-Sitzungen von allein startet, zeigt die nächste Sitzung. Auf dem Surface ist er noch nicht eingerichtet. In der Cloud kostet eine Abfrage gut 1000 Tokens des kleinsten Modells, höchstens alle 10 Minuten.
 - **Limits ohne Claude Code:** Nutzt du nur den normalen Claude-Chat, erfährt das Dashboard davon nichts. Der Ring wird dann blasser.
 - **Hausaufgaben:** Fächer erkennt die App an einer festen Liste und an Fächern, die schon eingetragen sind.
-- **Gesundheits-Kurzbefehl:** Verschlüsseln, Hochladen und Anzeigen sind im Emulator durchgetestet. Die Aktionen auf dem iPhone selbst konnte ich nicht ausprobieren, ihre deutschen Namen können leicht abweichen. Den Aufbau des Athlytic-Exports kenne ich nicht aus erster Hand, die App erkennt die Felder am Namen.
+- **Gesundheits-Kurzbefehl:** Verschlüsseln, Hochladen und Anzeigen sind im Emulator durchgetestet. Die Aktionen auf dem iPhone selbst konnte ich nicht ausprobieren, ihre deutschen Namen können leicht abweichen. Den Aufbau des Athlytic-Exports kenne ich nicht aus erster Hand, die App erkennt die Felder am Namen. Getestet mit 14 erfundenen Bauarten.
 
 ## Als Nächstes
 - „Lehrer fragen“ (Punkt 11), große Design-Runde, eigene Schul-App, Wetter-Figur nach deinen Fotos

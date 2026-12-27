@@ -9,6 +9,8 @@ const hoerer = new Set();
 export const beiGesundheit = f => hoerer.add(f);
 let daten = geraet.hole('gesundheit', { tage: {} });
 export const tage = () => daten.tage ?? {};
+/** Feldnamen aus dem letzten Athlytic-Export, ohne Werte: { stand, namen, genutzt: { erholung, schlaf, schlafMin, belastung } } */
+export const felder = () => daten.felder ?? null;
 
 /** Vom Abgleich aufgerufen. lies() holt die Datei nur, wenn sie neu ist. */
 export async function uebernimmGesundheit(sha, lies) {
@@ -55,11 +57,13 @@ export function belastungVon(x) {
 /**
  * Erholung 0–100 %. Geschätzt: Mitte 65, dazu Schlaf der Nacht, Belastung der zwei Tage davor
  * und – falls da – HRV und Ruhepuls im Vergleich zum eigenen Schnitt der letzten 14 Tage.
+ * `vonAthlytic`: Der Export hat ein Feld für die Erholung. Steht dort 0 oder nichts, hat Athlytic noch nicht gerechnet (`offen`), dann wird nicht geschätzt.
  */
-export function erholungVon(alle, d) {
+export function erholungVon(alle, d, vonAthlytic = false) {
   const x = alle[d];
   if (!x) return null;
-  if (n(x.erholung) != null) return { wert: x.erholung, geschaetzt: false };
+  if (n(x.erholung)) return { wert: x.erholung, geschaetzt: false };
+  if (x.erholung === 0 || vonAthlytic) return { wert: 0, geschaetzt: false, offen: true };
   const s = schlafProzent(x), davor = Array.from({ length: 14 }, (_, i) => alle[plusTage(d, -i - 1)]).filter(Boolean);
   const gegen = k => { const m = schnitt(davor.map(y => n(y[k])).filter(v => v != null)); return n(x[k]) == null || !m || davor.length < 4 ? null : x[k] / m - 1; };
   const hrv = gegen('hrv'), puls = gegen('ruhepuls');
@@ -70,17 +74,17 @@ export function erholungVon(alle, d) {
 }
 
 /** Der neueste Tag mit Werten, höchstens eine Woche alt. */
-export function aktuell(heute = tag(), alle = tage()) {
+export function aktuell(heute = tag(), alle = tage(), vonAthlytic = !!felder()?.genutzt?.erholung) {
   const d = Object.keys(alle).filter(t => t <= heute && tageBis(heute, t) < 7).sort().at(-1);
   if (!d) return null;
-  const x = alle[d], b = belastungVon(x), e = erholungVon(alle, d);
+  const x = alle[d], b = belastungVon(x), e = erholungVon(alle, d, vonAthlytic);
   // Morgens gibt es noch keinen Schlaf von heute, wenn die Uhr noch nicht abgeglichen hat: dann nichts von gestern zeigen
   const energien = Object.entries(alle).filter(([t]) => t < d).slice(-14).map(([, y]) => n(y.energie)).filter(v => v != null);
   return {
-    datum: d, stand: x.stand, schlaf: schlafProzent(x), schlafMin: n(x.schlafMin), schritte: n(x.schritte), energie: n(x.energie),
+    datum: d, stand: x.stand, schlaf: schlafProzent(x), schlafGeschaetzt: n(x.schlaf) == null && n(x.schlafQualitaet) == null, schlafMin: n(x.schlafMin), schritte: n(x.schritte), energie: n(x.energie),
     energieZiel: Math.max(300, Math.round(schnitt(energien) ?? 600)),
     belastung: b?.wert ?? null, belastungGeschaetzt: !!b?.geschaetzt, ziel: Array.isArray(x.ziel) ? x.ziel : null,
-    erholung: e?.wert ?? null, erholungGeschaetzt: !!e?.geschaetzt, hrv: n(x.hrv), ruhepuls: n(x.ruhepuls),
+    erholung: e?.wert ?? null, erholungGeschaetzt: !!e?.geschaetzt, erholungOffen: !!e?.offen, hrv: n(x.hrv), ruhepuls: n(x.ruhepuls),
   };
 }
 

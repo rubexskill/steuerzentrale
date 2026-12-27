@@ -263,6 +263,8 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .wert .wz{font-size:1.5rem;font-weight:800;line-height:1.08;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
 .wert .wz small{font-size:var(--t11);font-weight:700;opacity:.7;margin-left:.125rem;letter-spacing:0}
 .wert .wu{font-size:var(--t11);color:var(--grau3);line-height:.875rem}
+.wert .wu.zweizeilig{line-height:1.15;color:var(--grau2)}   /* „noch nicht berechnet“, der leere Balken macht Platz */
+.feldname{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.feldliste{padding:8px 16px}.feldliste p{font-size:14px;line-height:1.35;padding:5px 0;color:var(--grau2)}
 .balken{height:.25rem;border-radius:.5625rem;background:#3A3A3C;margin-top:auto;position:relative}
 .balken i{display:block;height:100%;border-radius:.5625rem}
 .balken u{position:absolute;top:-.125rem;bottom:-.125rem;background:rgba(48,209,88,.3);border:solid var(--gruen);border-width:0 1px}

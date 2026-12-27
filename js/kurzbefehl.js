@@ -151,15 +151,22 @@
     return n == null ? null : alsMinuten(n, pfad);
   }
   const DATUM = /^\d{4}-\d\d-\d\d/;
-  const datumIn = o => {
-    for (const [k, v] of Object.entries(o)) if (/date|day|datum|tag$/i.test(k) && !/export|generat|created/i.test(k) && typeof v === 'string' && DATUM.test(v)) return /T.*(Z|[+-]\d\d:?\d\d)$/.test(v) ? tag(new Date(v)) : v.slice(0, 10);
-    return null;
+  /** Tag eines Objekts. Steht der Tag schon fest, zählt nur ein eigenes „date“, nicht Beginn oder Ende (Schlaf beginnt am Abend davor). */
+  const datumIn = (o, fest) => {
+    const da = Object.entries(o).filter(([k, v]) => /date|day|datum|tag$/i.test(k) && !/export|generat|creat|updat|modif|sync/i.test(k.replace(/date$/i, '')) && typeof v === 'string' && DATUM.test(v));
+    const v = (da.find(([k]) => /^(calendar|local)?_?(date|day|datum|tag)$/i.test(k)) ?? (fest ? null : da.find(([k]) => /end/i.test(k)) ?? da[0]))?.[1];
+    return !v ? null : /T.*(Z|[+-]\d\d:?\d\d)$/.test(v) ? tag(new Date(v)) : v.slice(0, 10);
   };
+  /** Feldname ohne Datum, Nummern und Kennungen. So steht nie ein Wert im Namen. */
+  const sauber = pfad => pfad.split('.').filter(s => s && !DATUM.test(s) && !/^[\d\s%.,:/-]+$/.test(s) && !/^[0-9a-f]{8}-[0-9a-f-]{20,}$/i.test(s)).join('.');
   function athlytic(roh, heute) {
-    const tage = {}, pfade = new Set(), T = d => tage[d] ??= {};
-    const setze = (d, k, v) => { if (v != null && T(d)[k] == null) T(d)[k] = v; };
+    const tage = {}, pfade = new Set(), T = d => tage[d] ??= {}, funde = {};
+    /** Merkt einen Fund. Je kleiner der Rang, desto besser passt das Feld. wert null = Feld da, aber noch nichts berechnet. */
+    const fund = (was, wo, rang, wert) => { (funde[was] ??= []).push({ ...wo, rang, wert }); };
+    const merke = pfad => { const s = sauber(pfad); if (s) pfade.add(s); };
     const prozent = n => (n == null || n < 0 || n > 100 ? null : Math.round(n > 0 && n < 1 ? n * 100 : n));
-    const training = (o, d) => {
+    const training = (o, d, pfad) => {
+      for (const k of Object.keys(o)) merke(pfad + '.' + k);
       const flach = Object.entries(o), nimm = re => flach.find(([k, v]) => re.test(k) && (typeof v === 'string' || typeof v === 'number'))?.[1];
       const start = nimm(/start|begin|date|time/i), art = nimm(/type|name|activity|sport|art/i), min = flach.map(([k, v]) => /duration|dauer|minutes/i.test(k) && dauerWert(v && typeof v === 'object' ? v.value : v, k.toLowerCase())).find(Boolean);
       const wann = typeof start === 'string' && DATUM.test(start) ? new Date(start) : null, t = wann ? (start.length > 10 ? tag(wann) : start.slice(0, 10)) : d;
@@ -167,58 +174,91 @@
       const l = T(t).trainings ??= [], x = { art: String(art), min: min ? Math.round(min) : null, start: wann && start.length > 10 ? `${zz(wann.getHours())}:${zz(wann.getMinutes())}` : null, last: zahl(nimm(/effort|exertion|anstreng/i)) };
       if (!l.some(y => y.art === x.art && y.start === x.start && y.min === x.min)) l.push(x);
     };
-    const blatt = (pfad, k, v, d) => {
-      pfade.add(pfad); k = k.toLowerCase();
-      if (v == null || v === '' || typeof v === 'boolean') return;
-      const p = pfad.toLowerCase(), rechnung = /baseline|average|avg|mean|trend|previous|delta|change|zone/.test(p), n = zahl(v);
-      const ziel = /target|range|goal|optimal|ziel|need|recommend/.test(p);
-      if (/hrv|variab/.test(p)) { if (!rechnung && n != null) setze(d, 'hrv', Math.round(n)); return; }
-      if (/rhr|resting|ruhepuls/.test(p)) { if (!rechnung && n != null) setze(d, 'ruhepuls', Math.round(n)); return; }
+    const NAME = { belastung: /exertion|belastung|anstrengung/, erholung: /recovery|erholung/, schlaf: /sleep|schlaf/ };
+    const KRAM = /count|anzahl|minute|hour|second|duration|dauer|time|zeit|kcal|calor|energy|step|max|peak|highest|lowest|best|week|month|status|label|unit|text|note|descr|version|colou?r|^(min|low|lower|high|upper)$/;
+    const blatt = (roh, v, d, fest, einheit = '') => {
+      merke(roh);
+      const pfad = sauber(roh), p = pfad.toLowerCase(), teile = p.split('.'), k = teile.at(-1), leer = v == null || v === '' || (typeof v === 'string' && !/\d/.test(v));
+      if (!p || typeof v === 'boolean') return;
+      const n = zahl(v), wo = { d, fest, pfad }, ziel = /target|range|goal|optimal|ziel|need|recommend/.test(p);
+      const rechnung = /baseline|average|avg|mean|trend|previous|yesterday|delta|change|zone|acute|chronic|rolling|typical|weekly|monthly/.test(p);
+      if (/hrv|variab/.test(p)) { if (!rechnung && n != null && !/score|percent/.test(k)) fund('hrv', wo, 0, Math.round(n)); return; }
+      if (/rhr|resting|ruhepuls/.test(p)) { if (!rechnung && n != null && !/score|percent/.test(k)) fund('ruhepuls', wo, 0, Math.round(n)); return; }
       if (/load|heart|zone|debt/.test(p)) return;
-      if (/exertion|belastung|anstrengung/.test(p)) {
-        if (n == null) return;
-        if (ziel) { const z = T(d).ziel ??= [null, null]; if (/min|low|from|start|unter/.test(k)) z[0] ??= n; else if (/max|high|upper|to$|end|ober/.test(k)) z[1] ??= n; else if (typeof v === 'string') { const m = /(\d+(?:[.,]\d+)?)\s*(?:-|–|bis|to)\s*(\d+(?:[.,]\d+)?)/.exec(v); if (m) T(d).ziel = [zahl(m[1]), zahl(m[2])]; } }
-        else if (!rechnung && n <= 10) setze(d, 'belastung', n);
+      // Der hinterste Name entscheidet: „recovery.sleepScore“ ist Schlaf, zählt aber weniger als „sleep.score“
+      let i = teile.length - 1, was;
+      while (i >= 0 && !(was = Object.keys(NAME).find(w => NAME[w].test(teile[i])))) i--;
+      if (!was) return;
+      const fremd = teile.slice(0, i).some(s => Object.keys(NAME).some(w => w !== was && NAME[w].test(s))) ? 5 : 0, ab = teile.slice(i).join('.');
+      if (was === 'belastung') {
+        if (ziel) {
+          if (n == null) return;
+          const z = T(d).ziel ??= [null, null];
+          if (/min|low|from|start|unter/.test(k)) z[0] ??= n; else if (/max|high|upper|to$|end|ober/.test(k)) z[1] ??= n;
+          else if (typeof v === 'string') { const m = /(\d+(?:[.,]\d+)?)\s*(?:-|–|bis|to)\s*(\d+(?:[.,]\d+)?)/.exec(v); if (m) T(d).ziel = [zahl(m[1]), zahl(m[2])]; }
+        } else if (!rechnung && !KRAM.test(k) && (leer || (n >= 0 && n <= 10))) fund('belastung', wo, fremd + (/^(exertion|belastung|anstrengung)?[ _]*(score|value|wert|level)?$/.test(k) ? 0 : /total|day|daily|overall|current/.test(k) ? 1 : 2), leer ? null : n);
         return;
       }
-      if (/recovery|erholung/.test(p)) { if (!ziel && !rechnung && /recovery|score|value|percent|erholung|wert/.test(k)) setze(d, 'erholung', prozent(n)); return; }
-      if (/sleep|schlaf/.test(p) && !ziel && !rechnung) {
-        if (/quality|qualit/.test(p)) return setze(d, 'schlafQualitaet', prozent(n));
-        if (/performance|leistung/.test(p)) return setze(d, 'schlaf', prozent(n));
-        if (/deep|tief/.test(p)) return setze(d, 'tief', Math.round(dauerWert(v, p)) || null);
-        if (/rem\b|rem[^a-z]|rem(sleep|min|sec|dur|hour)/.test(p)) return setze(d, 'rem', Math.round(dauerWert(v, p)) || null);
-        if (/awake|wach|core|light|kern|bed|latency|effic|start|end|wake|onset|consist/.test(p)) return;
-        if (/duration|asleep|total|time|hours|minutes|seconds|dauer|value/.test(k)) { const m = dauerWert(v, p); if (m >= 60 && m <= 1000) setze(d, 'schlafMin', Math.round(m)); }
+      if (was === 'erholung') {
+        if (ziel || rechnung || KRAM.test(k) || !/recovery|score|value|percent|prozent|erholung|wert|rating/.test(k)) return;
+        const w = prozent(n);
+        if (leer || w != null) fund('erholung', wo, fremd + (/^(recovery|erholung)?[ _]*(score|value|wert|percent(age)?|prozent|rating)?$/.test(k) ? 0 : 1), leer ? null : w);
+        return;
       }
+      // Schlaf: zuerst Athlytics eigener Wert, die Dauer steht extra
+      const mitProzent = typeof v === 'string' && /(\d+(?:[.,]\d+)?)\s*%/.exec(v), alsProzent = mitProzent || /%|percent|prozent/i.test(einheit), rem = /(^|[^a-z])rem([^a-z]|$)|rem(sleep|min|sec|dur|hour|score|perc|stage|schlaf)|sleeprem/.test(ab);
+      const phase = rem || /deep|tief|(^|[^s])core|light|kern|leicht|awake|wach|bed|bett|latency|effic|consist|regular|start|end|wake|onset|restor/.test(ab), dauer = /duration|dauer|hour|stund|minute|second|asleep/.test(ab);
+      if (rechnung) return;
+      const w = prozent(mitProzent ? zahl(mitProzent[1]) : n);
+      if (ziel) { if (w != null && !phase && /percent.*of|achiev|fulfil|reached|progress/.test(ab)) fund('schlaf', wo, fremd + 4, w); return; }
+      if (!phase && !dauer) {
+        const rang = /score|punkt|rating|index|schlafwert/.test(ab) ? (/quality|qualit/.test(ab) ? .2 : /performance|leistung/.test(ab) ? .1 : 0) : /performance|leistung/.test(ab) ? 1 : alsProzent || /percent|prozent/.test(ab) ? 2 : /quality|qualit/.test(ab) ? 3
+          : /^(sleep|schlaf|value|wert)$/.test(k) && typeof v === 'number' && !einheit && n > 24 && n <= 100 ? 3.5 : null;
+        if (rang != null) { if (leer || w != null) fund('schlaf', wo, fremd + rang, leer ? null : w); if (!mitProzent) return; }
+      }
+      if (leer) return;
+      const min = dauerWert(typeof v === 'number' && einheit ? `${v}` : v, p + ' ' + einheit.toLowerCase());
+      if (!phase) { if ((dauer || /total|time|value|sleep|schlaf/.test(k)) && min >= 60 && min <= 1000 && (!mitProzent || /\d\s*(h|std)/i.test(v))) fund('schlafMin', wo, fremd + (dauer ? 0 : 1), Math.round(min)); return; }
+      if (/score|percent|prozent/.test(ab) || alsProzent) return;
+      if (/deep|tief/.test(ab)) fund('tief', wo, fremd, Math.round(min) || null); else if (rem) fund('rem', wo, fremd, Math.round(min) || null);
     };
-    const geh = (o, pfad, d) => {
+    const geh = (o, pfad, d, fest) => {
       if (Array.isArray(o)) {
-        if (/workout|activities|training(s|sessions)?$/i.test(pfad)) return o.forEach(x => x && typeof x === 'object' && training(x, d));
-        if (/(target|range)/i.test(pfad) && /exertion/i.test(pfad) && o.length === 2 && o.every(x => typeof x === 'number')) { T(d).ziel = o; return; }
-        return o.forEach(x => geh(x, pfad, d));
+        if (/workout|activities|training(s|sessions)?$/i.test(pfad)) return o.forEach(x => x && typeof x === 'object' && training(x, d, pfad));
+        if (/(target|range)/i.test(pfad) && /exertion/i.test(pfad) && o.length === 2 && o.every(x => typeof x === 'number')) { merke(pfad); T(d).ziel = o; return; }
+        return o.forEach(x => geh(x, pfad, d, fest));
       }
       if (!o || typeof o !== 'object') return;
-      const hier = datumIn(o) ?? d;
+      const eigen = datumIn(o, fest), einheit = Object.entries(o).find(([k, v]) => /^(unit|einheit)/i.test(k) && typeof v === 'string')?.[1];
+      if (eigen) { d = eigen; fest = true; }
       for (const [k, v] of Object.entries(o)) {
-        const p = pfad ? pfad + '.' + k : k;
-        if (v && typeof v === 'object') geh(v, p, DATUM.test(k) ? k.slice(0, 10) : hier); else if (!DATUM.test(String(v))) blatt(p, k, v, hier);
+        const p = pfad ? pfad + '.' + k : k, t = DATUM.test(k);
+        if (v && typeof v === 'object') geh(v, p, t ? k.slice(0, 10) : d, fest || t);
+        else if (DATUM.test(String(v))) merke(p); else blatt(p, v, t ? k.slice(0, 10) : d, fest || t, /^(value|wert|amount|quantity)$/i.test(k) ? einheit : '');
       }
     };
     const s = String(roh).trim(), a = s.search(/[[{]/);
     let j = null;
     if (a >= 0) try { j = JSON.parse(s.slice(a, Math.max(s.lastIndexOf('}'), s.lastIndexOf(']')) + 1)); } catch { /* kein JSON */ }
-    if (j) geh(j, '', heute);
+    if (j) geh(j, '', heute, false);
     else {                                        // Textfassung: Zeilen „Recovery: 72 %“ unter einem Datum
-      let d = heute, bereich = '';
+      let d = heute, fest = false, bereich = '';
       for (const z of s.split(/\r?\n/)) {
-        const dt = /\d{4}-\d\d-\d\d/.exec(z);
-        if (dt && !/export/i.test(z)) d = dt[0];
-        const m = /^[\s\-*•#|]*([^:=|]{2,40}?)\s*[:=|]\s*(.+)$/.exec(z);
-        if (m) blatt((/recovery|exertion|sleep|erholung|belastung|schlaf|hrv|rhr/i.test(m[1]) ? '' : bereich + '.') + m[1], m[1], m[2].trim(), d); else if (z.trim()) bereich = z.trim();
+        const dt = /\d{4}-\d\d-\d\d/.exec(z), m = /^[\s\-*•#|]*([^:=|]{2,40}?)\s*[:=|]\s*(.+)$/.exec(z);
+        if (dt && !/export/i.test(z)) { d = dt[0]; fest = true; }
+        if (m) blatt((/recovery|exertion|sleep|erholung|belastung|schlaf|hrv|rhr/i.test(m[1]) ? '' : bereich + '.') + m[1].replace(/\./g, ' '), m[2].trim(), d, fest); else if (z.trim() && !/\d/.test(z)) bereich = z.trim().replace(/\./g, ' ').slice(0, 40);
       }
     }
+    // Je Wert und Tag das beste Feld. Felder ohne Datum können von gestern sein: Sie zählen nur, wenn es keine mit Datum gibt.
+    const genutzt = {};
+    for (const [was, alle] of Object.entries(funde)) {
+      const l = alle.some(x => x.fest) ? alle.filter(x => x.fest) : alle, mit = l.filter(x => x.wert != null), beste = {};
+      for (const x of mit) if (!beste[x.d] || x.rang < beste[x.d].rang) beste[x.d] = x;
+      for (const x of Object.values(beste)) T(x.d)[was] = x.wert;
+      genutzt[was] = (beste[heute] ?? beste[Object.keys(beste).sort().at(-1)] ?? [...l].sort((x, y) => x.rang - y.rang)[0])?.pfad;
+    }
     for (const [d, x] of Object.entries(tage)) { if (x.ziel && x.ziel.some(n => n == null)) delete x.ziel; if (!Object.keys(x).length || !DATUM.test(d)) delete tage[d]; }
-    return { tage, felder: [...pfade], json: !!j };
+    return { tage, felder: [...pfade], genutzt, json: !!j };
   }
 
   /** Text aus dem Kurzbefehl → Werte je Tag */
@@ -243,20 +283,22 @@
     const da = Object.fromEntries(Object.entries(h).filter(([, v]) => v != null));
     const tage = { ...x.tage };
     if (Object.keys(da).length) tage[heute] = { ...da, ...tage[heute] };
-    return { tage, heute, athlytic: teile.athlytic?.trim() ? { json: x.json, erkannt: Object.keys(x.tage).length, felder: x.felder } : null };
+    return { tage, heute, athlytic: teile.athlytic?.trim() ? { json: x.json, erkannt: Object.keys(x.tage).length, felder: x.felder, genutzt: x.genutzt } : null };
   }
 
-  /** Neue Werte einsortieren. Was diesmal fehlt, bleibt stehen. */
-  function fuege(alt, neu, jetzt = new Date()) {
+  /** Neue Werte einsortieren. Was diesmal fehlt, bleibt stehen. Vom Export kommen nur Feldnamen dazu, für die Ansicht „Erkannte Felder“. */
+  function fuege(alt, neu, jetzt = new Date(), a = null) {
     const tage = { ...(alt?.tage ?? {}) };
     for (const [d, x] of Object.entries(neu)) tage[d] = { ...tage[d], ...x, stand: jetzt.toISOString() };
-    return { tage: Object.fromEntries(Object.entries(tage).sort(([a], [b]) => a.localeCompare(b)).slice(-TAGE_BEHALTEN)) };
+    const felder = a?.felder?.length ? { stand: jetzt.toISOString(), namen: a.felder.slice(0, 300), genutzt: a.genutzt } : alt?.felder;
+    return { tage: Object.fromEntries(Object.entries(tage).sort(([a], [b]) => a.localeCompare(b)).slice(-TAGE_BEHALTEN)), ...(felder && { felder }) };
   }
 
   function bericht({ tage, heute, athlytic: a }) {
     const x = tage[heute] ?? {}, l = [];
-    if (x.schlafMin) l.push(`Schlaf: ${Math.floor(x.schlafMin / 60)} h ${x.schlafMin % 60} min`);
-    if (x.erholung != null) l.push(`Erholung: ${x.erholung} %`);
+    const schlaf = [x.schlaf != null && `${x.schlaf} %`, x.schlafMin && `${Math.floor(x.schlafMin / 60)} h ${x.schlafMin % 60} min`].filter(Boolean);
+    if (schlaf.length) l.push(`Schlaf: ${schlaf.join(', ')}`);
+    if (x.erholung != null || a?.genutzt?.erholung) l.push(`Erholung: ${x.erholung ? x.erholung + ' %' : 'noch nicht berechnet'}`);
     if (x.belastung != null) l.push(`Belastung: ${String(x.belastung).replace('.', ',')}`);
     if (x.schritte != null) l.push(`Schritte: ${x.schritte}`);
     if (x.energie != null) l.push(`Aktive Energie: ${x.energie} kcal`);
@@ -277,13 +319,13 @@
     let j = null; try { j = JSON.parse(r.responseText); } catch { /* leer */ }
     return { status: r.status, j };
   }
-  function lege(z, neu) {
+  function lege(z, neu, a) {
     const pfad = `/repos/${z.r}/contents/dashboard-daten/${DATEI}.json`;
     for (let i = 0; i < 4; i++) {
       const a = frage('GET', `${pfad}?ref=${encodeURIComponent(z.z)}&t=${Date.now()}`, z.t);
       if (a.status !== 200 && a.status !== 404) throw new Error('github' + a.status);
       const alt = a.status === 200 ? entschluessle(DATEI, z.s, JSON.parse(text(von64(a.j.content)))) : null;
-      const inhalt = JSON.stringify(verschluessle(DATEI, z.s, fuege(alt, neu)), null, 2) + '\n';
+      const inhalt = JSON.stringify(verschluessle(DATEI, z.s, fuege(alt, neu, new Date(), a)), null, 2) + '\n';
       const p = frage('PUT', pfad, z.t, { message: 'Gesundheit (verschlüsselt)', content: zu64(bytes(inhalt)), branch: z.z, ...(a.status === 200 && { sha: a.j.sha }) });
       if (p.status === 200 || p.status === 201) return;
       if (p.status !== 409 && p.status !== 422) throw new Error('github' + p.status);
@@ -309,7 +351,7 @@
       try { t = decodeURIComponent(t); } catch { /* war nicht codiert */ }
       const neu = lies(t, jetzt);
       if (!Object.keys(neu.tage).length) { const b = bericht(neu); return `✗ ${FEHLER.leer}${b ? '\n' + b : ''}`; }
-      lege(z, neu.tage);
+      lege(z, neu.tage, neu.athlytic);
       return `✓ Verschlüsselt angekommen\n${bericht(neu)}`;
     } catch (e) { return '✗ ' + (FEHLER[e.message] ?? 'Keine Verbindung zu GitHub. Beim nächsten Mal klappt es wieder.'); }
   }

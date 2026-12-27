@@ -4,7 +4,7 @@ import { geraet } from './speicher.js';
 import { schluessel } from './github.js';
 import { gleicheAlles, pruefeTresor, fehlerText } from './sync.js';
 import { tresor, leiteAb } from './tresor.js';
-import { kurzbefehlAdresse, vergissGesundheit, aktuell, beiGesundheit } from './gesundheit.js';
+import { kurzbefehlAdresse, vergissGesundheit, aktuell, beiGesundheit, felder } from './gesundheit.js';
 import { wannWar, uhr } from './zeit.js';
 import { aktionen } from './akt.js';
 import { blatt, meldung } from './blatt.js';
@@ -30,6 +30,7 @@ aktionen.gesundheit = () => {
           <button class="knopf blau" style="flex:none">Sichern</button></form>
         <p class="hinweis">Speichere es im iPhone-Passwortmanager. Zurücksetzen kann es niemand. Nie in einen Chat schicken.</p>`
       : html`<div class="gruppe"><div class="gzl"><span class="links">Verschlüsselung ist an<small>${stand()}</small></span></div>
+          <button class="gzl" data-akt="felder"><span class="links">Erkannte Felder<small>Was aus Athlytic ankommt, nur Namen</small></span>${PFEIL}</button>
           <button class="gzl" data-adresse><span class="links" style="color:#5EB0FF">Adresse für den Kurzbefehl kopieren</span></button>
           <button class="gzl" data-weg><span class="links" style="color:#FF6961">Passwort von diesem Gerät entfernen</span></button></div>
         <p class="hinweis">Die Adresse enthält deine Schlüssel. Setz sie nur in den Kurzbefehl auf deinem iPhone ein, nie in einen Chat, und teile den Kurzbefehl nicht.</p>
@@ -66,4 +67,39 @@ aktionen.gesundheit = () => {
     knopf.disabled = false;
   });
 };
-beiGesundheit(() => offen?.sanft());
+
+/** Lange Namen brechen nach einem Punkt um. */
+const umbruch = n => n.split('.').map((s, i) => html`${i ? html`.<wbr>` : ''}${s}`);
+/** Welche Felder aus dem Export benutzt werden: [Name, Feld oder '', Erklärung] */
+function zuordnung(f) {
+  const g = f.genutzt ?? {};
+  return [
+    ['Erholung', g.erholung, 'Kein Feld gefunden, wird geschätzt'],
+    ['Schlaf', g.schlaf, g.schlafMin ? `Kein eigener Wert gefunden, aus der Dauer gerechnet: ${g.schlafMin}` : 'Kein Feld gefunden'],
+    ['Belastung', g.belastung, 'Kein Feld gefunden, wird geschätzt'],
+    ['Energie', '', 'Nicht aus Athlytic, sondern „Aktive Energie“ aus Apple Health'],
+  ];
+}
+const alsText = f => `Erkannte Felder (nur Namen, keine Werte)\n${zuordnung(f).map(([n, feld, sonst]) => `${n}: ${feld || sonst}`).join('\n')}\n\nAlle Felder:\n${f.namen.join('\n')}`;
+let felderOffen = null;
+aktionen.felder = () => {
+  if (felderOffen) return;
+  felderOffen = blatt({
+    titel: 'Erkannte Felder', beimZu: () => { felderOffen = null; },
+    inhalt: () => {
+      const f = felder();
+      if (!f?.namen) return html`<p class="hinweis">Noch nichts da. Lass den Kurzbefehl auf dem iPhone einmal laufen und gleich danach hier ab. Dann stehen hier die Feldnamen aus Athlytic.</p>`;
+      const z = new Date(f.stand);
+      return html`<p class="hinweis">Nur die Namen aus dem Athlytic-Export, keine Werte. Stand: ${wannWar(z)}, ${uhr(z)}</p>
+        <h3>Benutzt für</h3><div class="gruppe">${zuordnung(f).map(([n, feld, sonst]) => html`<div class="gzl"><span class="links">${n}<small class="${feld ? 'feldname' : ''}">${feld ? umbruch(feld) : sonst}</small></span></div>`)}</div>
+        <button class="knopf blau" data-kopieren style="flex:none">Feldnamen kopieren</button>
+        <h3>Alle Felder (${f.namen.length})</h3><div class="gruppe feldliste">${f.namen.map(n => html`<p class="feldname">${umbruch(n)}</p>`)}</div>`;
+    },
+  });
+  felderOffen.el.addEventListener('click', async e => {
+    if (!e.target.closest('[data-kopieren]')) return;
+    try { await navigator.clipboard.writeText(alsText(felder())); meldung('Kopiert. Nur Namen, keine Werte.'); }
+    catch { meldung('Kopieren ging nicht. Tipp noch einmal.'); }
+  });
+};
+beiGesundheit(() => { offen?.sanft(); felderOffen?.sanft(); });

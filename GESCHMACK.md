@@ -22,6 +22,7 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 - **Volle Kacheln:** Listen mit `data-passend` verstecken nie etwas. Passt nicht alles, rollt die Liste in der Kachel mit weichem Rand. `data-passend="eng"` rückt vorher zusammen (Gewohnheiten: bis 6 ganz zu sehen, ab 7 in normaler Größe rollen). Nie so klein machen, dass Namen unlesbar werden. Prüfdaten dafür: `stress()` in `tests/platzhalter.mjs`.
 - **iOS 26 legt oben einen Schleier** über Apps vom Home-Bildschirm, bis gut 40 px unter die Statusleiste. Dort steht nie etwas Wichtiges (`--luft` in `css/app.css`).
 - Texte nie mitten im Wort kürzen oder trennen, Uhrzeiten nie umbrechen. Jeder Eintrag im Tagesplan zeigt immer Name und Uhrzeit, auch wenn er nur 15 Minuten lang ist.
+- **Athlytic geht vor:** immer zuerst dessen eigener Wert, erst ohne ihn schätzen. Was dort noch nicht berechnet ist, steht als 0 mit „noch nicht berechnet“ da, nie als alter Wert.
 - Nichts von Hand eintragen, was sich automatisch holen lässt (Gesundheit, Limits, Status). Fenster und Eingaben wie in iOS: von unten hoch, neue Einträge direkt in der Liste.
 - Leere Kacheln: kurze fette Zeile, darunter ein Satz, was man tun kann.
 
