@@ -81,7 +81,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 #pille small{color:var(--grau);font-size:var(--t11);white-space:nowrap;display:block}
 #pille svg text{display:none}
 #pille svg{width:1.5rem;height:1.5rem;flex:none}
-#pille .baut{gap:.375rem}
+#pille .baut{gap:.375rem}#pille .pfeil{margin-left:.1875rem}
 #pille i{width:.5rem;height:.5rem;border-radius:99px;background:#636366;flex:none}
 #pille i.an,.punkt.an{background:var(--gruen);box-shadow:0 0 .5rem var(--gruen);animation:puls 1.4s infinite alternate}
 .punkt{width:.625rem;height:.625rem;border-radius:99px;background:#636366;flex:none}
@@ -123,7 +123,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .termin.dran small{font-size:var(--t12);line-height:1.2;color:color-mix(in srgb,var(--f) 45%,#fff);font-variant-numeric:tabular-nums}
 .termin.dran em{font-style:normal;font-size:var(--t12);font-weight:600;color:color-mix(in srgb,var(--f) 55%,#fff);font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .tbald{font-size:var(--t12);color:var(--grau);line-height:1.5}
-#todos{gap:.4375rem}#todos .liste{gap:1px;flex:0 1 auto}.todoteil{display:contents}
+#todos{gap:.4375rem}#todos .liste{gap:1px;flex:0 1 auto}.todoteil:not(:has(.liste))+.todoneu{margin-top:.5rem}.todoteil{display:contents}
 .reiter{display:flex;gap:.25rem;font-size:var(--t12)}
 .reiter button{padding:.25rem .625rem;border-radius:999px;color:var(--grau);position:relative;white-space:nowrap;line-height:1.3}
 .reiter button::after{content:"";position:absolute;inset:-.625rem 0}
@@ -186,7 +186,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .block.zieht{z-index:7;cursor:grabbing;transition:none;will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .block.laenge{background:none!important;box-shadow:none}.block.laenge::before{display:none}
 /* Schrift liegt über der roten Jetzt-Linie, ein Hof in Blockfarbe hält sie frei */
-.block>b,.block>small{position:relative;z-index:5;text-shadow:0 0 .1875rem var(--f),0 0 .1875rem var(--f),0 0 .125rem var(--f)}
+.block>b,.block>small{position:relative;z-index:5;text-shadow:0 0 .1875rem var(--hof,var(--f)),0 0 .1875rem var(--hof,var(--f)),0 0 .125rem var(--hof,var(--f))}
 .block.ohne>b,.block.ohne>small{opacity:0}
 .dehn,.dehn i{position:absolute;top:0;bottom:0}.dehn{left:0;right:0}
 .dehn i{background:var(--v);width:var(--e);will-change:transform}

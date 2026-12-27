@@ -128,8 +128,19 @@ function verteileSchilder(alle, belegt, hoehe, f) {
   for (const x of alle) x.name = innen(x, f);
   const hart = belegt.map(x => ({ x, a: x.a, e: x.e, h: hoehe(x) }));
   const weich = hart.map(o => (o.x.name?.wo !== 'innen' ? o : { ...o, e: Math.min(o.e, o.a + textBreite(o.x.name) + (o.x.spuren > 1 ? f(o.x.name.zeit, true) + f.px(6) : 0)) }));
-  const stoert = (x, l, a, e) => { const h = hoehe(x); return [...l, ...schilder].filter(o => o.x !== x && !(l === weich && x.b && !o.x.b && !o.x.name) && o.h[0] < h[1] - .01 && o.h[1] > h[0] + .01 && o.a < e - .01 && o.e > a + .01); };
-  const suche = (x, l, n) => (x.a + n.breite <= BIS && !stoert(x, l, x.a, x.a + n.breite).length ? 'rechts' : x.e - n.breite >= VON && !stoert(x, l, x.e - n.breite, x.e).length ? 'links' : '');
+  const stoert = (x, l, a, e) => { const h = hoehe(x); return [...l, ...schilder].filter(o => o.x !== x && !(l === weich && x.b && !o.x.b && !o.x.name?.wo) && o.h[0] < h[1] - .01 && o.h[1] > h[0] + .01 && o.a < e - .01 && o.e > a + .01); };
+  /** Schild ragt auf beiden Seiten hinaus: so weit rechts, wie bis zum Nachbarn oder Tagesende Platz ist. */
+  const mitte = (x, l, n) => {
+    const a = Math.min(BIS, ...stoert(x, l, x.e, BIS).map(o => o.a)) - n.breite;
+    if (a < VON || a >= x.a || a + n.breite <= x.e) return '';
+    n.vor = x.a - a;
+    return 'mitte';
+  };
+  const suche = (x, l, n) => {
+    if (x.a + n.breite <= BIS && !stoert(x, l, x.a, x.a + n.breite).length) return 'rechts';
+    if (mitte(x, l, n) && !stoert(x, l, x.a - n.vor, x.a - n.vor + n.breite).length) return 'mitte';
+    return x.e - n.breite >= VON && !stoert(x, l, x.e - n.breite, x.e).length ? 'links' : '';
+  };
   /** Rückt die Schrift des nächsten langen Eintrags zur Seite, wenn dort genug Platz ist. */
   const schiebe = (x, n) => {
     const ende = x.a + n.breite, s = stoert(x, weich, x.a, ende), o = s[0];
@@ -139,7 +150,7 @@ function verteileSchilder(alle, belegt, hoehe, f) {
     o.x.name.ab = Math.max(o.x.name.ab ?? 0, ende - o.x.a); o.e = Math.min(o.x.e, ende + textBreite(o.x.name));
     return 'rechts';
   };
-  const setze = (x, k, wo) => { x.name = { ...k, wo }; schilder.push({ x, h: hoehe(x), ...(wo === 'rechts' ? { a: x.a, e: x.a + k.breite } : { a: x.e - k.breite, e: x.e }) }); };
+  const setze = (x, k, wo) => { x.name = { ...k, wo }; schilder.push({ x, h: hoehe(x), ...(wo === 'mitte' ? { a: x.a - k.vor, e: x.a - k.vor + k.breite } : wo === 'rechts' ? { a: x.a, e: x.a + k.breite } : { a: x.e - k.breite, e: x.e }) }); };
   /** Notlösung: die Seite, auf der am wenigsten verdeckt wird. */
   const eng = (x, n) => [['rechts', x.a, x.a + n.breite], ['links', x.e - n.breite, x.e]].filter(([, a, e]) => a >= VON && e <= BIS)
     .map(([wo, a, e]) => [stoert(x, weich, a, e).reduce((s, o) => s + Math.min(e, o.e) - Math.max(a, o.a), 0), wo]).sort((p, q) => p[0] - q[0])[0] ?? [Infinity, 'rechts'];
@@ -177,7 +188,7 @@ function verteileSchilder(alle, belegt, hoehe, f) {
     const W = bis - s.a - f.rem(.6), n = s.x.name, titel = String(s.x.titel ?? '').trim(), zeit = kurzZeit(alsZeit(s.x.a));
     const text = platz => gekuerzt(titel, t => f(t) <= platz) || (vorne(titel.split(/\s+/)[0]).slice(/\s/.test(titel) ? 0 : 1).find(t => f(t) <= platz) ?? '');
     const mit = text(W - f(zeit, true) - f.px(5)), ohne = text(W);
-    Object.assign(n, mit ? { zeilen: [mit], zeit, dahinter: true } : { zeilen: [ohne || zeit], zeit: '', dahinter: false }, { breite: Math.max(bis - s.a - f.px(1), s.x.e - s.x.a) });
+    Object.assign(n, mit ? { zeilen: [mit], zeit, dahinter: true } : { zeilen: [ohne || zeit], zeit: '', dahinter: false }, { breite: Math.max(bis - s.a - f.px(1), s.x.e - (n.wo === 'mitte' ? s.a : s.x.a)) });
     s.e = s.a + n.breite;
   }
   return { schilder, nochmal: false };
@@ -187,7 +198,7 @@ function verteileSchilder(alle, belegt, hoehe, f) {
  * Beschriftung einer Zeile auf dem iPad. Jeder Eintrag zeigt Name und Uhrzeit. Ist er dafür zu kurz, wird sein Schild breiter:
  * zuerst dorthin, wo der Plan leer ist, dann über das leere Ende eines langen Nachbarn, dann rückt dessen Schrift nach rechts (`ab`).
  * Liegen kurze Einträge dicht hintereinander, stehen sie halb hoch übereinander (spur/spuren).
- * name = { wo: 'innen' | 'rechts' | 'links' (dorthin ragt das Schild hinaus) | '', zeilen, zeit, dahinter, breite }.
+ * name = { wo: 'innen' | 'rechts' | 'links' | 'mitte' (dorthin ragt das Schild hinaus, bei 'mitte' um `vor` nach links) | '', zeilen, zeit, dahinter, breite }.
  * Danach füllen `frei` die Lücken ab 30 Minuten: { a, e, von, bis } (von–bis = Platz für die Schrift).
  */
 export function benenne(liste, vorlagen, f) {
@@ -220,7 +231,7 @@ function freizeit(l, f) {
 
 const inhalt = n => html`<b class="${n.zeilen.length > 1 || n.dahinter ? 'zwei' : ''}">${n.zeilen.map((z, i) => html`${i ? roh(' <br>') : ''}${z}`)}${n.dahinter ? html` <small>${n.zeit}</small>` : ''}</b>${n.zeit && !n.dahinter ? html`<small>${n.zeit}</small>` : ''}`;
 /** Schild eines kurzen Eintrags: breiter als seine Zeit, der kräftige Teil zeigt die echte Länge. */
-const schild = (n, min) => html`<span class="schild ${n.wo}" style="width:calc(${(n.breite / min * 100).toFixed(1)}% + ${((n.breite / min - 1) * 2).toFixed(1)}px)">${inhalt(n)}</span>`;
+const schild = (n, min) => html`<span class="schild ${n.wo}" style="width:calc(${(n.breite / min * 100).toFixed(1)}% + ${((n.breite / min - 1) * 2).toFixed(1)}px)${n.wo === 'mitte' ? `;left:calc(${(-n.vor / min * 100).toFixed(1)}% - ${(n.vor / min * 2).toFixed(1)}px)` : ''}">${inhalt(n)}</span>`;
 /** Schrift hinter einem fremden Schild: Prozente beim Innenabstand zählen ab der ganzen Spur. */
 const einzugAussen = n => (n.wo === 'innen' && n.ab ? `;padding-left:calc(${(n.ab / SPANNE * 100).toFixed(2)}% + .4375rem);padding-right:0` : '');
 const beschriftet = (n, min) => (n.wo === 'innen' ? inhalt(n) : n.wo ? schild(n, min) : '');
@@ -254,7 +265,7 @@ function blockHoch({ b, a, e, spur, spuren }) {
   const breite = `;left:calc(100% * ${spur} / ${spuren});width:calc(100% / ${spuren} - 2px)`;
   const klasse = ['block', 'hoch', spuren > 1 && 'lane', min < 45 && 'eng', min < 30 && 'mini', spuren > 1 && min >= 30 && min < 60 && 'schmal2', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
   const zeit = html`<small>${min >= (spuren > 1 ? 60 : 30) ? spanne(a, e) : kurzZeit(alsZeit(a))}</small>`;
-  return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lageHoch(a, e)}${roh(breite)};--f:${punkt(blockFarbe(b))};--p:${punkt(blockFarbe(b))};background:${f.f};color:${f.t}"><b>${b.titel}</b>${zeit}<span class="griff u" data-griff="r"></span></div>`;
+  return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lageHoch(a, e)}${roh(breite)};--f:${punkt(blockFarbe(b))};--hof:${f.voll ?? f.f};--p:${punkt(blockFarbe(b))};background:${f.f};color:${f.t}"><b>${b.titel}</b>${zeit}<span class="griff u" data-griff="r"></span></div>`;
 }
 
 function block({ b, a, e, spur, spuren, name }) {

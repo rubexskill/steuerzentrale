@@ -19,7 +19,7 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 - **Kein Gummiband:** Die Seite selbst rollt nie, beim Wischen bewegt sich nur, was rollen soll (`js/rand.js` und die Regeln oben in `css/app.css`). Neue Rollbereiche dort eintragen.
 - **Ränder:** Höhe und sichere Bereiche nur über `--hoehe`, `--oben` und `--unten` (`js/hoehe.js`), nie direkt `100vh` oder `env(…)`.
 - Immer mit Rändern für Notch und Home-Balken testen (`rand` in `tests/hilfen.mjs`): iPad oben 24 und 32, unten 20.
-- Was ganz zu sehen sein muss, bekommt `data-passend="alle"` (rückt zusammen, statt Zeilen auszublenden).
+- **Volle Kacheln:** Listen mit `data-passend` verstecken nie etwas. Passt nicht alles, rollt die Liste in der Kachel mit weichem Rand. `data-passend="eng"` rückt vorher zusammen (Gewohnheiten: bis 6 ganz zu sehen, ab 7 in normaler Größe rollen). Nie so klein machen, dass Namen unlesbar werden. Prüfdaten dafür: `stress()` in `tests/platzhalter.mjs`.
 - **iOS 26 legt oben einen Schleier** über Apps vom Home-Bildschirm, bis gut 40 px unter die Statusleiste. Dort steht nie etwas Wichtiges (`--luft` in `css/app.css`).
 - Texte nie mitten im Wort kürzen oder trennen, Uhrzeiten nie umbrechen. Jeder Eintrag im Tagesplan zeigt immer Name und Uhrzeit, auch wenn er nur 15 Minuten lang ist.
 - Nichts von Hand eintragen, was sich automatisch holen lässt (Gesundheit, Limits, Status). Fenster und Eingaben wie in iOS: von unten hoch, neue Einträge direkt in der Liste.

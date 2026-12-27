@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 8, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 9, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -112,7 +112,16 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
-- **Neu in Version 7 und 8 – dein Feedback vom iPad:**
+- **Neu in Version 9 – große Test- und Politur-Runde:**
+  - **Volle Kacheln:** Listen verstecken nichts mehr, sie rollen in der Kachel mit weichem Rand. Ausprobiert mit 12 Gewohnheiten, 30 To-dos, 10 Terminen an einem Tag, 25 Inbox-Einträgen, 12 Projekten, 10 Hausaufgaben und 6 Klausuren.
+  - **Gewohnheiten:** Bis 6 rücken sie zusammen, ab 7 rollt die Liste in normaler Größe. Nur kleiner machen war unlesbar.
+  - **Termine:** alle vom Tag, die Liste startet beim aktuellen. **Schule:** Klausuren bleiben auch neben vielen Hausaufgaben zu sehen.
+  - **Tagesplan:** Viele kurze Blöcke hintereinander stehen in drei Reihen. Auf dem iPhone steht die Uhrzeit bei zwei Blöcken nebeneinander unter dem Namen. Die rote Linie streicht keine Schrift mehr durch.
+  - **Voller Abend:** Kurze Blöcke vor dem Tagesende zeigen den ganzen Namen, statt nach einem Wort abzubrechen.
+  - **iPhone:** „Schule“ und „To-dos“ wurden bei langen Titeln breiter als der Bildschirm, lange Projektnamen zerlegten die Zeile. Beides behoben.
+  - **Kleines:** g, p und y werden nicht mehr unten abgeschnitten, richtiges Minus beim Wetter.
+  - **Sicherheit:** Im öffentlichen Repo stehen auch in alten Ständen keine Schlüssel und keine Einträge aus der Zentrale. Gesundheitswerte lädt die App nur verschlüsselt hoch.
+- **Version 7 und 8 – dein Feedback vom iPad:**
   - **Gesundheit:** nichts mehr von Hand. Kurzbefehl schickt die Werte, das Gerät verschlüsselt sie vorher. Athlytic hat eine eigene Export-Aktion (Pro).
   - **Ruckeln:** Ziehen und Wischen laufen über die Grafikkarte, Buchstaben verschwimmen nicht mehr.
   - **Tagesplan:** einmal tippen = Block leuchtet und lässt sich ziehen oder verlängern, Doppeltipp = Bearbeiten, daneben tippen = Auswahl weg.
@@ -141,7 +150,6 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Schreibt ein Claude direkt in `lernpool.json`, geht es genauso weiter.
 - **Version 4 – iPad-Layout, 3D-Netz, Lernen planen, Tagesvorlagen:**
   - **Oben und unten:** Kopf liegt mit Luft unter der Statusleiste, die Kacheln gehen bis knapp über den Home-Balken, die Zeile „Abgeglichen · Einstellungen · Version“ steht klein darunter. Vermutliche Ursache: iOS meldet Apps vom Home-Bildschirm eine zu kurze Fensterhöhe. `js/hoehe.js` gleicht das aus.
-  - **Gewohnheiten:** Bis 6 passen ganz in die Kachel (sie rücken zusammen), ab 7 rollt die Liste.
   - **Wetter:** „morgen ab 11 Uhr Regen“ steht ganz da, „morgen“ klein davor.
   - **Zentrale-Netz in 3D:** dreht sich selbst, ein Finger dreht, zwei Finger zoomen. In groß mit Namen, Antippen zeigt Dateiname und Inhalt. Ohne WebGL bleibt das flache Netz.
   - **Klausur antippen:** Lernstand, Countdown, Lernblöcke zum Abhaken, Themen, Material. „Lernplan erstellen“ legt einen Auftrag in die Inbox, Claude schreibt die Blöcke. In der Schule-Kachel steht „in 23 T. · 30 %“.
@@ -161,7 +169,14 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 
 ## Als Erstes testen (auf dem echten iPad)
-App einmal ganz schließen und neu öffnen. Unten muss „Version 8“ stehen.
+App einmal ganz schließen und neu öffnen. Unten muss „Version 9“ stehen.
+
+**Neu in Version 9**
+1. **Rollen in der Kachel:** in einer vollen Liste (To-dos, Projekte) mit dem Finger hoch und runter. Läuft es weich, und bleibt die Seite dahinter stehen?
+2. **Wischen darin:** in derselben Liste einen Eintrag nach links wischen. Kommt „Löschen“, ohne dass die Liste mitrollt?
+3. **Gehirn groß:** drehen und zoomen. Das kann ich hier nicht wie auf dem iPad messen.
+
+**Aus Version 7 und 8**
 1. **Gesundheit:** Kurzbefehl nach der Anleitung oben bauen. Kommt „✓ Verschlüsselt angekommen“?
 2. **Tagesplan:** Block antippen, ziehen, am Rand verlängern, daneben tippen. Läuft es weich? Doppeltipp öffnet Bearbeiten?
 3. **Löschen:** Eintrag langsam nach links wischen. Bleiben die Buchstaben scharf?
@@ -192,13 +207,13 @@ App einmal ganz schließen und neu öffnen. Unten muss „Version 8“ stehen.
 - **Sprache in der Home-Bildschirm-App:** Apple schaltet das je nach iPadOS ab. Dann öffnet sich das Textfeld und das Mikro auf der Tastatur geht immer.
 - **Wetter:** mit nachgestellten Antworten getestet, der echte Dienst (Open-Meteo, kostenlos) war von hier aus gesperrt.
 - **Abgleich:** läuft mit echtem Schlüssel (erster Abgleich vom Gerät am 26.12.). Zwei echte Geräte gleichzeitig sind nur nachgestellt getestet.
+- **Sehr voller Tag auf dem 11-Zoll-iPad:** Überlappen sich viele kurze Blöcke, fehlt bei einzelnen die Uhrzeit oder der Name. Doppeltipp auf den Block oder „Woche“ zeigt alles.
 - **Limits automatisch:** Von Hand ausgelöst hat der Hook aus einer Cloud-Sitzung echte Werte eingetragen. Ob das Setup-Skript ihn in neuen Cloud-Sitzungen von allein startet, zeigt die nächste Sitzung. Auf dem Surface ist er noch nicht eingerichtet. In der Cloud kostet eine Abfrage gut 1000 Tokens des kleinsten Modells, höchstens alle 10 Minuten.
 - **Limits ohne Claude Code:** Nutzt du nur den normalen Claude-Chat, erfährt das Dashboard davon nichts. Der Ring wird dann blasser.
 - **Hausaufgaben:** Fächer erkennt die App an einer festen Liste und an Fächern, die schon eingetragen sind.
 - **Gesundheits-Kurzbefehl:** Verschlüsseln, Hochladen und Anzeigen sind im Emulator durchgetestet. Die Aktionen auf dem iPhone selbst konnte ich nicht ausprobieren, ihre deutschen Namen können leicht abweichen. Den Aufbau des Athlytic-Exports kenne ich nicht aus erster Hand, die App erkennt die Felder am Namen.
 
 ## Als Nächstes
-- Großer Stresstest und gründliches Durchtesten (Punkt 16, eigener Auftrag)
 - „Lehrer fragen“ (Punkt 11), große Design-Runde, eigene Schul-App, Wetter-Figur nach deinen Fotos
 - Später: Kleiderschrank für genauere Anzieh-Tipps
 

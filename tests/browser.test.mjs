@@ -974,6 +974,14 @@ for (const [name, groesse, rand] of [['iPad quer 13', [1366, 1024], IPAD26], ['i
     return p;
   });
 }
+test('Tagesplan: kurze Blöcke am Tagesende zeigen den ganzen Namen und bleiben im Plan', async () => {
+  const d = daten(); d.termine.termine = [];
+  d.plan.bloecke = [['18:30', '21:15', 'Film mit Abendessen'], ['21:45', '22:15', 'Beispiel aufräumen'], ['22:15', '22:30', 'Zähne putzen'], ['22:30', '22:45', 'Licht aus, schlafen']].map(([start, ende, titel], i) => ({ id: 'n' + i, datum: HEUTE, start, ende, titel, farbe: 'blau' }));
+  const p = await oeffne({ groesse: [1366, 1024], rand: IPAD, touch: true, daten: d });
+  const l = await p.evaluate(() => { const s = document.querySelector('.pspur').getBoundingClientRect(); return [...document.querySelectorAll('.pspur .block .schild')].slice(0, 3).map(e => [e.innerText.replace(/\s+/g, ' ').trim(), e.getBoundingClientRect().right <= s.right + 1.5]); });
+  assert.deepEqual(l, [['Beispiel aufräumen 21:45', true], ['Zähne putzen 22:15', true], ['Licht aus, schlafen 22:30', true]]);
+  return p;
+});
 test('Volle Liste: mit dem Finger rollen, Stelle bleibt beim Neuzeichnen, Wischen löscht weiter', async () => {
   const p = await oeffne({ groesse: [1366, 1024], rand: IPAD, touch: true, daten: stress() }), f = await finger(p), l = p.locator('#gewohnheiten .liste');
   const [x, y] = await mitte(p, '#gewohnheiten .liste');
