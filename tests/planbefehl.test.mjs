@@ -203,6 +203,21 @@ export const SAETZE = [
   ['wir essen heute erst um 20 uhr', [{ art: 'um', name: 'Abendessen', um: U(20) }]],
   ['pack noch 30 minuten spaziergang rein', [{ art: 'neu', titel: 'Spaziergang', dauer: 30 }]],
   ['bitte alles um eine stunde verschieben', [{ art: 'alles', plus: 60 }]],
+  // ── dritte Runde
+  ['heute training fällt aus', [{ art: 'weg', name: 'Hockeytraining' }], 9, ['Gym', 'Hockeytraining']],
+  ['sport fällt heute aus', [{ art: 'gym', an: false }]],
+  ['gym am montag statt morgen', [{ art: 'gym', tag: DO, an: false }, { art: 'gym', tag: MO, an: true }]],
+  ['morgen vormittag lernen statt nachmittag', [{ art: 'um', tag: DO, name: 'lernen', teil: 'frueh' }]],
+  ['morgen bin ich ab 12 uhr bei opa', [{ art: 'weg-von-zuhause', tag: DO, von: U(12) }]],
+  ['wir fahren am freitag um 10 uhr zu oma', [{ art: 'weg-von-zuhause', tag: FR, von: U(10) }]],
+  ['ich hab am sonntag um elf ein spiel muss um halb zehn los', [{ art: 'termin', tag: SO, titel: 'Spiel', um: U(11), anfahrt: 90 }]],
+  ['ab jetzt frei', [{ art: 'frei', tag: MI }]],
+  ['coden heute abend', [{ art: 'um', name: 'Coden', teil: 'abend' }]],
+  ['heute um viertel vor 9 bett', [{ art: 'bett', um: U(20, 45) }]],
+  ['ich bin um drei fertig', [{ art: 'weg-von-zuhause', bis: U(15) }]],
+  ['morgen will ich um 7 aufstehen und um 8 ins gym', [{ art: 'aufstehen', tag: DO, um: U(7) }, { art: 'gym', tag: DO, um: U(8) }]],
+  ['ey ich komm heute später ich bin erst um sechs zuhause', [{ art: 'weg-von-zuhause', bis: U(18) }]],
+  ['am samstag turnier von 9 bis 17 uhr', [{ art: 'termin', tag: SA, um: U(9), dauer: 480, spiel: true }]],
   ['mach die letzte änderung rückgängig', [{ art: 'zurueck', letzte: true }]],
   ['kein Gym heute und früher ins Bett', [{ art: 'gym', an: false }, { art: 'bett', plus: -60 }]],
 ];
@@ -214,7 +229,7 @@ export const NICHT = [
   'Mit Jim über das Projekt reden', 'Website für den Verein bauen', 'Buch über Schlaf lesen', 'Notiz: Schlaf ist wichtig', 'Rechnung bezahlen', 'Neue Idee für die Zentrale',
 ];
 /** Klingt nach dem Plan, ist aber zu frei für feste Regeln: geht als Wunsch an Claude */
-export const WUNSCH = ['Mach meinen Tag morgen entspannter', 'Plan den Tag so, dass ich mehr Freizeit habe', 'Ich will heute irgendwie produktiver sein', 'Verschieb das irgendwie sinnvoll', 'Bau mehr Pausen in den Tagesplan ein', 'Morgen erst zur dritten Stunde'];
+export const WUNSCH = ['Mach meinen Tag morgen entspannter', 'Plan den Tag so, dass ich mehr Freizeit habe', 'Ich will heute irgendwie produktiver sein', 'Verschieb das irgendwie sinnvoll', 'Bau mehr Pausen in den Tagesplan ein', 'Morgen erst zur dritten Stunde', 'ich will jeden tag um 9 aufstehen', 'ab jetzt immer um 22 Uhr ins Bett', 'spiel um 14 uhr auf 15 uhr verschoben'];
 
 const passt = (ist, soll) => Object.entries(soll).every(([a, b]) => ist?.[a] === b);
 const text = l => JSON.stringify(l);

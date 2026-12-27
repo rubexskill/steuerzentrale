@@ -89,6 +89,7 @@ function zeitAus(g, teil) {
 
 function bausteine(t, k) {
   const b = { tage: [], ziel: '', weg: '', teil: '', dauer: null, zeiten: [] };
+  t.alle(/\b(?:an)?statt (?:am |dem )?(?:frueh|vormittags?|mittags?|nachmittags?|abends?)\b/g);     // „vormittags statt nachmittags“
   const setzeTeil = x => { if (x) b.teil = TEIL[x] ?? b.teil; };
   for (const m of t.alle(RE_DATUM)) { const d = datumAus(m[2].replace('maerz', 'März'), k.heute); if (d) { if (m[1]) b.ziel = d; else b.tage.push(d); } }
   for (const m of t.alle(RE_TAG)) {
@@ -142,8 +143,8 @@ const TEAMSPIEL = /\bspielen wir\b|\bwir spielen\b|\bspielen\b.*\bgegen\b/;
 const SPIEL = /\b(?:\w*spiel(?:tag)?|match|turnier|wettkampf|punktspiel)\b/, KEIN_SPIEL = /\b(?:spielen|spiele|videospiel\w*|computerspiel\w*|brettspiel\w*|beispiel\w*|spielfilm)\b/;
 const TERMIN = /\b(?:\w*termin|\w*arzt|\w*aerztin|zahnarzt|kiefer\w*|orthopaed\w*|physio\w*|friseur|frisoer|treffen|treffe|verabred\w*|geburtstag\w*|party|feier|konzert|kino|theater|\w+unterricht|stadion|essen gehen|besuch\w*|nachhilfe|probe|fahrschule|fahrstunde|fahrpruefung|gespraech|interview|meeting|call|telefonat|abholen|flug|zug|bus|kommt|kommen|elternabend|gottesdienst|kirche|impf\w*|sprechstunde|vorstellung|praktikum|besprechung|ausflug|dinner|date)\b/;
 const TERMIN_DAUER = [[/spiel|match|turnier|wettkampf/, 120], [/kino|konzert|party|feier|geburtstag|stadion|theater|ausflug|treff|verabred|besuch/, 150], [/arzt|friseur|physio|impf|orthopaed/, 60]];
-const HEIM = /\b(?:wieder da|heim|zuhause|zu hause|nach hause|zurueck)\b/, WEG = /\b(?:weg|unterwegs|nicht da|ausser haus|nicht zuhause|beschaeftigt|in der stadt|verplant)\b/;
-const BETT = /\b(?:ins bett|in bett|zu bett|bettzeit|schlafen (?:gehen|gehe|legen)|geh\w* .*schlafen|einschlafen|schlafenszeit|pennen gehen|hinlegen|(?:ins|im) nest|im bett(?! bleib| lieg))\b/;
+const HEIM = /\b(?:wieder da|bin (?:\w+ ){1,4}fertig|heim|zuhause|zu hause|nach hause|zurueck)\b/, WEG = /\b(?:weg|unterwegs|nicht da|ausser haus|nicht zuhause|beschaeftigt|in der stadt|verplant)\b/;
+const BETT = /\b(?:ins bett|in bett|zu bett|bettzeit|schlafen (?:gehen|gehe|legen)|geh\w* .*schlafen|einschlafen|schlafenszeit|pennen gehen|hinlegen|(?:ins|im) nest|im bett(?! bleib| lieg)|bett$)\b/;
 const WACH = /\b(?:wach (?:bleiben|bleibe|sein)|bleib\w* .*wach|aufbleiben|bleib\w* .*auf|aufbleibe)\b/;
 const AUF = /\b(?:(?:frueher|spaeter|zeitig) raus|aufstehen|aufwachen|aufgewacht|weck|wecke|wecker|geweckt|wecken|steh\w* .*auf|raus aus dem bett|aus dem bett|aufgestanden)\b/, SCHLAF = /\b(?:schlaf\w*|ausschlaf\w*|pennen|penne|ausgeschlafen|liegen bleiben|liegenbleiben|liegen|im bett bleiben|weiterschlafen|durchschlafen|doesen)\b/;
 const LERNEN = /\b(?:lernen|lernblock\w*|lernbloecke\w*|lernzeit\w*|lernsachen|gelernt|schulsachen|lernplan|fuer die schule|pauken|bueffeln)\b/;
@@ -285,7 +286,9 @@ function satzteil(w, k, erbt) {
   if ((spiel || TERMIN.test(s)) && NEIN.test(s) && !gym) { const e = vorhanden ? { d: tag, name: vorhanden.name } : b.tage.length ? null : finde(); return e ? aus({ art: 'weg', tag: e.d, name: e.name }) : null; }
   if ((spiel || TERMIN.test(s)) && !gym && /\b(?:verschoben|verlegt|verschieb\w*|verleg\w*|doch erst|jetzt erst)\b/.test(s)) { const e = vorhanden && !b.ziel ? { d: tag, name: vorhanden.name } : finde(), u = tagsueber(zuerst, b, k, b.ziel || tag); if (e && (b.ziel || u != null)) return aus({ art: 'um', tag: e.d, name: e.name, ...(b.ziel && b.ziel !== e.d && { auf: b.ziel }), ...(u != null && { um: u }) }); if (!e) return null; }
   const verschiebt = b.ziel || (VERSCHIEB.test(s) && vorhanden) || (vorhanden && (z || b.dauer) && (SPAETER.test(s) || FRUEHER.test(s)));
-  const anfahrt = t.hat(/\b(?:anfahrt|fahrt|hinfahrt|weg dahin|fahren)\b/) && b.dauer ? b.dauer : null;
+  let anfahrt = t.hat(/\b(?:anfahrt|fahrt|hinfahrt|weg dahin|fahren)\b/) && b.dauer ? b.dauer : null;
+  // „Spiel um elf, muss um halb zehn los“: Die zweite Uhrzeit ist die Abfahrt
+  if (spiel && b.zeiten.length === 2 && !b.spanne && /\b(?:los|abfahrt|treffpunkt)\b/.test(s)) { const l = b.zeiten.map(x => tagsueber(x, b, k, tag, true)), d = Math.abs(l[0] - l[1]) % 720; if (d >= 15 && d <= 300) { anfahrt = d; b.zeiten.splice(l[0] > l[1] ? 1 : 0, 1); t.streicheWoerter(/^(?:muss|muessen|abfahrt|treffpunkt)$/); } }
   if ((spiel || (TERMIN.test(s) && !gym && !LERNEN.test(s) && !HEIM.test(s))) && !verschiebt && !(vorhanden && !spiel && !TERMIN.test(um(vorhanden.name)) && !/\b(?:treff\w*|mit)\b/.test(s))) {
     const [von, ende] = b.spanne ?? [b.zeiten.find(x => x.vor !== 'bis'), bis && z !== bis ? bis : null];
     if (!von && (/^(?:weil|denn)$/.test(w[0].n) || (!ausdruecklich && !spiel))) return null;      // „weil morgen Spiel ist“ ist nur der Grund
@@ -303,7 +306,7 @@ function satzteil(w, k, erbt) {
 
   // Unterwegs, später heim
   if (/\bunterwegs\b|\bbin (?:ich )?(?:\w+ )?weg\b/.test(s) && !z && !b.dauer && b.teil && !gym) { const T = { frueh: [8, 12], mittag: [12, 14], nach: [13, 18], abend: [18, 22] }[b.teil]; if (T) return jeTag(d => ({ art: 'weg-von-zuhause', tag: d, von: T[0] * 60, bis: T[1] * 60, annahme: `${T[0]} bis ${T[1]} Uhr` })); }
-  if (z && z.vor !== 'bis' && /\b(?:muss|gehe|fahre)\b.*\blos$/.test(s) && !gym) { const a = tagsueber(z, b, k, tag, true); return aus({ art: 'weg-von-zuhause', tag, von: a, bis: a + (b.dauer ?? 180), ...(!b.dauer && { annahme: '3 Stunden' }) }); }
+  if (z && z.vor !== 'bis' && !b.spanne && !gym && !LERNEN.test(s) && ((z.vor === 'ab' && /\bbin\b.*\b(?:bei|beim|im|in)\b/.test(s)) || /\b(?:fahre|fahren)\b.*\b(?:zu|zum|zur|nach|in)\b/.test(s) || /\b(?:muss|gehe|fahre)\b.*\blos$/.test(s))) { const a = tagsueber(z, b, k, tag, true); return aus({ art: 'weg-von-zuhause', tag, von: a, bis: a + (b.dauer ?? 180), ...(!b.dauer && { annahme: '3 Stunden' }) }); }
   if (z?.vor === 'bis' && !b.spanne && /\bbin\b.*\b(?:bei|beim|im|in|auf)\b/.test(s) && !gym && !LERNEN.test(s) && !SCHLAF.test(s)) return aus({ art: 'weg-von-zuhause', tag, bis: tagsueber(z, b, k, tag) });
   if ((HEIM.test(s) || WEG.test(s)) && (z || b.dauer) && !gym && !LERNEN.test(s) && !(WEG.test(s) && vorhanden && !HEIM.test(s) && !/\b(?:bin|unterwegs)\b/.test(s))) {
     if (!z) return SPAETER.test(s) ? aus({ art: 'weg-von-zuhause', tag, plus: b.dauer }) : null;
@@ -320,6 +323,8 @@ function satzteil(w, k, erbt) {
     const T = new Teil(w), alt = statt[1] === 'gym' ? 'gym' : statt[1] === 'lernen' ? 'lernen' : eintrag(new Teil([{ n: statt[1], o: statt[1] }]), k.namen(tag))?.name;
     if (alt) { T.w.forEach((x, i) => { if (/^(?:an)?statt$/.test(x.n) || x.n === statt[1] || t.weg.has(i)) T.weg.add(i); }); const neu = titelAus(T); return neu && !/^gym$/i.test(um(neu)) ? aus({ art: 'ersetze', tag, name: alt, titel: neu }) : gym ? aus({ art: 'ersetze', tag, name: alt, titel: 'Gym', gym: true }) : null; }
   }
+  // „Training fällt aus“: das Mannschaftstraining, sonst das Gym
+  if (nein && !gym && !b.ziel && !vorhanden && /\b(?:\w*training|sport)\b/.test(s)) return (l => (l.length ? aus(...l) : null))(tage.map(d => { const n = k.namen(d).find(x => /training|sport|hockey|fu(?:ß|ss)ball/i.test(x) && !/kraft/i.test(x)); return n ? { art: 'weg', tag: d, name: n } : k.namen(d).some(x => /\bgym\b/i.test(x)) ? { art: 'gym', tag: d, an: false } : null; }).filter(Boolean));
   // Mehreres auf einmal streichen
   if (nein && /\b(?:sondern|stattdessen)\b/.test(s) && !gym && !b.ziel) return null;
   if (nein && !b.ziel && !b.weg && !z) { const l = listeVon(); if (l.length > 1) return jeTag(d => l.map(n => (n === 'gym' ? { art: 'gym', tag: d, an: false } : n === 'lernen' ? { art: 'lernen', tag: d, an: false } : { art: 'weg', tag: d, name: n }))); }
@@ -329,7 +334,7 @@ function satzteil(w, k, erbt) {
   if (gym) {
     const u = tagsueber(b.zeiten.find(x => x.vor !== 'bis') ?? null, b, k, b.ziel || tag, /\b(?:vor der schule|morgens|frueh)\b/.test(s)), d = b.dauer;
     if (b.ziel && b.ziel !== tag) return aus({ art: 'gym', tag, an: false }, { art: 'gym', tag: b.ziel, an: true, ...(u != null && { um: u }) });
-    if (b.weg && b.tage[1]) return aus({ art: 'gym', tag: b.weg, an: false }, { art: 'gym', tag: b.tage[1], an: true, ...(u != null && { um: u }) });
+    if (b.weg && b.tage[1]) return aus({ art: 'gym', tag: b.weg, an: false }, { art: 'gym', tag: b.tage.find(x => x !== b.weg), an: true, ...(u != null && { um: u }) });
     if (nein && b.tage.length === 2 && /\b(?:sondern|dafuer|stattdessen)\b/.test(s)) return aus({ art: 'gym', tag, an: false }, { art: 'gym', tag: b.tage[1], an: true, ...(u != null && { um: u }) });
     if (nein) return jeTag(x => ({ art: 'gym', tag: x, an: false }));
     if (/\b(?:kuerzer|weniger lang)\b/.test(s) || (/\bnur\b/.test(s) && d)) return aus({ art: 'laenge', tag, name: 'gym', ...(/\bnur\b/.test(s) && d ? { dauer: d } : { plus: -(d ?? 30), ...(!d && { annahme: '30 Minuten kürzer' }) }) });
@@ -378,6 +383,7 @@ function satzteil(w, k, erbt) {
     if (d) return aus({ art: 'laenge', tag, name: n, dauer: d });
     if (b.teil && /\b(?:lieber|erst|verschieb\w*|leg\w*|schieb\w*)\b/.test(s)) return aus({ art: 'um', tag, name: n, teil: b.teil });
     if (danach) return aus({ art: 'um', tag, name: n, danach: true });
+    if (b.teil && (ausdruecklich || w.length < 4) && !/\bgut\b/.test(s) && t.uebrig().every(x => FLOSKEL.test(x.n) || bn.includes(x.n))) return aus({ art: 'um', tag, name: n, teil: b.teil });
     if (/\b(?:doch|wieder)\b/.test(s) || (b.teil && /\b(?:will|moechte|mache|gehe|gucke?n?|schauen)\b/.test(s))) return aus({ art: 'doch', tag, name: n });
     return null;
   }
@@ -474,8 +480,10 @@ export function versteh(text, k) {
     return n ? { ...rest0, nach: n } : rest0;
   });
   befehle = befehle.filter((b, i) => !befehle.slice(0, i).some(a => JSON.stringify(a) === JSON.stringify(b)));
+  // „Ich will jeden Tag um 9 aufstehen“ ändert die Vorlage, nicht einen Tag: Das macht Claude
+  if (befehle.length && /\b(?:immer|dauerhaft|grundsaetzlich|jeden (?:tag|abend|morgen|\w+tag|mittwoch)|jede woche|ab sofort)\b/.test(ganz) && !/\bwie immer\b|\bimmer noch\b|\b(?:diese|naechste|ganze) woche\b/.test(ganz)) return { befehle: [], rest: [], wunsch: true };
   const alle = [...k.namen(k.heute), ...k.namen(plusTage(k.heute, 1))];
-  const wunsch = !befehle.length && !FRAGE.test(ganz) && !SCHON.test(ganz) && (PLANIG.test(ganz) || (/\b(?:heute|morgen|gleich|jetzt)\b/.test(ganz) && (/\b(?:gym|lernen|aufstehen|schlafen|bett)\b/.test(ganz) || !!eintrag(new Teil(w), alle)) && !/\b(?:kaufen|besorgen)\b/.test(ganz)));
+  const wunsch = !befehle.length && !FRAGE.test(ganz) && !SCHON.test(ganz) && (PLANIG.test(ganz) || (SPIEL.test(ganz) && !KEIN_SPIEL.test(ganz) && (NEIN.test(ganz) || /\bver(?:schoben|legt)\b/.test(ganz))) || (/\b(?:heute|morgen|gleich|jetzt)\b/.test(ganz) && (/\b(?:gym|lernen|aufstehen|schlafen|bett)\b/.test(ganz) || !!eintrag(new Teil(w), alle)) && !/\b(?:kaufen|besorgen)\b/.test(ganz)));
   return { befehle, rest, wunsch };
 }
 export const gueltigerBefehl = b => !!b && typeof b.art === 'string' && istTag(b.tag);

@@ -113,6 +113,17 @@ test('Alle Sätze: nichts überlappt, nichts Ungültiges, und „wieder normal�
     }
   }
 });
+test('Abends länger: Abendroutine und Schlafen rutschen dahinter', () => {
+  const { r, s } = sag(stand(9), 'heute um 21 uhr 30 eine stunde telefonieren'), z = zeiten(s);
+  assert.equal(z.Telefonieren, '21:30-22:30'); assert.equal(z.Schlafen, '23:00-23:30');
+  assert.ok(!r.tage[0].weg.some(x => /schlafen/i.test(x.titel)));
+  const p = sag(stand(9), 'heute party um 20 uhr'); assert.equal(zeiten(p.s).Schlafen, '23:00-23:30');
+  assert.ok(!sag(stand(9), 'heute bis 1 uhr wach bleiben').r.tage[0].weg.some(x => /schlafen/i.test(x.titel)), '„Schlafen fällt weg“ steht nie da');
+});
+test('Früh am Morgen mit Uhrzeit: Aufstehen kommt davor', () => {
+  const z = zeiten(sag(stand(9), 'morgen um halb 6 joggen').s, DO);
+  assert.equal(z.Joggen, '5:30-6:30'); assert.equal(z.Aufstehen, '4:45-5:15');
+});
 test('Vergangenes bleibt stehen', () => {
   const z = zeiten(sag(stand(15), 'Alles eine Stunde später').s);
   assert.equal(z.Coden, '11:30-13:00'); assert.equal(z.Mittagessen, '13:00-13:45');

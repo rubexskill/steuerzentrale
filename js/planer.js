@@ -39,12 +39,12 @@ const eintragVon = {
   termin: t => { const a = inMinuten(t.zeit); return { titel: t.titel, a, e: Math.max(a + 15, inMinuten(t.ende) ?? a + 60), t }; },
 };
 /** Einträge eines Tages, ohne Vorlagen-Einträge, die ein eigener Block oder Termin schon ersetzt. */
-function tagesEintraege(t, w, vorlage) {
+function tagesEintraege(t, w, vorlage, abendBleibt) {
   const B = w.bloecke.filter(b => b.datum === t).map(eintragVon.block).filter(x => x.a != null && x.e > x.a);
   const T = w.termine.filter(x => x.datum === t && inMinuten(x.zeit) != null).map(eintragVon.termin).filter(x => !B.some(y => y.titel === x.titel && y.a === x.a));
   const K = w.klausuren.filter(k => k.datum === t && inMinuten(k.zeit) != null).map(k => ({ titel: `${k.fach || 'Klausur'}-Klausur`, a: inMinuten(k.zeit), e: inMinuten(k.zeit) + 90, klausur: k }));
   const eigen = [...B, ...T], gleichesDing = (v, x) => x.titel.toLowerCase() === v.titel.toLowerCase() || (istGym(v) && istGym(x)) || (RE.auf.test(v.titel) && RE.auf.test(x.titel));
-  const V = vorlage.map(eintragVon.vorlage).filter(v => !eigen.some(x => gleichesDing(v, x) || (!istSchule(v) && Math.min(x.e, v.e) - Math.max(x.a, v.a) >= (v.e - v.a) / 2)));
+  const V = vorlage.map(eintragVon.vorlage).filter(v => !eigen.some(x => gleichesDing(v, x) || (!istSchule(v) && !(abendBleibt && RE.abend.test(v.titel)) && Math.min(x.e, v.e) - Math.max(x.a, v.a) >= (v.e - v.a) / 2)));
   return [...V, ...eigen, ...K].sort((x, y) => x.a - y.a || x.e - y.e);
 }
 export const eintraegeAm = (t, s) => tagesEintraege(t, s, vorlageFuer(t, s.einstellungen, s.tage));
@@ -116,7 +116,7 @@ function rechne(t, w, befehle, hinweis) {
   const schule0 = typ !== 'schultag' && befehle.some(b => b.art === 'schule') && vorlageFuer(t, E, [], 'schultag').some(istSchule);
   // Schulfrei: die Vorlage für freie Tage, dazu festes Training vom Schultag
   const basis = frei0 ? (l => [...l, ...vorlageFuer(t, E).filter(v => istTeamSport(v) && !l.some(x => x.titel === v.titel))])(vorlageFuer(t, E, [], 'ferien')) : schule0 ? vorlageFuer(t, E, [], 'schultag') : vorlageFuer(t, E);
-  const hatVorlage = basis.length > 0, original = tagesEintraege(t, w, basis);
+  const hatVorlage = basis.length > 0, original = tagesEintraege(t, w, basis, true);
   let L = original.map(x => ({ ...x, alt: [x.a, x.e] }));
   const weg = [], umzug = [], info = { gym: undefined, lernen: undefined, grund: '' };
   // Steht es nur noch in der Vergangenheit und ist nicht abgehakt, ist es gemeint: „Gym heute um 18 Uhr“, obwohl es um 9 im Plan stand
@@ -269,6 +269,13 @@ function rechne(t, w, befehle, hinweis) {
     if (um < frueh.a) { wecke(um); weckt.e = Math.min(weckt.e, frueh.a); hinweis(`Aufstehen um ${uhrText(um)}, damit „${frueh.titel}“ passt.`); } else L = L.filter(y => y !== weckt);
   }
 
+  // Geht abends etwas länger, rutschen Abendroutine und Schlafen dahinter. Passt es nicht mehr vor Mitternacht, steht es einfach nicht da.
+  const abends = L.filter(x => RE.abend.test(x.titel) && !x.vorbei).sort((x, y) => x.a - y.a);
+  if (abends.length && !befehle.some(b => b.art === 'bett')) {
+    const spaet = Math.max(0, ...L.filter(x => !abends.includes(x) && (fest(x) || x.genau) && x.a < abends.at(-1).e && x.e > abends[0].a && x.e > 1080).map(x => x.e)), plus = spaet - abends[0].a;
+    if (plus > 0) for (const y of abends) { const l = y.e - y.a; y.a += plus; y.e = Math.min(1440, y.a + l); if (y.a > 1425) L = L.filter(z => z !== y); }
+  }
+
   // Ordnen
   const start = Math.max(auf, t === w.heute ? auf5(jetzt) : 0), schluss = info.bett ?? Math.min(...L.filter(x => RE.abend.test(x.titel)).map(x => x.a), bett);
   let frei = [[start, Math.max(start, schluss)]];
@@ -411,7 +418,8 @@ function vorschau(t, s, w) {
     const v = nimm(x), d = x.e - x.a, d0 = v && v.e - v.a;
     return { titel: x.titel, a: x.a, e: x.e, farbe: x.b?.farbe || (istLern(x) ? 'tuerkis' : x.t?.farbe) || '', art: !v ? 'neu' : d < d0 ? 'kuerzer' : d > d0 ? 'laenger' : v.a !== x.a ? 'verschoben' : 'gleich', ...(v && (v.a !== x.a || v.e !== x.e) && { altA: v.a, altE: v.e }), fest: !!(x.t || x.klausur || istSchule(x) || istTeamSport(x)) };
   });
-  const weg = offen.map(x => ({ titel: x.titel, a: x.a, e: x.e, ...(x.b && (n => n && { ziel: n.datum, um: n.start })(w.bloecke.find(b => b.id === x.b.id && b.datum !== t))), ...(!x.b && (z => z && { ziel: z.ziel })(w.schau.get(t)?.weg.find(y => y.ziel && y.titel === x.titel))) }));
+  // Schlafen nach Mitternacht steht nicht mehr im Tag, „fällt weg“ wäre aber Unsinn
+  const weg = offen.filter(x => !RE.schlafen.test(x.titel)).map(x => ({ titel: x.titel, a: x.a, e: x.e, ...(x.b && (n => n && { ziel: n.datum, um: n.start })(w.bloecke.find(b => b.id === x.b.id && b.datum !== t))), ...(!x.b && (z => z && { ziel: z.ziel })(w.schau.get(t)?.weg.find(y => y.ziel && y.titel === x.titel))) }));
   return { tag: t, vorher: V, nachher, weg, anders: weg.length > 0 || nachher.some(x => x.art !== 'gleich') };
 }
 
