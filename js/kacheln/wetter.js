@@ -104,7 +104,7 @@ export function zeichne() {
   if (!x) return void zeige(el, html`${kopf}<p class="leer"><b>${laedt ? 'Lädt …' : 'Kein Wetter da'}</b>${laedt ? '' : fehler || 'Tipp oben rechts zum Aktualisieren.'}</p>`);
   const zeit = new Date(w.zeit), naechstes = new Date(w.zeit + ALLE_MS), std = new Date().getHours();
   zeige(el, html`${kopf}<div class="wetterinnen"><div class="wetterlinks">
-      <div class="wgross">${BILD[bildFuer(x.code, std >= 7 && std < 19)]}<span>${x.grad}°</span></div>
+      <div class="wgross">${BILD[bildFuer(x.code, std >= 7 && std < 19)]}<span>${String(x.grad).replace('-', '−')}°</span></div>
       <div class="wregen">${x.trocken ? TROCKEN : REGEN_KLEIN}<span>${x.regen}${x.vor ? html`<small>${x.vor}</small>` : ''}</span></div>
       <div class="wtipp"><small>Anziehen · ${x.von}–${x.bis}\u00a0Uhr</small><b>${x.tipp.text}</b>${x.tipp.extra ? html`<span>${x.tipp.extra}</span>` : ''}</div>
       <p class="wstand">Stand ${uhr(zeit)} · ${fehler ? fehler : `neu um ${uhr(naechstes)}`}</p></div>

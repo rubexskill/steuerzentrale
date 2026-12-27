@@ -26,14 +26,14 @@ export function zeichne() {
   zeige($('#schule'), html`<div class="kopfzeile"><button class="titel gross" data-akt="schuleListe">Schule</button>
     ${l ? html`<a class="lehrer gross" href="${l}" target="_blank" rel="noopener">Lehrer fragen →</a>` : html`<button class="lehrer gross" data-akt="lehrer">Lehrer fragen →</button>`}</div>
     <div class="ueber paar"><span class="eine">Hausaufgaben${G.stoss.length || G.minuten ? '' : ' · antippen = Whiteboard'}</span>${G.minuten ? html`<button class="wink gross" data-akt="lernVerteilen">${dauerText(G.minuten)} verteilen ›</button>` : G.stoss.length ? html`<button class="wink stoss gross" data-akt="lernNeu">${G.stoss.length} überlappt · Neu verteilen</button>` : ''}</div>
-    <div class="liste" data-passend>${H.length ? H.map(h => {
+    <div class="liste hliste" data-passend style="--n:${H.length}">${H.length ? H.map(h => {
       const w = sichererLink(h.link) || sichererLink(lehrer.whiteboard), auf = html`<span class="eine">${text(h)}</span> ${PFEIL}`;
       return html`<div class="aufgabe ${h.erledigt ? 'fertig' : ''}" ${zeile('aufgabe', h.id)} ${h.erledigt ? 'data-weg' : ''}>
         <button data-akt="aufgabeFertig" data-id="${h.id}" aria-pressed="${h.erledigt ? 'true' : 'false'}" aria-label="${text(h)} abhaken"><span class="kreis">${ICON.haken}</span></button>
         ${w ? html`<a class="auf" href="${w}" target="_blank" rel="noopener">${auf}</a>` : html`<button class="auf" data-akt="aufgabe" data-id="${h.id}">${auf}</button>`}
         <span class="bis ${h.bis < heute && !h.erledigt ? 'spaet' : ''}">${frist(h.bis, heute)}</span></div>`;
-    }) : html`<button class="leer" data-akt="aufgabeNeu"><b>Nichts auf</b>Antippen, um etwas einzutragen.</button>`}
-    <div class="ueber k paar"><span>Klausuren</span><button class="einfuegen gross" data-akt="lernEinfuegen">Lernblöcke einfügen</button></div>${K.length ? '' : html`<button class="leer" data-akt="klausurNeu">Keine geplant. Antippen zum Eintragen.</button>`}${K.map(k => {
+    }) : html`<button class="leer" data-akt="aufgabeNeu"><b>Nichts auf</b>Antippen, um etwas einzutragen.</button>`}</div>
+    <div class="ueber k paar"><span>Klausuren</span><button class="einfuegen gross" data-akt="lernEinfuegen">Lernblöcke einfügen</button></div><div class="liste kliste" data-passend style="--n:${K.length}">${K.length ? '' : html`<button class="leer" data-akt="klausurNeu">Keine geplant. Antippen zum Eintragen.</button>`}${K.map(k => {
       const n = tageBis(k.datum, heute);
       return html`<button class="klausur" data-akt="klausur" ${zeile('klausur', k.id)}><span class="chip ${n < 10 ? 'bald' : ''}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} T.`} · ${lernstand(k, bloecke, lage(k.id).minuten).prozent} %</span><span class="eine" style="flex:1">${k.fach}</span><span class="bis">${kurzesDatum(k.datum)}</span></button>`;
     })}</div>`);

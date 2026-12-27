@@ -109,6 +109,20 @@ function knapp(x, name, f) {
   return arten.sort((p, q) => p.breite - q.breite)[0];
 }
 
+/** Kurze Einträge, die um x herum dicht aufeinander folgen und zu dritt übereinander passen */
+function ketteUm(x, alle) {
+  const l = alle.filter(o => !!o.b === !!x.b && o.e - o.a <= 45).sort((p, q) => p.a - q.a || p.e - q.e), i = l.indexOf(x);
+  if (i < 0) return [];
+  let v = i, b = i;
+  while (v > 0 && l[v].a - l[v - 1].e < 45) v--;
+  while (b < l.length - 1 && l[b + 1].a - l[b].e < 45) b++;
+  const k = l.slice(v, b + 1);
+  // Wer sich mit einem langen Eintrag überschneidet oder schon dreigeteilt ist, bleibt, wie er ist
+  return k.some((o, n) => o.spuren > 2 || (k[n + 3] && k[n + 3].a < o.e) || alle.some(z => !k.includes(z) && z.a < o.e && z.e > o.a)) ? [] : k;
+}
+/** Ganze Wörter vor einer Kürzung. Nur ein einzelnes sehr langes Wort wird notfalls gekappt. */
+const vorne = w => [w + '…', ...(w.length > 9 ? Array.from({ length: Math.min(w.length, 18) - 6 }, (_, i) => w.slice(0, Math.min(w.length, 18) - 1 - i) + '…') : [])];
+
 function verteileSchilder(alle, belegt, hoehe, f) {
   const schilder = [], textBreite = n => Math.max(...n.zeilen.map((s, i) => f(s) + (n.dahinter && i === n.zeilen.length - 1 ? f(n.zeit, true) + f.px(5) : 0)), n.dahinter ? 0 : f(n.zeit, true)) + f.rem(.6);
   for (const x of alle) x.name = innen(x, f);
@@ -136,6 +150,8 @@ function verteileSchilder(alle, belegt, hoehe, f) {
     const [verdeckt, seite] = eng(x, k);
     if (verdeckt < 6) { setze(x, k, seite); continue; }
     // Kein Platz für den ganzen Namen: mit dem nächstliegenden Nachbarn die Höhe teilen
+    const kette = x.spuren === 2 ? ketteUm(x, alle) : [];
+    if (kette.length > 2) { kette.forEach((o, i) => Object.assign(o, { spur: i % 3, spuren: 3 })); return { schilder, nochmal: true }; }
     const y = x.spuren > 1 ? null : alle.filter(o => o !== x && !!o.b === !!x.b && o.e - o.a <= 75).map(o => [Math.max(o.a - x.e, x.a - o.e), o]).filter(([d]) => d >= -.01 && d < 45).sort((p, q) => p[0] - q[0])[0]?.[1];
     if (y) {
       if (y.spuren > 1) Object.assign(x, { spur: y.spur ? 0 : 1, spuren: 2 });
@@ -143,12 +159,26 @@ function verteileSchilder(alle, belegt, hoehe, f) {
       return { schilder, nochmal: true };
     }
     x.name = { wo: '' };
-    for (let n = w.length - 1; n >= 0 && !x.name.wo; n--) {
-      if (n && FUELL.test(w[n - 1])) continue;
-      const kurz = knapp(x, n ? w.slice(0, n).join(' ') + '…' : w[0] + (w.length > 1 ? '…' : ''), f), ort = suche(x, hart, kurz) || suche(x, weich, kurz) || schiebe(x, kurz);
+    const texte = [];
+    for (let n = w.length - 1; n > 0; n--) if (!FUELL.test(w[n - 1])) texte.push(w.slice(0, n).join(' ') + '…');
+    texte.push(...vorne(w[0]).slice(w.length > 1 && !FUELL.test(w[0]) ? 1 : 0));
+    if (!texte.length) texte.push(w[0]);
+    for (const [n, text] of texte.entries()) {
+      if (x.name.wo) break;
+      const kurz = knapp(x, text === w[0] + '…' && w.length === 1 ? w[0] : text, f), ort = suche(x, hart, kurz) || suche(x, weich, kurz) || schiebe(x, kurz);
       if (ort) setze(x, kurz, ort);
-      else if (!n) { const [viel, wo] = eng(x, kurz); if (x.b || viel < 12) setze(x, kurz, wo); }   // Rubens eigene Blöcke haben immer Vorrang vor der Vorlage
+      else if (n === texte.length - 1) { const [viel, wo] = eng(x, kurz); if (x.b || viel < 12) setze(x, kurz, wo); }   // Rubens eigene Blöcke haben immer Vorrang vor der Vorlage
     }
+  }
+  // Verdeckt ein späteres Schild trotzdem ein früheres, endet dessen Text sauber davor
+  for (const s of schilder) {
+    const bis = Math.min(...schilder.filter(o => o !== s && o.a > s.a + .01 && o.a < s.e - 1 && o.h[0] < s.h[1] - .01 && o.h[1] > s.h[0] + .01).map(o => o.a));
+    if (!Number.isFinite(bis)) continue;
+    const W = bis - s.a - f.rem(.6), n = s.x.name, titel = String(s.x.titel ?? '').trim(), zeit = kurzZeit(alsZeit(s.x.a));
+    const text = platz => gekuerzt(titel, t => f(t) <= platz) || (vorne(titel.split(/\s+/)[0]).slice(/\s/.test(titel) ? 0 : 1).find(t => f(t) <= platz) ?? '');
+    const mit = text(W - f(zeit, true) - f.px(5)), ohne = text(W);
+    Object.assign(n, mit ? { zeilen: [mit], zeit, dahinter: true } : { zeilen: [ohne || zeit], zeit: '', dahinter: false }, { breite: Math.max(bis - s.a - f.px(1), s.x.e - s.x.a) });
+    s.e = s.a + n.breite;
   }
   return { schilder, nochmal: false };
 }
@@ -209,7 +239,13 @@ const spurHoehe = (spur, spuren) => (spuren > 1 ? `;top:calc(2px + (100% - 4px) 
 const vorlage = v => html`<span class="${klasseV(v)} ${v.spuren > 1 ? 'lane' : ''} ${v.name.wo && v.name.wo !== 'innen' ? 'mitschild' : ''}" style="${lage(v.a, v.e)}${spurHoehe(v.spur, v.spuren)}${farbeV(v)}${roh(einzugAussen(v.name))}">${beschriftet(v.name, v.e - v.a)}</span>`;
 const vorlageHoch = l => v => html`<span class="${klasseV(v)} ${v.e - v.a < 50 ? 'kurz' : ''} ${v.e - v.a < 25 ? 'winzig' : v.spuren > 1 && v.e - v.a < 60 ? 'schmal2' : ''}" style="${lageHoch(v.a, v.e)}${v.spuren > 1 ? roh(`;left:calc(${v.spur / v.spuren * 100}% + 1px);right:auto;width:calc(${100 / v.spuren}% - 3px)`) : ''}${farbeV(v)}">${l.some(x => x.a < v.e && x.e > v.a) ? '' : html`<b>${v.titel}</b><small>${v.e - v.a < (v.spuren > 1 ? 60 : 45) ? kurzZeit(alsZeit(v.a)) : spanne(v.a, v.e)}</small>`}</span>`;
 const freizeitHoch = l => html`<span class="freizeit" style="${lageHoch(l.a, l.e)}"><b>Freizeit · ${freiText(l.e - l.a)}</b></span>`;
-const zeileVon = (t, bloecke, f) => { const { liste, vorlagen: V, frei } = benenne(anordnen(bloecke, t), inSpuren(vorlagen(t, bloecke)), f); return html`${zeigtFrei() ? frei.map(l => freizeit(l, f)) : ''}${V.map(vorlage)}${liste.map(block)}`; };
+const zeilen = (tage, bloecke, f) => {
+  const nenne = (t, f) => benenne(anordnen(bloecke, t), inSpuren(vorlagen(t, bloecke)), f), alle = tage.map(t => nenne(t, f)), dicht = alle.map(({ liste, vorlagen: V }) => [...liste, ...V].some(x => x.spuren > 2));
+  // Braucht nur ein Tag drei Reihen, bekommt er etwas Höhe vom anderen
+  const klasse = i => (dicht[0] === dicht[1] ? '' : dicht[i] ? 'hoeher' : 'flacher');
+  return tage.map((t, i) => { const k = klasse(i); return { t, k, inhalt: zeileVon(k === 'flacher' ? nenne(t, Object.assign((...a) => f(...a), f, { zeilen: 2 })) : alle[i], f) }; });
+};
+const zeileVon = ({ liste, vorlagen: V, frei }, f) => { return html`${zeigtFrei() ? frei.map(l => freizeit(l, f)) : ''}${V.map(vorlage)}${liste.map(block)}`; };
 
 /** iPhone: Block in der senkrechten Zeitleiste */
 const lageHoch = (a, e) => `top:calc(${pct(klemme(a, VON, BIS) - VON)} + 1px);height:calc(${pct(klemme(e, VON, BIS) - klemme(a, VON, BIS))} - 2px)`;
@@ -247,7 +283,7 @@ export function zeichne() {
     <div class="prollen"><div class="pfeld">
       <div class="pstunden" aria-hidden="true">${stunden.slice(0, -1).map(i => html`<span style="left:${pct(i * 60)}">${i + VON / 60}:00</span>`)}</div>
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="left:${pct(i * 60)}"></i>${i * 60 < SPANNE ? html`<i class="halb" style="left:${pct(i * 60 + 30)}"></i>` : ''}`)}</div>
-      ${tage.map(t => html`<div class="pzeile"><b>${zeilenName(t)}</b><div class="pspur" data-tag="${t}">${zeileVon(t, bloecke, f)}</div></div>`)}
+      ${zeilen(tage, bloecke, f).map(({ t, k, inhalt }) => html`<div class="pzeile ${k}"><b>${zeilenName(t)}</b><div class="pspur" data-tag="${t}">${inhalt}</div></div>`)}
       <span class="jetzt" hidden></span>
     </div></div>`);
   if (neu && rollen != null) $('.prollen', el).scrollLeft = rollen;
@@ -286,7 +322,11 @@ function jetztLinie() {
 export function zuJetzt() {
   if (schmal.matches) return;   // iPhone startet oben bei „Nächster Schritt“
   const r = $('#plan .prollen'), j = $('#plan .jetzt');
-  if (r && j && !j.hidden && r.scrollWidth > r.clientWidth + 4) r.scrollLeft = j.offsetLeft - r.clientWidth * .35;
+  if (r && j && !j.hidden && r.scrollWidth > r.clientWidth + 4) {
+    // Immer an einer vollen Stunde anfangen, sonst sind links Namen angeschnitten
+    const std = $('.pspur', r).clientWidth / (SPANNE / 60);
+    r.scrollLeft = Math.max(0, Math.floor((j.offsetLeft - r.clientWidth * .35 - $('.pspur', r).offsetLeft) / std)) * std;
+  }
 }
 
 /** iPhone: Bildschirm-Höhe der Jetzt-Linie; ohne Linie der Anfang des Plans. */

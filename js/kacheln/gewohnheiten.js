@@ -27,7 +27,7 @@ export function zeichne() {
   const fertig = G.filter(g => g.erledigt?.includes(heute)).length;
   zeige($('#gewohnheiten'), html`<div class="kopfzeile"><button class="titel gross" data-akt="gewohnheitListe">Gewohnheiten</button><span class="neben" style="font-weight:600;color:var(--grau3)" ${G.length ? '' : 'hidden'}>heute <span style="color:var(--gruen)">${fertig}</span>/${G.length}</span></div>
     <div class="gtage" aria-hidden="true" ${G.length ? '' : 'hidden'}><span></span><span></span>${woche.map((t, i) => html`<span class="${t === heute ? 'heute' : ''}">${'MDMDFSS'[i]}</span>`)}</div>
-    ${G.length ? '' : html`<button class="leer" data-akt="gewohnheitListe"><b>Noch keine Gewohnheiten</b>Antippen, um die erste anzulegen.</button>`}<div class="liste" data-passend="alle">${G.map(g => {
+    ${G.length ? '' : html`<button class="leer" data-akt="gewohnheitListe"><b>Noch keine Gewohnheiten</b>Antippen, um die erste anzulegen.</button>`}<div class="liste" data-passend="eng">${G.map(g => {
       const an = g.erledigt?.includes(heute), n = serie(g, heute);
       const unter = an || !g.ziel ? (n ? html`<small class="serie eine">🔥 ${n}<span> ${n === 1 ? 'Tag' : 'Tage'}</span></small>` : html`<small>heute offen</small>`) : html`<small class="eine">${g.ziel} offen</small>`;
       return html`<div class="gzeile" ${zeile('gewohnheit', g.id)}>

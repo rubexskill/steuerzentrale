@@ -34,7 +34,7 @@ button:active,a:active,.tipp:active{transform:scale(.97);opacity:.85}
 .wischt button:active,.wischt a:active,.wischt .tipp:active{transform:none;opacity:1}
 svg{display:block}
 .pfeil{color:var(--pfeil);font-weight:400}
-.eine{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.eine{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;padding-bottom:.12em;margin-bottom:-.12em}   /* Platz für g, p und y */
 .ziffern{font-variant-numeric:tabular-nums}
 
 /* ── Gerüst ─────────────────────────────────────────── */
@@ -52,6 +52,12 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .neben{color:var(--grau2);font-size:var(--t12);white-space:nowrap}
 .reihe{display:flex;align-items:center;gap:.625rem;min-width:0}
 .liste{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+/* Zu viel für die Kachel: Die Liste rollt darin und läuft oben und unten weich aus */
+.liste.rollt{--o:0px;--u:0px;overflow:hidden auto;touch-action:pan-y;overscroll-behavior:none;scrollbar-width:none;-webkit-mask-image:linear-gradient(#0000,#000 var(--o),#000 calc(100% - var(--u)),#0000);mask-image:linear-gradient(#0000,#000 var(--o),#000 calc(100% - var(--u)),#0000)}
+.liste.rollt.oben{--o:.75rem}.liste.rollt.unten{--u:1.25rem}
+.liste.rollt::-webkit-scrollbar{display:none}
+.liste.rollt>[data-weg]{order:1}
+.liste>*{flex-shrink:0}
 .kopfzeile+.leer{margin-top:.375rem}
 .leer{text-align:left;text-wrap:pretty;color:var(--grau3);font-size:var(--t13);line-height:1.45}
 .leer b{color:var(--text);font-weight:600;display:block;font-size:var(--t14);margin-bottom:.125rem}
@@ -109,7 +115,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .termin>i{width:.1875rem;height:1rem;border-radius:9px;flex:none;background:var(--f)}
 .termin>.eine{flex:1;min-width:0}
 .termin time{color:var(--grau);font-variant-numeric:tabular-nums;flex:none;font-size:var(--t13)}
-.termin.vorbei{opacity:.45}
+.termin.vorbei{opacity:.45}.termin.wichtig .eine{font-weight:650}
 /* Was gerade dran ist: getönte Fläche in der Farbe des Termins */
 .termin.dran{height:2.5rem;border-radius:.625rem;background:color-mix(in srgb,var(--f) 20%,transparent);padding:0 .625rem 0 .1875rem}
 .termin.dran>i{height:auto;align-self:stretch;margin:.1875rem 0}
@@ -144,6 +150,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .plinien i{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.085)}
 .plinien i.halb{background:rgba(255,255,255,.035)}
 .pzeile{display:grid;grid-template-columns:var(--links) 1fr;height:2.625rem}
+.pzeile.hoeher{height:3rem}.pzeile.flacher{height:2.25rem}.pzeile.hoeher .schild b,.pzeile.flacher .lane .schild b{line-height:1}
 .pzeile>b{font-size:var(--t12);align-self:center;line-height:1.15}
 .pspur{position:relative;border-radius:.625rem;background:rgba(255,255,255,.03);transition:background .2s}
 .pspur.ziel{background:rgba(10,132,255,.12)}
@@ -178,7 +185,9 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .block.gewaehlt{z-index:5;touch-action:none;box-shadow:0 0 0 .125rem color-mix(in srgb,var(--p) 45%,#fff),0 0 1.25rem .25rem color-mix(in srgb,var(--p) 75%,transparent)}
 .block.zieht{z-index:7;cursor:grabbing;transition:none;will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .block.laenge{background:none!important;box-shadow:none}.block.laenge::before{display:none}
-.block>b,.block>small{position:relative}.block.ohne>b,.block.ohne>small{opacity:0}
+/* Schrift liegt über der roten Jetzt-Linie, ein Hof in Blockfarbe hält sie frei */
+.block>b,.block>small{position:relative;z-index:5;text-shadow:0 0 .1875rem var(--f),0 0 .1875rem var(--f),0 0 .125rem var(--f)}
+.block.ohne>b,.block.ohne>small{opacity:0}
 .dehn,.dehn i{position:absolute;top:0;bottom:0}.dehn{left:0;right:0}
 .dehn i{background:var(--v);width:var(--e);will-change:transform}
 .dehn i:nth-child(1){left:0;border-radius:var(--e) 0 0 var(--e)}.dehn i:nth-child(2){left:calc(var(--e) - .5px);width:100px;transform-origin:0 0}.dehn i:nth-child(3){right:0;border-radius:0 var(--e) var(--e) 0}
@@ -203,7 +212,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 /* ── Nach links wischen = löschen ───────────────────── */
 [data-wisch],.block{touch-action:pan-y}
 .gewischt{position:relative;z-index:1;transition:none;will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
-.wischfeld{overflow:hidden;overflow:clip}   /* was nach links hinausfährt, bleibt in der Liste */
+.wischfeld:not(.rollt){overflow:hidden;overflow:clip}   /* was nach links hinausfährt, bleibt in der Liste */
 .block.gewischt{position:absolute;z-index:6;box-shadow:0 .375rem 1rem rgba(0,0,0,.4)}
 .gleitet{transition:transform .24s var(--weich),opacity .18s!important}
 .wischhuelle{position:absolute;z-index:2;overflow:hidden;overflow:clip;pointer-events:none}
@@ -224,7 +233,9 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 /* ── Schule ─────────────────────────────────────────── */
 #schule{gap:.5rem}#schule .liste{gap:.125rem}
 #schule .ueber{font-size:var(--t12);color:var(--grau2);flex:none;line-height:1.3}
-#schule .ueber.k{margin-top:.5rem;margin-bottom:.1875rem}
+#schule .ueber.k{margin-top:.125rem}
+/* Hausaufgaben und Klausuren rollen getrennt: Von beiden sind immer mindestens zwei zu sehen */
+#schule .hliste{flex:0 1 auto;min-height:calc(min(var(--n),2)*1.75rem)}#schule .kliste{flex:0 100 auto;min-height:calc(min(var(--n),2)*1.8125rem)}#schule .kliste:has(.leer),#schule .hliste:has(.leer){flex-shrink:0;min-height:auto}
 #schule .paar{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
 .wink,.einfuegen{position:relative;font-size:var(--t12);font-weight:600;color:#5FE3D0;white-space:nowrap;flex:none;line-height:1.3}
 .wink.stoss{color:var(--orange)}
@@ -248,7 +259,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .koerper svg{width:100%;height:100%;overflow:visible}
 .werte{display:grid;grid-template-columns:1fr 1fr;gap:.4375rem;min-width:0;flex:1}
 .wert{background:#1C1C1E;border:1px solid var(--rand);border-radius:.875rem;padding:.375rem .4375rem .5rem .5rem;display:flex;flex-direction:column;gap:1px;min-width:0;height:4.8125rem}
-.wert .wn{font-size:max(9.5px,.625rem);font-weight:700;letter-spacing:-.01em;color:var(--grau3);line-height:.75rem;white-space:nowrap}
+.wert .wn{font-size:var(--t9);font-weight:700;letter-spacing:-.01em;color:var(--grau3);line-height:.75rem;white-space:nowrap}
 .wert .wz{font-size:1.5rem;font-weight:800;line-height:1.08;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
 .wert .wz small{font-size:var(--t11);font-weight:700;opacity:.7;margin-left:.125rem;letter-spacing:0}
 .wert .wu{font-size:var(--t11);color:var(--grau3);line-height:.875rem}
@@ -270,11 +281,12 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .gkreis svg{width:.875rem;height:.875rem}
 .gkreis[aria-pressed=true] span{border-color:var(--gruen);background:rgba(48,209,88,.18);color:var(--gruen)}
 .gkreis.plopp span{animation:plopp .45s var(--weich)}
-/* Alle Gewohnheiten müssen zu sehen sein: bei wenig Platz rücken sie zusammen (passend() in hilfe.js) */
-.eng1 .gzeile{min-height:2.125rem}.eng1 .gkreis{height:2.125rem}.eng1 .gkreis span{width:1.875rem;height:1.875rem}.eng1 .gname{gap:0}
+/* Bei wenig Platz rücken die Gewohnheiten erst zusammen, dann rollt die Liste (passend() in hilfe.js) */
+.eng1 .gzeile{min-height:2.125rem}.rollt.eng1 .gzeile{min-height:2.5rem}.eng1 .gkreis{height:2.125rem}.eng1 .gkreis span{width:1.875rem;height:1.875rem}.eng1 .gname{gap:0}
 .eng2 .gzeile{min-height:1.5rem}.eng2 .gkreis{height:1.5rem}.eng2 .gkreis span{width:1.375rem;height:1.375rem;border-width:.125rem}
-.eng2 .gname{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:.375rem}.eng2 .gname b{flex:0 1 auto}.eng2 .gname small:not(.serie),.eng2 .gname .serie span{display:none}
-#gewohnheiten .liste.rollt{overflow-y:auto;justify-content:flex-start;touch-action:pan-y;overscroll-behavior:none;scrollbar-width:none}
+/* Name und Serie in einer Zeile. Passt die Serie nicht mehr ganz daneben, rutscht sie aus dem Feld. */
+.eng2 .gname{flex-flow:row wrap;align-items:baseline;align-content:flex-start;justify-content:flex-start;gap:.5rem .375rem;height:1.25rem;line-height:1.25rem;overflow:hidden}.eng2 .gname b{max-width:100%}.eng2 .gzeile{grid-template-columns:1.625rem 1fr repeat(7,.6875rem)}.eng2 .gkreis{width:1.625rem;place-items:center start}.eng2 .gname small:not(.serie),.eng2 .gname .serie span{display:none}
+#gewohnheiten .liste.rollt{justify-content:flex-start}
 .gname{min-width:0;padding-left:.3125rem;display:flex;flex-direction:column;justify-content:center;gap:.125rem;line-height:1.15}
 .gname b{font-size:var(--t14);font-weight:600}
 .gname small{font-size:var(--t11);color:var(--grau3);font-weight:600}
@@ -290,6 +302,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .sprich small{color:var(--grau);font-size:var(--t12);display:block}
 .eintrag{display:flex;align-items:center;gap:.5rem;font-size:var(--t13);height:1.5625rem;flex:none;min-width:0}
 .eintrag>span{flex:1;height:100%;line-height:1.5625rem}
+.alle{position:relative;color:var(--blau);font-size:var(--t13);font-weight:600;text-align:left;flex:none;display:none}
 .etikett{font-size:var(--t10);font-weight:700;border-radius:.375rem;padding:.125rem .375rem;flex:none;position:relative;line-height:1.25}
 .etikett::after{content:"";position:absolute;inset:-.3125rem -.5rem}
 .etikett.e-idee{color:var(--lila);background:rgba(191,90,242,.16)}
@@ -537,7 +550,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   #app{gap:.75rem}
   #raster{gap:.75rem 1rem;grid-template-rows:10.75rem 10rem 15rem minmax(0,1fr)}
   .karte{padding-top:1.0625rem;padding-bottom:1rem}
-  #plan{gap:.25rem;padding-top:.875rem;padding-bottom:.375rem}#todos{gap:.25rem}#todos .todo{height:1.5rem}.wert .wn{letter-spacing:-.03em}.gyminnen{gap:.5rem}.koerper{width:5.625rem}.wert .wz{line-height:1}
+  #plan{gap:.25rem;padding-top:.875rem;padding-bottom:.375rem}#todos{gap:.25rem}#todos .todo{height:1.5rem}.wert .wn{letter-spacing:-.035em}.wert{padding-left:.4375rem;padding-right:.25rem}.gyminnen{gap:.5rem}.koerper{width:5.625rem}.wert .wz{line-height:1}
   #schritt .unter{margin-top:.25rem}.figur svg,.figur img{max-height:10rem}
 }
 
@@ -566,10 +579,12 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   #app{padding-bottom:max(.75rem,var(--unten))}
   .termin{height:2rem}.termin.dran{height:3rem}.todo{height:2.25rem}.aufgabe{height:2.25rem}.klausur{height:2.25rem}.eintrag{height:2.125rem}.eintrag>span{line-height:2.125rem}
   .projekt{height:2.875rem}
+  /* Hier wächst die Kachel mit: Die Inbox zeigt die neuesten 8, der Rest steht im Fenster */
+  .eintrag:nth-child(n+9){display:none}.alle{display:block;height:2.125rem}
   .prollen{overflow-x:auto;overflow-y:hidden;margin:0 -1.25rem;padding:0 1.25rem .125rem;scrollbar-width:none;touch-action:pan-x pan-y}
   .prollen::-webkit-scrollbar{display:none}
   .pfeld{min-width:76rem;touch-action:pan-x pan-y}
-  .pzeile{height:3.25rem}.pzeile>b{position:sticky;left:-1.25rem;z-index:6;height:100%;margin-left:-1.25rem;padding-left:1.25rem;display:flex;align-items:center;background:linear-gradient(90deg,#17181B 82%,transparent)}
+  .pzeile{height:3.25rem}.pzeile.hoeher{height:3.75rem}.pzeile.flacher{height:2.75rem}.pzeile>b{position:sticky;left:-1.25rem;z-index:6;height:100%;margin-left:-1.25rem;padding-left:1.25rem;display:flex;align-items:center;background:linear-gradient(90deg,#17181B 82%,transparent)}
   :root{--luft:1.625rem}
   #kopf{flex-wrap:wrap;gap:.875rem}#gruss{flex:1}#kopfrechts{display:contents}
   #pille{order:3;width:100%;justify-content:space-between}#pille .baut{margin-right:.5rem}
@@ -623,6 +638,8 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .block.hoch{bottom:auto;justify-content:flex-start;padding:.3125rem .625rem;border-radius:.5625rem;overflow:visible}
   .block.hoch b{font-size:.9375rem;line-height:1.1875rem;font-weight:650}
   .block.hoch small{font-size:.75rem;line-height:.9375rem}
+  .block.hoch.lane:not(.eng){flex-direction:column;align-items:flex-start;gap:0;padding:.3125rem .5rem}.block.hoch.lane:not(.eng)>*{max-width:100%}
+  .hoch .vorlage>b{text-overflow:ellipsis}
   .block.hoch.eng{flex-direction:row;align-items:center;gap:.5rem;padding:0 .625rem}
   .block.hoch.eng b{font-size:.8125rem;min-width:0}.block.hoch.eng small{flex:none;letter-spacing:0}
   .block.hoch.mini b,.block.hoch.mini small{font-size:.6875rem;line-height:.8125rem}
@@ -645,7 +662,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .termin{height:2.5rem}.termin time{font-size:.9375rem}.termin.dran{height:3.25rem}.termin.dran b{font-size:1.0625rem}.termin.dran small,.termin.dran em{font-size:.8125rem}.todo{height:2.75rem}.aufgabe{height:2.75rem}.klausur{height:2.75rem}.eintrag{height:2.75rem}.eintrag>span{line-height:2.75rem}
   .todo,.termin,.aufgabe,.klausur,.eintrag{font-size:1rem}.etikett{font-size:.6875rem}
   .projekt{height:auto;min-height:3.5rem;flex-wrap:wrap;gap:0 .75rem;padding:.375rem 0;position:relative}
-  .projekt .name{width:auto;flex:1;height:1.625rem}.projekt .mehr{height:1.625rem}.projekt .mehr::after{inset:-.375rem -.75rem -.5rem -.5rem}
+  .projekt .name{width:auto;flex:1 1 0;min-width:0;height:1.625rem}.projekt .mehr{height:1.625rem}.projekt .mehr::after{inset:-.375rem -.75rem -.5rem -.5rem}
   .projekt .was{order:3;flex:1 0 100%;padding-left:1.3125rem}
   .netz{height:11.25rem;flex:none}
   .koerper{width:7.5rem;height:14.125rem}.wert{height:6.125rem;padding:.5625rem .6875rem .6875rem}.wert .wz{font-size:1.75rem}

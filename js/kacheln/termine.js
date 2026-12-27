@@ -1,4 +1,4 @@
-// Termine heute (bis zu 5) – "Kalender ›" öffnet die Wochenansicht
+// Termine heute, ab dem, was gerade läuft – "Kalender ›" öffnet die Wochenansicht
 import { html, zeige, $, PFEIL } from '../hilfe.js';
 import { hole, speichere } from '../speicher.js';
 import { tag, inMinuten, jetztMinuten, kurzZeit, istTag, tageBis, datumVon, TAGE, kurzesDatum, dauerText } from '../zeit.js';
@@ -12,14 +12,8 @@ export const dateien = ['termine'];
 export const amTag = (termine, t) => termine.filter(x => x.datum === t)
   .sort((a, b) => (inMinuten(a.zeit) ?? -1) - (inMinuten(b.zeit) ?? -1));
 
-/** Die 5 wichtigsten: markierte zuerst, dann was noch kommt, dann was schon war – angezeigt nach Uhrzeit. */
-export function wichtigste(termine, t, min, n = 5) {
-  const alle = amTag(termine, t).map(x => ({ ...x, vorbei: (inMinuten(x.ende) ?? (inMinuten(x.zeit) ?? 1440) + 60) < min }));
-  if (alle.length <= n) return alle;
-  const rang = x => (x.wichtig ? 0 : x.vorbei ? 2 : 1);
-  const nimm = new Set([...alle].sort((a, b) => rang(a) - rang(b)).slice(0, n).map(x => x.id));
-  return alle.filter(x => nimm.has(x.id));
-}
+/** Was heute ansteht: erst Vergangenes, dann Ganztägiges, dann nach Uhrzeit. */
+export const heutige = (termine, t, min) => amTag(termine, t).map(x => ({ ...x, vorbei: (inMinuten(x.ende) ?? (inMinuten(x.zeit) ?? 1440) + 60) < min })).sort((a, b) => b.vorbei - a.vorbei);
 
 /** Der Termin, um den es gerade geht: läuft oder kommt als Nächstes. { id, text } */
 export function dran(liste, min) {
@@ -33,15 +27,16 @@ export function dran(liste, min) {
 const vonBis = t => (!t.zeit ? 'ganztägig' : t.ende ? `${kurzZeit(t.zeit)}–${kurzZeit(t.ende)}` : kurzZeit(t.zeit));
 
 export function zeichne() {
-  const { termine } = hole('termine'), heute = tag(), min = jetztMinuten(), liste = wichtigste(termine, heute, min), jetzt = dran(liste, min);
+  const { termine } = hole('termine'), heute = tag(), min = jetztMinuten(), liste = heutige(termine, heute, min), erster = liste.find(x => !x.vorbei)?.id, jetzt = dran(liste, min);
   // Heute frei (oder alles vorbei): zeigen, was als Nächstes kommt
   const bald = jetzt || liste.some(x => !x.zeit) ? null : termine.filter(x => istTag(x.datum) && x.datum > heute).sort((x, y) => x.datum.localeCompare(y.datum) || (inMinuten(x.zeit) ?? -1) - (inMinuten(y.zeit) ?? -1))[0];
   const wann = b => { const n = tageBis(b.datum, heute); return n === 1 ? 'Morgen' : n < 7 ? TAGE[datumVon(b.datum).getDay()] : kurzesDatum(b.datum); };
-  const gross = (t, rechts) => html`<button class="termin dran" data-akt="termin" data-bleibt ${zeile('termin', t.id)} style="--f:${punkt(t.farbe ?? 'grau')}"><i></i><span class="tt"><b class="eine">${t.titel}</b><small>${vonBis(t)}</small></span><em>${rechts}</em></button>`;
+  const start = t => (t.id === erster ? html`data-anfang="${t.id}"` : '');
+  const gross = (t, rechts) => html`<button class="termin dran" data-akt="termin" ${start(t)} ${zeile('termin', t.id)} style="--f:${punkt(t.farbe ?? 'grau')}"><i></i><span class="tt"><b class="eine">${t.titel}</b><small>${vonBis(t)}</small></span><em>${rechts}</em></button>`;
   zeige($('#termine'), html`<div class="kopfzeile"><p class="titel">Termine heute</p><button class="neben gross" data-akt="woche">Kalender ${PFEIL}</button></div>
-    ${liste.length || bald ? html`<div class="liste" data-passend>${liste.map(t => (t.id === jetzt?.id ? gross(t, jetzt.text) : html`<button class="termin ${t.vorbei ? 'vorbei' : ''}" data-akt="termin" ${zeile('termin', t.id)} ${t.vorbei ? 'data-weg' : ''} style="--f:${punkt(t.farbe ?? 'grau')}">
+    ${liste.length || bald ? html`<div class="liste" data-passend>${liste.map(t => (t.id === jetzt?.id ? gross(t, jetzt.text) : html`<button class="termin ${t.vorbei ? 'vorbei' : ''} ${t.wichtig ? 'wichtig' : ''}" data-akt="termin" ${start(t)} ${zeile('termin', t.id)} style="--f:${punkt(t.farbe ?? 'grau')}">
       <i></i><span class="eine">${t.titel}</span><time>${t.zeit ? kurzZeit(t.zeit) : 'ganzt.'}</time></button>`))}
-      ${bald ? html`<p class="tbald" data-bleibt>${liste.length ? 'Als Nächstes' : 'Heute frei · als Nächstes'}</p>${gross(bald, wann(bald))}` : ''}</div>`
+      ${bald ? html`<p class="tbald" ${erster ? '' : html`data-anfang="bald"`}>${liste.length ? 'Als Nächstes' : 'Heute frei · als Nächstes'}</p>${gross(bald, wann(bald))}` : ''}</div>`
     : html`<p class="leer"><b>Heute nichts</b>Sprich Termine einfach in die Inbox.</p>`}`);
 }
 

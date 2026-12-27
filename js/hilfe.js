@@ -48,21 +48,17 @@ export function zeige(el, inhalt) {
   const s = String(inhalt);
   if (letzte.get(el) === s) return false;
   letzte.set(el, s);
+  const orte = orteIn(el);
   el.innerHTML = s;
-  passend(el);
+  passend(el, orte);
   return true;
 }
 
-/**
- * Blendet in Listen mit [data-passend] so viele Zeilen aus, dass nichts abgeschnitten wird.
- * Zeilen mit data-weg (z. B. vergangene Termine) fliegen zuerst raus.
- * data-passend="alle": Es muss alles zu sehen sein. Die Zeilen rücken in zwei Stufen zusammen, erst danach rollt die Liste.
- */
 /** Zu lange einzeilige Texte enden nach einem ganzen Wort statt mitten darin. Der volle Text bleibt gemerkt. */
 const ganz = new WeakMap();
 function ganzeWoerter(wurzel) {
   const zuLang = [];
-  for (const e of $$('.eine,.block.hoch>b,.wspur>button>b:not(.zwei)', wurzel)) {
+  for (const e of $$('.eine,.block.hoch>b,.hoch>.pspur>.vorlage>b,.wspur>button>b:not(.zwei)', wurzel)) {
     const t = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim()).sort((a, b) => b.data.length - a.data.length)[0];
     if (!t) continue;
     if (ganz.has(t)) t.data = ganz.get(t); else ganz.set(t, t.data);
@@ -76,21 +72,37 @@ function ganzeWoerter(wurzel) {
   }
 }
 
-const ENGER = ['eng1', 'eng2', 'rollt'];
-export function passend(wurzel) {
+/**
+ * Listen mit [data-passend]: Passt nicht alles hinein, rollt die Liste in ihrer Kachel und läuft am Rand weich aus.
+ * Nichts wird versteckt. Erledigtes (data-weg) rutscht dann ans Ende. data-anfang="…" am Kind = hier fängt die Liste an.
+ * data-passend="eng": Die Zeilen rücken erst zusammen, bevor gerollt wird.
+ */
+const anfang = new WeakMap();
+const raender = box => { box.classList.toggle('oben', box.scrollTop > 2); box.classList.toggle('unten', box.scrollTop + box.clientHeight < box.scrollHeight - 2); };
+const listen = wurzel => (wurzel ? $$('[data-passend]', wurzel) : []);
+const orteIn = wurzel => listen(wurzel).map(b => [b.scrollTop, anfang.get(b)]);
+export function passend(wurzel, orte = orteIn(wurzel)) {
   ganzeWoerter(wurzel);
-  for (const box of $$('[data-passend]', wurzel)) {
-    const zeilen = [...box.children];
-    zeilen.forEach(z => { z.hidden = false; });
-    box.classList.remove(...ENGER);
-    const zuHoch = () => box.scrollHeight > box.clientHeight + 1;
-    if (!box.clientHeight || !zuHoch()) continue;
-    if (box.dataset.passend === 'alle') { for (const k of ENGER) if (zuHoch()) box.classList.add(k); continue; }
-    const rang = z => ('weg' in z.dataset ? 0 : 'bleibt' in z.dataset ? 2 : 1);
-    const reihenfolge = [0, 1, 2].flatMap(r => { const l = zeilen.filter(z => rang(z) === r); return r ? l.reverse() : l; });
-    for (const z of reihenfolge) { if (!zuHoch()) break; z.hidden = true; }
-  }
+  listen(wurzel).forEach((box, i) => {
+    box.classList.remove('eng1', 'eng2', 'rollt', 'oben', 'unten');
+    const zuHoch = () => box.scrollHeight > box.clientHeight + 1, erster = $('[data-anfang]', box), marke = erster?.dataset.anfang;
+    anfang.set(box, marke);
+    if (!box.clientHeight || !zuHoch()) return;
+    if (box.dataset.passend === 'eng') {
+      for (const k of ['eng1', 'eng2']) { box.classList.add(k); if (!zuHoch()) return; }
+      box.classList.remove('eng2');     // Wenn ohnehin gerollt wird, dann in lesbarer Größe
+    }
+    box.classList.add('rollt');
+    const lage = e => e.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    // Wo man hingerollt hat, bleibt man beim Neuzeichnen. Fängt die Liste neu an (nächster Termin läuft), springt sie dorthin.
+    const [ort, alt] = orte[i] ?? [];
+    box.scrollTop = ort != null && alt === marke ? ort : erster ? lage(erster) - 8 : 0;
+    const neu = $('[data-bleibt]', box);
+    if (neu) { const y = lage(neu); if (y < box.scrollTop || y + neu.offsetHeight > box.scrollTop + box.clientHeight - 12) box.scrollTop = y + neu.offsetHeight - box.clientHeight + 24; }
+    raender(box);
+  });
 }
+globalThis.document?.addEventListener('scroll', e => { if (e.target.classList?.contains('rollt')) raender(e.target); }, true);
 
 const svg = (innen, breite = 2) => roh(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${breite}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${innen}</svg>`);
 export const ICON = {
