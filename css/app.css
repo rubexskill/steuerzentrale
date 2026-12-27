@@ -348,7 +348,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .figur img{width:100%;height:100%;max-height:11.125rem;object-fit:cover;border-radius:.875rem}
 
 /* ── Blätter (Fenster) ──────────────────────────────── */
-.schleier{position:fixed;inset:0 0 auto;height:var(--hoehe);z-index:50;display:grid;grid-template-rows:minmax(0,1fr);place-items:end center;padding:calc(var(--oben) + .75rem) 0 var(--tasten,0px);overflow:hidden;overflow:clip}
+.schleier{position:fixed;inset:0 0 auto;height:var(--hoehe);z-index:50;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:end center;padding:calc(var(--oben) + .75rem) 0 var(--tasten,0px);overflow:hidden;overflow:clip}
 .dunkel{position:absolute;inset:0;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:ein .32s}
 @keyframes ein{from{opacity:0}}@keyframes aus{to{opacity:0}}
 /* Fenster wie in iOS: gleitet von unten hoch, oben rund, mit Griff */
@@ -374,7 +374,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .gruppe{background:var(--karte2);border-radius:16px;overflow:hidden;flex:none}
 .gzl{display:flex;align-items:center;gap:12px;min-height:54px;padding:6px 16px;width:100%;font-size:17px}
 .gzl+.gzl{border-top:1px solid rgba(255,255,255,.07)}
-.gzl .links{flex:1;min-width:0}
+.gzl .links{flex:1;min-width:0;overflow-wrap:anywhere}
 .gzl .links small,.gzl>small{display:block;color:var(--grau3);font-size:13px;margin-top:1px;line-height:1.35}
 .gzl i.punkt{width:10px;height:10px;border-radius:99px;flex:none}
 .gzl .kreis{width:24px;height:24px}
@@ -639,7 +639,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .block.hoch b{font-size:.9375rem;line-height:1.1875rem;font-weight:650}
   .block.hoch small{font-size:.75rem;line-height:.9375rem}
   .block.hoch.lane:not(.eng){flex-direction:column;align-items:flex-start;gap:0;padding:.3125rem .5rem}.block.hoch.lane:not(.eng)>*{max-width:100%}
-  .hoch .vorlage>b{text-overflow:ellipsis}
+  .hoch .vorlage>b{text-overflow:ellipsis}.hoch .vorlage>b,.hoch .vorlage>small{position:relative;z-index:5;text-shadow:0 0 .1875rem #15171C,0 0 .1875rem #15171C,0 0 .125rem #15171C}
   .block.hoch.eng{flex-direction:row;align-items:center;gap:.5rem;padding:0 .625rem}
   .block.hoch.eng b{font-size:.8125rem;min-width:0}.block.hoch.eng small{flex:none;letter-spacing:0}
   .block.hoch.mini b,.block.hoch.mini small{font-size:.6875rem;line-height:.8125rem}

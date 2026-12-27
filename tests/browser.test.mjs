@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium, server, seite, FalschesGitHub, falschesWetter } from './hilfen.mjs';
-import { daten, notizen, COMMITS, ZEIT, HEUTE, MORGEN } from './platzhalter.mjs';
+import { daten, notizen, COMMITS, ZEIT, HEUTE, MORGEN, stress } from './platzhalter.mjs';
 
 const s = await server(), b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader'] });
 const wetter = falschesWetter({ tag: HEUTE, temp: 3, gefuehlt: 0, regenAb: 16 });
@@ -943,6 +943,61 @@ test('Viele Gewohnheiten: alle zu sehen, sie rücken zusammen', async () => {
     if (n < 12) assert.ok(await l.evaluate(e => [...e.children].every(z => z.getBoundingClientRect().bottom <= e.getBoundingClientRect().bottom + 1 && z.getBoundingClientRect().top >= e.getBoundingClientRect().top - 1)), n + ' passen ganz');
     await p.context().close();
   }
+});
+
+// ── Volle Kacheln ────────────────────────────────────────
+for (const [name, groesse, rand] of [['iPad quer 13', [1366, 1024], IPAD26], ['iPad quer 11', [1180, 820], IPAD], ['iPad hoch', [1024, 1366], IPAD26], ['iPhone', [393, 852], IPHONE]]) {
+  test(`Stresstest (${name}): nichts ragt raus, jeder Eintrag ist durch Rollen erreichbar`, async () => {
+    const p = await oeffne({ groesse, rand, touch: true, daten: stress() });
+    await p.clock.runFor(500);
+    const aus = await p.evaluate(async () => {
+      const aus = [], app = document.querySelector('#app');
+      if (app.scrollWidth > innerWidth) aus.push('Seite zu breit');
+      for (const k of document.querySelectorAll('.karte')) {
+        const r = k.getBoundingClientRect();
+        if (r.left < 0 || r.right > innerWidth + 1) aus.push(k.id + ' ragt raus');
+        for (const l of k.querySelectorAll('[data-passend]')) {
+          const sicht = [...l.children].filter(e => e.offsetHeight);
+          for (const e of [sicht[0], sicht.at(-1)]) {
+            l.scrollTop = e === sicht[0] ? 0 : l.scrollHeight;
+            const z = e.getBoundingClientRect(), f = l.getBoundingClientRect();
+            if (l.classList.contains('rollt') && (z.top < f.top - 1.5 || z.bottom > f.bottom + 1.5)) aus.push(`${k.id}: „${e.textContent.trim().slice(0, 20)}“ nicht erreichbar`);
+            if (!l.classList.contains('rollt') && l.scrollHeight > l.clientHeight + 2) aus.push(`${k.id}: abgeschnitten, rollt aber nicht`);
+          }
+          if ([...l.querySelectorAll('*')].some(e => e.offsetWidth && e.getBoundingClientRect().right > l.getBoundingClientRect().right + 1)) aus.push(k.id + ': Zeile zu breit');
+        }
+      }
+      return aus;
+    });
+    assert.deepEqual(aus, []);
+    if (name !== 'iPhone') assert.equal(await p.locator('#schule .klausur').evaluateAll(l => l.filter(e => { const r = e.getBoundingClientRect(), f = e.parentElement.getBoundingClientRect(); return r.top >= f.top - 1.5 && r.bottom <= f.bottom + 1.5; }).length >= 1), true, 'Klausuren bleiben neben vielen Hausaufgaben zu sehen');
+    return p;
+  });
+}
+test('Volle Liste: mit dem Finger rollen, Stelle bleibt beim Neuzeichnen, Wischen löscht weiter', async () => {
+  const p = await oeffne({ groesse: [1366, 1024], rand: IPAD, touch: true, daten: stress() }), f = await finger(p), l = p.locator('#gewohnheiten .liste');
+  const [x, y] = await mitte(p, '#gewohnheiten .liste');
+  await f.ab(x, y + 50); await f.zu(x, y - 70, [x, y + 50], 12); await p.waitForTimeout(150); await f.auf();
+  await p.waitForTimeout(500);
+  const wo = await l.evaluate(e => e.scrollTop);
+  assert.ok(wo > 60, 'gerollt: ' + wo);
+  assert.equal(await p.evaluate(() => scrollY + document.querySelector('#app').scrollTop), 0, 'die Seite selbst bleibt stehen');
+  const sichtbar = await l.evaluate(e => { const r = e.getBoundingClientRect(); return [...e.querySelectorAll('.gzeile')].findIndex(z => z.getBoundingClientRect().top > r.top + 12); });
+  await p.locator('#gewohnheiten .gzeile').nth(sichtbar).locator('.gkreis').tap(); await p.clock.runFor(300);
+  assert.ok(Math.abs(await l.evaluate(e => e.scrollTop) - wo) <= 2, 'nach dem Abhaken an derselben Stelle');
+  const n = await p.locator('#gewohnheiten .gzeile').count();
+  await wische(p, f, `#gewohnheiten .gzeile >> nth=${sichtbar}`, 120); await p.locator('.wischweg span').tap(); await lauf(p);
+  assert.equal(await p.locator('#gewohnheiten .gzeile').count(), n - 1);
+  return p;
+});
+test('iPhone: Fenster mit sehr langen Wörtern bleiben so breit wie der Bildschirm', async () => {
+  const p = await oeffne({ groesse: [393, 852], rand: IPHONE, touch: true, daten: stress() });
+  for (const akt of ['schule', 'todos', 'projekte']) {
+    await p.locator(`#${akt} .titel`).first().tap(); await p.clock.runFor(500); await steht(p);
+    assert.deepEqual(await p.locator('.blatt').evaluate(e => [e.offsetWidth, e.querySelector('.blattinhalt').scrollWidth]), [393, 393], akt);
+    await p.locator('.blatt [data-zu]').first().tap(); await p.clock.runFor(500);
+  }
+  return p;
 });
 
 // ── Lernen ───────────────────────────────────────────────
