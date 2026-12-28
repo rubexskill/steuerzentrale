@@ -498,6 +498,8 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 .wspur>.schmal.eine-zeile small{display:none}
 .wt{background:color-mix(in srgb,var(--f) 26%,#1C1C1E);color:color-mix(in srgb,var(--f) 40%,#fff);box-shadow:inset 3px 0 0 var(--f)}.wspur>.wt{padding-left:9px!important}
 .wv{color:#8E8E96;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 4px,rgba(255,255,255,.018) 4px 8px);pointer-events:none}.wv b{font-weight:550}
+/* Wie im Tagesplan: Schrift liegt über der roten Linie, ein Hof in Blockfarbe hält sie frei */
+.wspur>button>*,.wspur>.wv>*{position:relative;z-index:4;text-shadow:0 0 .1875rem var(--hof,#1C1C1E),0 0 .1875rem var(--hof,#1C1C1E),0 0 .125rem var(--hof,#1C1C1E)}.wspur>.wt{--hof:color-mix(in srgb,var(--f) 26%,#1C1C1E)}
 .wjetzt{position:absolute;left:0;right:0;height:2px;margin-top:-1px;background:var(--rot);z-index:3;pointer-events:none}.wjetzt::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--rot)}
 /* iPhone: ein Tag groß, die Woche als Leiste */
 .wtage.einer,.wganz.einer{padding-left:0}.wganz.einer{grid-template-columns:1fr}

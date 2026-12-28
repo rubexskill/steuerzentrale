@@ -87,7 +87,7 @@ function eingabe(hinweis) {
   offen = blatt({
     titel: 'Raus aus dem Kopf',
     inhalt: html`${hinweis ? html`<p class="hinweis">${hinweis}</p>` : ''}
-      <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do, Termin oder Plan ändern …" enterkeyhint="done"></textarea>
+      <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do, Termin, Plan …" enterkeyhint="done"></textarea>
       <div class="knoepfe" style="margin:0">${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich>Halten &amp; sprechen</button>` : ''}<button class="knopf blau">Merken</button></div></form><div data-liste></div>`,
     beimZu: () => { offen = null; const t = text; text = ''; merke(t); },   // Getipptes geht nie verloren
   });

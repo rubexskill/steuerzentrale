@@ -70,7 +70,7 @@ function zeigeTeile() {
   if (!offen) return;
   for (const g of $$('[data-teil]', offen.el)) {
     const l = sichtbar(hole('todos').todos, g.dataset.teil);
-    zeige(g, html`${l.map(t => html`<button class="gzl ${t.erledigt ? 'fertig' : ''}" data-akt="todo" ${eintrag('todo', t.id)}><span class="kreis">${ICON.haken}</span><span class="links eine">${t.titel}</span></button>`)}`);
+    zeige(g, html`${l.map(t => html`<button class="gzl ${t.erledigt ? 'fertig' : ''}" data-akt="todo" ${eintrag('todo', t.id)}><span class="kreis">${ICON.haken}</span><span class="links">${t.titel}</span></button>`)}`);
   }
 }
 aktionen.todoListe = () => {

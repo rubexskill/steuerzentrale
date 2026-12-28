@@ -31,7 +31,7 @@ function eintraege(t, bloecke, termine) {
 function eintrag({ b: x, a, e, spur, spuren }) {
   const { b, art } = x, f = flaeche(blockFarbe(b)), min = e - a, zeit = kurzZeit(x.von), eine = min < (schmal.matches ? 43 : 36);
   const breit = spuren > 1 ? `left:calc(${spur / spuren * 100}% + 2px);right:calc(${100 - (spur + 1) / spuren * 100}% + 1px);` : '';
-  const farbe = art === 'wb' ? `background:${f.f};color:${f.t};` : art === 'wt' ? `--f:${punkt(b.farbe ?? 'grau')};` : '';
+  const farbe = art === 'wb' ? `--hof:${f.voll ?? f.f};background:${f.f};color:${f.t};` : art === 'wt' ? `--f:${punkt(b.farbe ?? 'grau')};` : '';
   const stil = `top:${pct(a)};height:calc((${pct(e)} - ${pct(a)}) - 2px);${breit}${farbe}${b.erledigt ? 'opacity:.45' : ''}`;
   const innen = html`<b class="${min >= (schmal.matches ? 62 : 51) ? 'zwei' : ''}">${b.titel}</b><small>${eine || spuren > 1 || !x.bis ? zeit : `${zeit}–${kurzZeit(x.bis)}`}</small>`;
   const klasse = `${art} ${eine ? 'eine-zeile' : ''} ${spuren > 1 ? 'schmal' : ''}`;
