@@ -3,7 +3,7 @@
 @font-face{font-family:Inter;src:url(../fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:block}
 
 :root{
-  --karte2:#2C2C2E;--hoehe:100dvh;--oben:env(safe-area-inset-top,0px);--unten:env(safe-area-inset-bottom,0px);
+  --karte2:#2C2C2E;--schirm:100dvh;--hoehe:var(--schirm);--oben:env(safe-area-inset-top,0px);--unten:env(safe-area-inset-bottom,0px);
   --luft:1.5rem;   /* js/hoehe.js bessert nach, wenn iOS sich verrechnet */
   --blau:#0A84FF;--gruen:#30D158;--orange:#FF9F0A;--lila:#BF5AF2;--rot:#FF453A;--hellblau:#64D2FF;--violett:#A88BFA;
   --text:#F5F5F7;--grau:#98989F;--grau2:#A1A1A8;--grau3:#8E8E93;--pfeil:#636366;
@@ -17,8 +17,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
 img,svg,canvas,a{-webkit-user-drag:none}
 img,svg{pointer-events:none}
 html{font-size:16px;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#0B0B0D}
+/* App vom Home-Bildschirm: iOS startet sie um die Statusleiste zu kurz und lässt sie nur auf den ganzen Bildschirm wachsen, wenn die Seite
+   von Anfang an 100vh hoch ist. Mit 100dvh bleibt unten ein leerer Streifen. Nie wieder auf dvh zurückstellen (js/hoehe.js). */
+@media (display-mode:standalone),(display-mode:fullscreen){:root{--schirm:100vh;min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}}
 /* Die Seite selbst rollt nie. Rollen dürfen nur die Bereiche unten, ohne Gummiband (Rest: js/rand.js). */
-html,body{height:var(--hoehe);overflow:hidden;overscroll-behavior:none;touch-action:none}
+html,body{height:max(var(--schirm),var(--hoehe));overflow:hidden;overscroll-behavior:none;touch-action:none}
 #app,#raster,.blattinhalt,.prollen,.woche,.notiz .md,textarea{overscroll-behavior:none}
 body{margin:0;font-family:Inter,-apple-system,system-ui,sans-serif;color:var(--text);background:#0B0B0D;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font-family:inherit;color:inherit;letter-spacing:inherit}
@@ -599,6 +602,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 
 /* ── iPhone hochkant: Kopf fest oben, Leiste fest unten, dazwischen rollt der Inhalt ── */
 @media (max-width:699.9px){
+  html{background:#111114}   /* bleibt doch ein Streifen, gehört er zur Leiste */
   #app{--seite:.875rem;overflow:hidden;touch-action:none;gap:0;padding:calc(var(--oben) + min(.625rem,var(--oben))) 0 0}
   #kopf{flex-wrap:nowrap;gap:.25rem;padding:.375rem var(--seite) .5rem}
   #gruss{display:block;flex:1;min-height:2.75rem}
@@ -619,7 +623,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   #plan{order:1}#gewohnheiten{order:2}#inbox{order:3}#schule{order:4}#gym{order:5}#wetter{order:6}#projekte{order:7}#zentrale{order:8}#fuss{order:9;height:2.75rem}
   #fuss button{font-size:.75rem}
 
-  #leiste{display:flex;flex:none;padding:.25rem .5rem max(.375rem,calc(env(safe-area-inset-bottom) - .5rem));background:#111114;border-top:1px solid var(--rand)}
+  #leiste{display:flex;flex:none;padding:.25rem .5rem max(.375rem,calc(var(--unten) - .5rem));background:#111114;border-top:1px solid var(--rand)}
   #leiste button{flex:1;height:3rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1875rem;color:var(--grau3);font-size:.6875rem;font-weight:600;line-height:1}
   #leiste svg{width:1.5625rem;height:1.5625rem}
   #leiste [aria-current]{color:var(--blau)}
@@ -635,17 +639,22 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   .hoch .plinien{inset:0;left:0;top:0}
   .hoch .plinien i{left:var(--links);right:0;top:auto;bottom:auto;width:auto;height:1px}
   .hoch .plinien span{position:absolute;right:calc(100% + .4375rem);top:-.5rem;font-style:normal;font-size:.75rem;line-height:1rem;color:var(--grau3);font-variant-numeric:tabular-nums}
+  .hoch .vorlage:not(.lang)>b,.hoch .vorlage:not(.lang)>small{position:relative}
   .hoch .vorlage{left:0;right:2px;bottom:auto;padding:.3125rem .625rem;justify-content:flex-start}
   .hoch .vorlage>b{font-size:.875rem;line-height:1.125rem}.hoch .vorlage small{font-size:.75rem;line-height:.9375rem}
   .hoch .vorlage.kurz{flex-direction:row;align-items:center;justify-content:flex-start;gap:.5rem;padding:0 .625rem}
   .hoch .winzig>b,.hoch .winzig>small{font-size:.6875rem;line-height:.8125rem}
-  .hoch .freizeit{left:0;right:2px;bottom:auto}.hoch .freizeit b{font-size:.8125rem;padding-left:.625rem;top:.3125rem;transform:none}
+  .hoch .freizeit{left:0;right:2px;bottom:auto}.hoch .freizeit b{font-size:.8125rem;padding-left:.625rem;transform:none}
+  /* Namen wandern mit, solange der Block zu sehen ist. clip statt hidden: Sonst klebt hier nichts. */
+  .hoch .freizeit b,.hoch .vorlage.lang>b,.block.hoch.lang>b{position:sticky;top:4.25rem}
+  .hoch .vorlage.lang>small,.block.hoch.lang>small{position:sticky;top:5.4375rem}
+  .hoch .freizeit b{display:block;width:max-content;max-width:100%;padding-top:.3125rem;text-shadow:0 0 .1875rem #16201C,0 0 .1875rem #16201C,0 0 .1875rem #16201C,0 0 .125rem #16201C}.hoch .vorlage.lang{overflow:clip}
   .hoch .pspur{position:absolute;inset:0 0 0 var(--links);background:none;border-radius:0}
   .block.hoch{bottom:auto;justify-content:flex-start;padding:.3125rem .625rem;border-radius:.5625rem;overflow:visible}
   .block.hoch b{font-size:.9375rem;line-height:1.1875rem;font-weight:650}
   .block.hoch small{font-size:.75rem;line-height:.9375rem}
   .block.hoch.lane:not(.eng){flex-direction:column;align-items:flex-start;gap:0;padding:.3125rem .5rem}.block.hoch.lane:not(.eng)>*{max-width:100%}
-  .hoch .vorlage>b{text-overflow:ellipsis}.hoch .vorlage>b,.hoch .vorlage>small{position:relative;z-index:5;text-shadow:0 0 .1875rem #15171C,0 0 .1875rem #15171C,0 0 .125rem #15171C}
+  .hoch .vorlage>b{text-overflow:ellipsis}.hoch .vorlage>b,.hoch .vorlage>small{z-index:5;text-shadow:0 0 .1875rem #15171C,0 0 .1875rem #15171C,0 0 .125rem #15171C}
   .block.hoch.eng{flex-direction:row;align-items:center;gap:.5rem;padding:0 .625rem}
   .block.hoch.eng b{font-size:.8125rem;min-width:0}.block.hoch.eng small{flex:none;letter-spacing:0}
   .block.hoch.mini b,.block.hoch.mini small{font-size:.6875rem;line-height:.8125rem}

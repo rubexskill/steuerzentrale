@@ -987,6 +987,21 @@ test('iOS meldet das Fenster zu kurz: App füllt trotzdem den ganzen Bildschirm'
   await p.locator('#todos .titel').tap(); await p.clock.runFor(400); assert.equal(await p.evaluate(() => document.querySelector('.schleier').offsetHeight), 834);
   return p;
 });
+test('iPhone vom Home-Bildschirm: Leiste ganz unten, kein Streifen darunter', async () => {
+  const p = await oeffne({ groesse: [393, 793], rand: IPHONE, touch: true, zeit: undefined, vorher: async p => { await alsApp([393, 852])(p); await p.route('**/css/app.css', async r => { const a = await r.fetch(), css = await a.text(); assert.match(css, /@media \(display-mode:standalone\)/); r.fulfill({ response: a, body: css.replaceAll('(display-mode:standalone)', '(min-width:1px)') }); }); } });
+  const m = () => p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), l = getComputedStyle(document.querySelector('#leiste')); return { app: r('#app').height, seite: document.documentElement.offsetHeight, leiste: r('#leiste').bottom, knopf: r('#leiste button').bottom, fuss: parseFloat(l.paddingBottom), schirm: getComputedStyle(document.documentElement).getPropertyValue('--schirm').trim(), farbe: getComputedStyle(document.documentElement).backgroundColor === l.backgroundColor }; });
+  // „App vom Home-Bildschirm“ kennt Chromium hier nicht, deshalb gilt die CSS-Regel oben immer. So startet iOS: 59 Pixel zu kurz. Gezeichnet wird schon für den ganzen Bildschirm, und die Seite ist so hoch, dass iOS die App wachsen lässt.
+  let a = await m(); assert.deepEqual([a.app, a.seite, a.leiste, a.schirm], [852, 852, 852, '100vh']); assert.equal(a.fuss, 26, 'genau ein Abstand zum Home-Balken');
+  // Gewachsen: nichts bewegt sich, und die Seite bleibt auf 100vh
+  await p.setViewportSize({ width: 393, height: 852 }); await p.waitForTimeout(300);
+  a = await m(); assert.deepEqual([a.app, a.seite, a.leiste, a.schirm], [852, 852, 852, '100vh']);
+  // Wächst sie einmal nicht, bleibt die Leiste ganz zu sehen, und der Streifen darunter hat ihre Farbe
+  await p.setViewportSize({ width: 393, height: 793 }); await p.waitForTimeout(3000);
+  a = await m(); assert.deepEqual([a.app, a.leiste, a.farbe], [793, 793, true]); assert.ok(a.knopf <= 793 - 5); assert.ok(a.seite >= 852, 'iOS darf weiter wachsen');
+  await p.setViewportSize({ width: 393, height: 852 }); await p.waitForTimeout(300);
+  a = await m(); assert.deepEqual([a.app, a.leiste, a.fuss], [852, 852, 26]);
+  return p;
+});
 test('iOS meldet keinen oberen Rand: Datum liegt trotzdem unter der Statusleiste', async () => {
   const p = await oeffne({ groesse: [1366, 1024], touch: true, vorher: alsApp([1366, 1024]) });
   assert.ok(await p.evaluate(() => document.querySelector('#gruss p').getBoundingClientRect().top) >= 40);
@@ -1589,6 +1604,22 @@ test('Tastatur: Drehen, Tastatur zum Anstecken und langer Text', async () => {
   // Beim nächsten Mal rechnet es gar nicht erst mit ihr
   const l = await verlauf(p, () => p.locator('#inbox .titel').tap()); ruhigeFahrt(l, 'mit angesteckter Tastatur', 820);
   assert.ok(Math.min(...l.map(x => x[0])) > l.at(-1)[0] - 2, 'schießt nicht über das Ziel hinaus');
+  return p;
+});
+
+test('iPhone-Tagesplan: Der Name langer Blöcke bleibt beim Rollen zu sehen', async () => {
+  const d = daten(); d.termine.termine = []; d.plan.bloecke = [{ id: 'x1', datum: HEUTE, start: '09:00', ende: '14:00', titel: 'Langer Block', farbe: 'blau' }]; d.einstellungen.vorlagen.schultag.bloecke = [];
+  const p = await oeffne({ touch: true, groesse: [393, 852], rand: IPHONE, daten: d, zeit: undefined, vorher: p => p.clock.setFixedTime(new Date(ZEIT)) });
+  await p.locator('#leiste button', { hasText: 'Plan' }).tap(); await p.waitForTimeout(500);
+  for (const [sel, rest] of [['[data-block=x1]', 90], ['.hoch .freizeit', 90]]) {
+    const l = await p.evaluate(([sel, rest]) => {
+      const r = document.querySelector('#raster'), e = [...document.querySelectorAll(sel)].at(-1), kopf = document.querySelector('.phoch');
+      r.scrollTop += e.getBoundingClientRect().bottom - kopf.getBoundingClientRect().bottom - rest;            // nur noch das untere Ende ist zu sehen
+      const n = e.querySelector('b').getBoundingClientRect(), k = kopf.getBoundingClientRect(), b = e.getBoundingClientRect();
+      return { frei: n.top >= k.bottom, drin: n.bottom <= b.bottom, oben: b.top < k.top };
+    }, [sel, rest]);
+    assert.deepEqual(l, { frei: true, drin: true, oben: true }, sel);
+  }
   return p;
 });
 
