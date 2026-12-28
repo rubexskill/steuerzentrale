@@ -256,6 +256,7 @@ App einmal ganz schließen und neu öffnen. Unten muss „Version 13“ stehen.
 - **Verglichen** mit den Messwerten der nächsten DWD-Station, 2 Wochen, 356 Stunden: `best_match`, `icon_seamless` und `icon_d2` lieferten dieselben Werte. Der Wettercode meldete in 43 trockenen Stunden Regen.
 - **Neue Regel:** Regen ab 0,2 mm und 50 % Wahrscheinlichkeit. Fehlalarme 11 statt 21, richtig in 91 % der Stunden (vorher 89 %).
 - **„Jetzt“** kommt immer aus den aktuellen Werten. Dazu Regenradar und Messstation des Deutschen Wetterdienstes über **Bright Sky** (`api.brightsky.dev`, kostenlos, ohne Schlüssel). Der Dienst bekommt nur den auf 2 Nachkommastellen gerundeten Ort. Fällt er aus, gilt Open-Meteo allein.
+- **Live geprüft** am 28.12. mit drei deutschen Großstädten: Modell, Radar und Station antworten und passen zusammen (Regen dort, wo auch die Station Regen misst).
 - **Nicht möglich:** WetterOnline hat keine freie Schnittstelle, deshalb gibt es keinen direkten Vergleich damit.
 
 ## Als Nächstes
