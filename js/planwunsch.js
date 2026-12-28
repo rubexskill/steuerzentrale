@@ -36,6 +36,7 @@ function klartext(b) {
     case 'weg-von-zuhause': return b.bis != null ? `Unterwegs ${b.von != null ? zeit(b.von) + '–' : 'bis '}${zeit(b.bis)}` : `${plus}später heim`;
     case 'lernen': return b.auf ? `Lernen${auf}` : 'Nicht lernen';
     case 'alles': return `Alles ${plus}${b.plus > 0 ? 'später' : 'früher'}`;
+    case 'schieb': return b.verschlafen ? 'Verschlafen: Rest des Tages nach hinten' : 'Rest des Tages nach hinten';
     case 'weg': return `${n} fällt weg`;
     case 'doch': return `Doch ${n}`;
     case 'laenge': return b.dauer ? `${n}: ${dauer(b.dauer)}` : `${n} ${plus}${b.plus > 0 ? 'länger' : 'kürzer'}`;
@@ -77,7 +78,7 @@ function rueckgaengig() {
   }
   meldung('Alles wieder wie vorher');
 }
-function uebernimm(r) {
+export function uebernimm(r) {
   geraet.setze('planUndo', { tag: tag(), schritte: schreibe(r.aenderung), tage: r.tage.map(t => t.tag) });
   vibriere(12);
   meldung(`${[...new Set(r.tage.map(t => tagName(t.tag)))].slice(0, 2).join(' und ')} angepasst`, { text: 'Rückgängig', tu: rueckgaengig }, 9000);
@@ -107,11 +108,12 @@ function wunsch(text, t) {
 
 // ── Fenster ──────────────────────────────────────────────
 const ART = { neu: 'neu', verschoben: 'verschoben', kuerzer: 'kürzer', laenger: 'länger' };
+const VON_TAG = (von, t) => (von === plusTage(t, -1) ? (von === tag() ? 'von heute' : 'von gestern') : 'verschoben');
 function tagHtml(d, knapp) {
   const l = [...d.nachher.map(x => ({ ...x, da: true })), ...d.weg].sort((x, y) => x.a - y.a || !!y.da - !!x.da).filter(x => !knapp || !x.da || x.art !== 'gleich');
   return html`<h3>${tagName(d.tag)}</h3><div class="gruppe pvor">${l.length ? l.map(x => (x.da
-    ? html`<div class="pvz ${x.art}" style="--f:${punkt(x.farbe || 'grau')}"><time>${zeit(x.a)}<small>${zeit(x.e)}</small></time><i></i><span>${x.titel}</span>${x.art === 'gleich' ? '' : html`<em>${ART[x.art]}${x.altA != null && x.altA !== x.a ? html`<small>vorher ${zeit(x.altA)}</small>` : ''}</em>`}</div>`
-    : html`<div class="pvz weg"><time>${zeit(x.a)}</time><i></i><span>${x.titel}</span><em>${x.ziel ? html`${tagName(x.ziel)}${x.um ? ` ${kurzZeit(x.um)}` : ''}` : 'fällt weg'}</em></div>`))
+    ? html`<div class="pvz ${x.art}" style="--f:${punkt(x.farbe || 'grau')}"><time>${zeit(x.a)}<small>${zeit(x.e)}</small></time><i></i><span>${x.titel}</span>${x.art === 'gleich' ? '' : html`<em>${x.von ? VON_TAG(x.von, d.tag) : ART[x.art]}${x.altA != null && x.altA !== x.a ? html`<small>vorher ${zeit(x.altA)}</small>` : ''}</em>`}</div>`
+    : html`<div class="pvz weg"><time>${zeit(x.a)}</time><i></i><span>${x.titel}</span><em>${x.schon ? html`steht ${tagName(x.ziel).toLowerCase()} schon` : x.ziel ? html`${tagName(x.ziel)}${x.um ? ` ${kurzZeit(x.um)}` : ''}` : 'fällt weg'}</em></div>`))
     : html`<p class="pvleer">Daran ändert sich nichts.</p>`}</div>`;
 }
 
@@ -137,11 +139,11 @@ function fenster({ text = '', inbox, hoer } = {}) {
       ${ergebnis ? html`<p class="pso">So sieht ${r.tage.length > 1 || r.tage[0].tag !== s.heute ? 'dein Plan' : 'dein Tag'} jetzt aus</p>${r.tage.filter(d => d.anders || !viele).map(d => tagHtml(d, viele))}` : ''}
       ${v.rest.length && r ? html`<p class="phinweis">Nicht verstanden: „${v.rest.join('“, „')}“ <button type="button" class="ptext" data-rest="${v.rest.join('. ')}">An Claude geben</button></p>` : ''}
       ${!r ? html`<p class="phinweis">Das verstehe ich allein nicht sicher. Claude kann es umsetzen${offeneZeit()}.</p>` : ''}
-      <div class="knoepfe klebt pfuss">${ergebnis ? html`<button type="button" class="knopf blau" data-ja>Übernehmen</button>` : ''}<button type="button" class="knopf ${r ? 'zweit' : 'blau'}" data-claude>An Claude geben</button>${inbox ? html`<button type="button" class="knopf zweit" data-inbox>In die Inbox</button>` : ''}</div>`
+      <div class="knoepfe klebt pfuss">${ergebnis ? html`<button type="button" class="knopf blau" data-ja>Übernehmen</button>` : ''}${r?.schub ? html`<button type="button" class="knopf zweit" data-strich>Selbst ziehen</button>` : ''}<button type="button" class="knopf ${r ? 'zweit' : 'blau'}" data-claude>An Claude geben</button>${inbox ? html`<button type="button" class="knopf zweit" data-inbox>In die Inbox</button>` : ''}</div>`
     : html`${W.length ? html`<h3>Plan-Wünsche</h3><div class="gruppe">${W.map(w => html`<div class="gzl"><span class="links text">${w.text}<small>${w.status === 'erledigt' ? `Erledigt${w.ergebnis ? ': ' + w.ergebnis : ''}` : w.status === 'frage' ? `Claude fragt: ${w.ergebnis || 'Was genau meinst du?'}` : lageVon(w).text}</small></span><button type="button" class="ptext rot" data-wweg="${w.id}">Löschen</button></div>`)}</div>` : ''}
       ${geaendert.length ? html`<h3>Geänderte Tage</h3><div class="gruppe">${geaendert.map(d => html`<div class="gzl"><span class="links">${tagName(d.id)}</span><button type="button" class="ptext" data-normal="${d.id}">Wieder wie immer</button></div>`)}</div>` : ''}
       ${u ? html`<div class="knoepfe"><button type="button" class="knopf zweit" data-undo>Letzte Änderung rückgängig</button></div>` : ''}
-      <h3>So kannst du es sagen</h3><div class="gruppe">${['Ich will bis 10 schlafen', 'Heute nicht ins Gym', 'Am Samstag Spiel um 14 Uhr', 'Ich komme erst um 17 Uhr heim', 'Lernen auf morgen'].map(x => html`<button type="button" class="gzl" data-beispiel="${x}"><span class="links">${x}</span></button>`)}</div>`);
+      <h3>So kannst du es sagen</h3><div class="gruppe">${['Ich hab verschlafen', 'Ich will bis 10 schlafen', 'Heute nicht ins Gym', 'Am Samstag Spiel um 14 Uhr', 'Ich komme erst um 17 Uhr heim', 'Lernen auf morgen'].map(x => html`<button type="button" class="gzl" data-beispiel="${x}"><span class="links">${x}</span></button>`)}</div>`);
   }
   const offeneZeit = () => { const f = wannFertig(new Date()); return `, bis spätestens ${f.tag > tag() ? 'morgen ' : ''}${f.h}:00`; };
   const zu = f => { fertig = true; b.zu(); f(); };
@@ -166,6 +168,7 @@ function fenster({ text = '', inbox, hoer } = {}) {
     else if (d.rest) { wunsch(d.rest); k.disabled = true; k.textContent = 'Liegt bei Claude'; }
     else if (d.wweg) entferne('plan-wuensche', 'wuensche', d.wweg);
     else if (d.normal) { const r = plane(stand(), [{ art: 'zurueck', tag: d.normal }]); uebernimm(r); }
+    else if ('strich' in d) zu(() => aktionen.tagSchieben());
     else if ('undo' in d) { rueckgaengig(); rechne(); }
     else if (d.beispiel) offen.setze(d.beispiel);
   });

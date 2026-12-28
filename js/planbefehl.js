@@ -246,6 +246,9 @@ function satzteil(w, k, erbt) {
   if (/\b(?:mittagsschlaf|nickerchen|powernap|power nap|mittagspause)\b/.test(s) && !nein) { const d = b.dauer ?? 30; return aus({ art: 'neu', tag, titel: /pause/.test(s) ? 'Mittagspause' : 'Powernap', um: z ? tagsueber(z, b, k, tag) : null, dauer: d, ...(!b.dauer && { annahme: `${d} Minuten` }) }); }
   if (SCHLAF.test(s) && b.dauer && !AUF.test(s) && /\b(?:nach (?:dem|der)|nachmittags?|mittags?)\b/.test(s) && !SPAETER.test(s)) { const m = /\bnach (?:dem |der )(\w+)/.exec(s), n = m && k.namen(tag).find(x => um(x).includes(m[1])); return aus({ art: 'neu', tag, titel: 'Nickerchen', um: null, dauer: b.dauer, ...(n ? { nach: n } : /^gym$/.test(m?.[1] ?? '') ? { nach: 'gym' } : { teil: 'nach' }) }); }
   if (/\bkein wecker\b|\bohne wecker\b/.test(s)) return jeTag(d => ({ art: 'aufstehen', tag: d, plus: 60, annahme: '1 Stunde länger' }));
+  // Verschlafen: Der ganze Rest rutscht, Unwichtiges auf morgen. Mit genannter Uhrzeit gilt die.
+  if (/\bverschlafen\b/.test(s) && nein) return null;
+  if (/\bverschlafen\b/.test(s) && tag === k.heute) return aus({ art: 'schieb', tag: k.heute, verschlafen: true, ...(z && { um: Math.max(wachUm(z), Math.ceil(k.jetzt / 5) * 5) }) });
   if (/\bverschlafen\b|\b(?:gerade|jetzt|eben) (?:erst )?(?:aufgestanden|aufgewacht)\b/.test(s)) return aus({ art: 'aufstehen', tag: k.heute, um: z ? wachUm(z) : Math.ceil(k.jetzt / 5) * 5 });
   const bis = b.zeiten.find(x => x.vor === 'bis');
   const abends = BETT.test(s) || WACH.test(s) || (SCHLAF.test(s) && z && !bis && !AUF.test(s) && /^(?:um|ab|gegen|vor|)$/.test(z.vor)) || (/\b(?:frueher|frueh|spaeter) schlafen\b/.test(s) && !/\baus/.test(s));
@@ -265,7 +268,7 @@ function satzteil(w, k, erbt) {
   }
 
   // Alles verschieben, Verspätung, Pause
-  if (/\b(?:alles|alle|(?:der|den|das) (?:ganze\w* |restliche\w* )?(?:rest|plan|tag|tagesplan|ganze)|rest)\b/.test(s) && (SPAETER.test(s) || FRUEHER.test(s) || (b.dauer && VERSCHIEB.test(s)))) { const p = b.dauer ?? 30; return aus({ art: 'alles', tag, plus: FRUEHER.test(s) ? -p : p, ...(!b.dauer && { annahme: '30 Minuten' }) }); }
+  if (/\b(?:alles|alle|(?:der|den|das) (?:ganze\w* |restliche\w* )?(?:rest|plan|tag|tagesplan|ganze)|rest)\b/.test(s) && (SPAETER.test(s) || FRUEHER.test(s) || (b.dauer && VERSCHIEB.test(s)))) { const p = b.dauer ?? 30; if (!b.dauer && tag === k.heute && !FRUEHER.test(s)) return aus({ art: 'schieb', tag }); return aus({ art: 'alles', tag, plus: FRUEHER.test(s) ? -p : p, ...(!b.dauer && { annahme: '30 Minuten' }) }); }
   if (/\b(?:zu spaet dran|spaet dran|im verzug|haenge? hinterher|hinterher|verspaet\w*|in verzug|hinten dran)\b/.test(s) && !(HEIM.test(s) && z)) { const p = b.dauer ?? 30; return aus({ art: 'alles', tag: k.heute, plus: p, ...(!b.dauer && { annahme: '30 Minuten' }) }); }
   if (/\b(?:brauche?|mache?|will|nehme?)\b.*\bpause\b|\bpause (?:machen|einlegen|einbauen)\b|^(?:jetzt |erstmal )?(?:·+ )?pause$/.test(t.rest) && !nein) { const p = b.dauer ?? 30; return aus({ art: 'neu', tag, titel: 'Pause', um: z ? tagsueber(z, b, k, tag) : tag === k.heute ? Math.ceil(k.jetzt / 5) * 5 : null, dauer: p, ...(!b.dauer && { annahme: '30 Minuten' }) }); }
 

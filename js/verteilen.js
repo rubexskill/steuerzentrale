@@ -232,5 +232,6 @@ export const jetztStand = (hole, d = new Date()) => ({
   bloecke: hole('plan').bloecke, tage: hole('plan').tage, termine: hole('termine').termine, klausuren: hole('schule').klausuren, 
   // Hausaufgaben mit Minuten werden genauso verteilt wie Lernaufgaben
   aufgaben: [...hole('lernpool').aufgaben, ...hole('schule').hausaufgaben.filter(h => !h.erledigt && zahl(h.minuten) >= FEIN).map(h => alsLernaufgabe(h, tag(d)))],
+  hausaufgaben: hole('schule').hausaufgaben, gewohnheiten: hole('gewohnheiten').gewohnheiten,
   einstellungen: hole('einstellungen'), heute: tag(d), jetzt: d.getHours() * 60 + d.getMinutes(),
 });

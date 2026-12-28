@@ -751,3 +751,32 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 .pfuss{flex-wrap:wrap}.pfuss .knopf{flex:1 1 30%}
 @media (max-width:700px){.planmikro span{display:none}#plan .phoch .reiter{gap:.125rem}#plan .phoch .reiter button{padding:.5rem .6875rem}#plan .phoch .reiter .planmikro{padding:.5rem .5rem}.planmikro svg{width:1.125rem;height:1.125rem}.pfuss .blau{flex-basis:100%}}
 @media (max-width:392px){#plan .phoch .reiter button{padding:.5rem .5rem}#plan .phoch .reiter .planmikro{padding:.5rem .375rem}}
+
+/* Tag schieben (js/schieben.js) */
+#plan .reiter .tschiebe,.stosszeile .tschiebe{display:inline-flex;align-items:center;gap:.4375rem;position:relative;border-radius:999px;background:rgba(255,159,10,.16);color:#FFB340;font-weight:600;white-space:nowrap}
+.stosszeile .tschiebe{padding:.5rem .875rem;font-size:.875rem;line-height:1.3}.stosszeile .tschiebe::after{content:"";position:absolute;inset:-.375rem 0}
+.tschiebe i{width:.75rem;height:.75rem;border-top:2px solid;position:relative;flex:none}.tschiebe i::before{content:"";position:absolute;left:50%;top:.0625rem;width:2px;margin-left:-1px;height:.4375rem;background:currentColor}.tschiebe i::after{content:"";position:absolute;left:50%;top:.1875rem;width:.3125rem;height:.3125rem;margin-left:-.2188rem;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.stosszeile{align-items:center}
+.tsart{display:flex;flex:none;padding:2px;border-radius:10px;background:rgba(120,120,128,.24)}.tsart button{flex:1;text-align:center;padding:9px 6px;border-radius:8px;font-size:14px;font-weight:600;color:var(--grau);line-height:1.2}.tsart button[aria-pressed=true]{background:#636366;color:var(--text)}
+.tstand{margin:0;font-size:16px;line-height:1.35;flex:none}.tstand span{display:block;font-size:14px;color:var(--grau2)}.tstand em{font-style:normal;color:#FFB340}
+.tschub{flex:none;padding:26px 0 14px}
+.tsfeld{position:relative}
+.tsstd{position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent 46px,rgba(255,255,255,.08) 46px)}.tsstd span{position:absolute;left:0;top:-7px;width:38px;text-align:right;font-style:normal;font-size:11px;line-height:14px;color:var(--grau2);font-variant-numeric:tabular-nums}
+.tstueck{position:absolute;top:1px;left:48px;width:calc(100% - 48px);display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;text-align:left;gap:1px;padding:4px 10px 3px 13px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--f) 30%,#1C1C1E);color:var(--text);will-change:transform;touch-action:pan-y}
+.tstueck::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--f)}
+.tstueck b,.tstueck small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}.tstueck b{font-size:14px;font-weight:600}.tstueck small{font-size:12px;opacity:.8;font-variant-numeric:tabular-nums}
+.tstueck.flach{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding-top:0;padding-bottom:0}.tstueck.flach small{flex:none}.tstueck.winzig{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding-top:0;padding-bottom:0;border-radius:5px}.tstueck.winzig b,.tstueck.winzig small{font-size:11px;line-height:1}
+.tstueck.hoch2 b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.tstueck.fest{background:#2C2C2E;color:var(--grau)}
+.tstueck.erster,.tstueck.raus:not(.ohne){touch-action:none}
+.mitraus .tstueck{width:calc((100% - 48px)*.6 - 3px)}
+.mitraus .tstueck.raus{left:calc(48px + (100% - 48px)*.6 + 3px);width:calc((100% - 48px)*.4 - 3px);background:rgba(120,120,128,.16);color:var(--grau2);border:1px dashed rgba(255,255,255,.2);padding:4px 6px 3px 9px}.tstueck.raus::before{opacity:.35}.tstueck.raus b{font-size:13px}.tstueck.raus small{color:#FFB340;opacity:1}
+.tstueck.ohne small{color:var(--grau2)}
+.tstueck.zieht{z-index:6;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:.95}
+.tsgriff{position:absolute;top:0;left:0;right:0;height:0;z-index:5;touch-action:none;cursor:ns-resize}
+.bereit .tstueck{transition:transform .16s ease-out,width .2s ease-out,left .2s ease-out,opacity .2s}.bereit .tsgriff{transition:transform .16s ease-out}.bereit .tsgriff.zieht,.bereit .tstueck.zieht{transition:none}
+.tsgriff::before{content:"";position:absolute;left:44px;right:0;top:-1px;height:2px;border-radius:2px;background:var(--rot)}
+.tsgriff::after{content:"";position:absolute;inset:-22px 0 -22px 0}
+.tsgriff b{position:absolute;right:8px;bottom:1px;height:32px;padding:0 13px 0 11px;border-radius:16px 16px 4px 4px;display:flex;align-items:center;gap:7px;background:var(--rot);color:#fff;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.tsgriff svg{width:12px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.jetzt .tschiebe{position:absolute;right:0;bottom:-.875rem;display:inline-flex;align-items:center;gap:.4375rem;height:1.875rem;padding:0 .8125rem;border-radius:999px;background:var(--rot);color:#fff;font-size:.875rem;font-weight:600;white-space:nowrap;pointer-events:auto;touch-action:none}.jetzt .tschiebe::after{content:"";position:absolute;inset:-.5rem}

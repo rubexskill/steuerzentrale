@@ -13,6 +13,7 @@ import { lage as lernLage } from '../pool.js';
 import { klausurBlatt, oeffneBlock } from '../klausur.js';
 import { vorlageFuer } from '../vorlage.js';
 import { planZeichen, planKnopf } from '../planwunsch.js';
+import { schiebKnopf } from '../schieben.js';
 import { px, proBild, beginnt, endet } from '../geste.js';
 
 export const dateien = ['plan', 'einstellungen', 'termine', 'schule', 'plan-wuensche'];
@@ -195,6 +196,10 @@ function verteileSchilder(alle, belegt, hoehe, f) {
   return { schilder, nochmal: false };
 }
 
+/** Von gestern hierher geschoben: steht dabei, wenn es ganz hineinpasst, sonst als Pfeil. */
+const vonText = b => (!b.von || b.von >= b.datum ? '' : b.von === tag() ? 'von heute' : b.von === plusTage(b.datum, -1) ? 'von gestern' : 'verschoben');
+const mitVon = (x, f) => { const v = vonText(x.b); if (!v || x.b.erledigt) return x.b.titel; const lang = `${x.b.titel} · ${v}`; return innen({ ...x, titel: lang }, f)?.zeilen.join(' ') === lang ? lang : `↪ ${x.b.titel}`; };
+
 /**
  * Beschriftung einer Zeile auf dem iPad. Jeder Eintrag zeigt Name und Uhrzeit. Ist er dafür zu kurz, wird sein Schild breiter:
  * zuerst dorthin, wo der Plan leer ist, dann über das leere Ende eines langen Nachbarn, dann rückt dessen Schrift nach rechts (`ab`).
@@ -203,7 +208,7 @@ function verteileSchilder(alle, belegt, hoehe, f) {
  * Danach füllen `frei` die Lücken ab 30 Minuten: { a, e, von, bis } (von–bis = Platz für die Schrift).
  */
 export function benenne(liste, vorlagen, f) {
-  const B = liste.map(x => Object.assign(x, { titel: x.b.titel })), alle = [...B, ...vorlagen.filter(v => { v.name = { wo: '' }; return !B.some(x => x.a < v.e && x.e > v.a); })];
+  const B = liste.map(x => Object.assign(x, { titel: mitVon(x, f) })), alle = [...B, ...vorlagen.filter(v => { v.name = { wo: '' }; return !B.some(x => x.a < v.e && x.e > v.a); })];
   const hoehe = x => (x.spuren > 1 ? [x.spur / x.spuren, (x.spur + 1) / x.spuren] : [0, 1]);
   let schilder;
   for (let runde = 0, nochmal = true; nochmal && runde < 12; runde++) ({ schilder, nochmal } = verteileSchilder(alle, [...B, ...vorlagen], hoehe, f));
@@ -265,7 +270,7 @@ function blockHoch({ b, a, e, spur, spuren }) {
   const f = flaeche(blockFarbe(b)), min = klemme(e, VON, BIS) - klemme(a, VON, BIS);
   const breite = `;left:calc(100% * ${spur} / ${spuren});width:calc(100% / ${spuren} - 2px)`;
   const klasse = ['block', 'hoch', spuren > 1 && 'lane', min < 45 && 'eng', min < 30 && 'mini', min >= 90 && 'lang', spuren > 1 && min >= 30 && min < 60 && 'schmal2', b.erledigt && 'erledigt', gewaehlt === b.id && 'gewaehlt'].filter(Boolean).join(' ');
-  const zeit = html`<small>${min >= (spuren > 1 ? 60 : 30) ? spanne(a, e) : kurzZeit(alsZeit(a))}</small>`;
+  const zeit = html`<small>${min >= (spuren > 1 ? 60 : 30) ? spanne(a, e) : kurzZeit(alsZeit(a))}${vonText(b) && !b.erledigt ? (spuren > 1 ? ' ↪' : ` · ${vonText(b)}`) : ''}</small>`;
   return html`<div class="${klasse}" role="button" tabindex="0" data-block="${b.id}" aria-label="${b.titel}, ${spanne(a, e)}" style="${lageHoch(a, e)}${roh(breite)};--f:${punkt(blockFarbe(b))};--hof:${f.voll ?? f.f};--p:${punkt(blockFarbe(b))};background:${f.f};color:${f.t}"><b>${b.titel}</b>${zeit}<span class="griff u" data-griff="r"></span></div>`;
 }
 
@@ -291,7 +296,7 @@ export function zeichne() {
   const stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i);
   const spur = $('.pspur', el)?.clientWidth || breiteZuletzt || 1000, f = messer(spur);
   const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p>${stoss.length ? stossKnopf(stoss.length) : ''}${planZeichen(tage)}${stoss.length || planZeichen(tage) ? '' : html`<span class="tipps eine">Antippen, dann ziehen · Doppeltipp = bearbeiten</span>`}</div>
-    <div class="reiter">${planKnopf()}<button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
+    <div class="reiter">${versatz === 0 ? schiebKnopf() : ''}${planKnopf()}<button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
     <div class="prollen"><div class="pfeld">
       <div class="pstunden" aria-hidden="true">${stunden.slice(0, -1).map(i => html`<span style="left:${pct(i * 60)}">${i + VON / 60}:00</span>`)}</div>
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="left:${pct(i * 60)}"></i>${i * 60 < SPANNE ? html`<i class="halb" style="left:${pct(i * 60 + 30)}"></i>` : ''}`)}</div>
@@ -307,14 +312,16 @@ export function zeichne() {
 }
 
 function zeichneHoch(bloecke, stoss) {
+  // Der Griff hängt an der Jetzt-Linie. Vor 8 Uhr gibt es sie nicht, dann steht er oben.
+  const m = jetztMinuten(), schiebe = versatz === 0 ? schiebKnopf() : '', linie = m >= VON && m <= BIS;
   const t = plusTage(tag(), versatz), stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i), l = anordnen(bloecke, t), V = inSpuren(vorlagen(t, bloecke)), d = datumVon(t);
   zeige($('#plan'), html`<div class="kopfzeile phoch"><div><p class="titel">Tagesplan</p><small>${TAGE_LANG[d.getDay()].slice(0, 2)}, ${d.getDate()}.${d.getMonth() + 1}.</small></div>
     <div class="reiter">${planKnopf()}<button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
-    ${stoss.length || planZeichen([t]) ? html`<div class="stosszeile">${stoss.length ? stossKnopf(stoss.length) : ''}${planZeichen([t])}</div>` : ''}
+    ${stoss.length || planZeichen([t]) || (schiebe && !linie) ? html`<div class="stosszeile">${linie ? '' : schiebe}${stoss.length ? stossKnopf(stoss.length) : ''}${planZeichen([t])}</div>` : ''}
     <div class="pfeld hoch">
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="top:${pct(i * 60)}"><span>${i + VON / 60}:00</span></i>`)}</div>
       <div class="pspur" data-tag="${t}">${zeigtFrei() ? luecken([...l, ...V]).map(freizeitHoch) : ''}${V.map(vorlageHoch(l))}${l.map(blockHoch)}</div>
-      <span class="jetzt" hidden><b></b></span>
+      <span class="jetzt" hidden><b></b>${linie ? schiebe : ''}</span>
     </div>${l.length || V.length || zeigtFrei() ? '' : html`<p class="pleer leer">Noch nichts geplant. Tipp auf eine Uhrzeit.</p>`}`);
   jetztLinie();
 }
@@ -348,6 +355,15 @@ export function jetztImPlan() {
 }
 document.fonts?.ready.then(() => zeichne());   // Breiten stimmen erst mit der richtigen Schrift
 schmal.addEventListener?.('change', () => { if (zug) ende(null, true); gewaehlt = null; zeichne(); });
+
+// Wer den Griff an der Jetzt-Linie zieht statt tippt, landet genauso im Fenster zum Schieben
+$('#plan').addEventListener('pointerdown', e => {
+  const k = e.target.closest('.jetzt .tschiebe'), y = e.clientY;
+  if (!k) return;
+  const zu = () => { removeEventListener('pointermove', zieht); removeEventListener('pointerup', zu); removeEventListener('pointercancel', zu); };
+  const zieht = m => { if (Math.abs(m.clientY - y) > 10) { zu(); schluckeKlick(); aktionen.tagSchieben(); } };
+  addEventListener('pointermove', zieht); addEventListener('pointerup', zu); addEventListener('pointercancel', zu);
+});
 
 aktionen.planTag = el => { versatz = Number(el.dataset.n); gewaehlt = null; zeichne(); };
 

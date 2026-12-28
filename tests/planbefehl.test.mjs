@@ -35,7 +35,7 @@ export const SAETZE = [
   ['ich will morgen früher aufstehen', [{ art: 'aufstehen', tag: DO, plus: -30 }]],
   ['heut bis 10 schlafn', [{ art: 'aufstehen', tag: MI, um: U(10) }], 7],
   ['Ich bin gerade erst aufgestanden', [{ art: 'aufstehen', tag: MI, um: U(10, 30) }], 10.5],
-  ['ich hab verschlafen', [{ art: 'aufstehen', tag: MI, um: U(10) }], 10],
+  ['ich hab verschlafen', [{ art: 'schieb', tag: MI, verschlafen: true }], 10],
   ['ich will morgen nicht so früh aufstehen', [{ art: 'aufstehen', tag: DO, plus: 60 }]],
   ['morgen später aufstehen', [{ art: 'aufstehen', tag: DO, plus: 60 }]],
   // ── Bett

@@ -1970,6 +1970,56 @@ test('Begrüßung: nachts „Gute Nacht“', async () => {
   }
 });
 
+// ── Verschlafen: den Rest des Tages schieben ─────────────
+const VERSCHLAFEN = () => {
+  const d = daten(), v = (start, ende, titel) => ({ start, ende, titel });
+  d.plan = { tage: [], bloecke: [{ id: 'l1', datum: HEUTE, start: '15:00', ende: '15:45', titel: 'Fach C: Thema', art: 'lernen', klausur: 'k1', schritte: [], erledigt: null }, { id: 'p1', datum: HEUTE, start: '20:00', ende: '21:15', titel: 'Projekt Eins', farbe: 'lila', schritte: [], erledigt: null }] };
+  d.termine.termine = [{ id: 't1', datum: HEUTE, zeit: '17:00', ende: '18:00', titel: 'Testtermin', farbe: 'rot' }]; d.einstellungen.ferien = [{ name: 'F', von: HEUTE, bis: HEUTE }];
+  d.einstellungen.vorlagen = { ferien: { bloecke: [v('08:00', '08:30', 'Aufstehen'), v('08:30', '09:00', 'Frühstück'), v('09:30', '11:00', 'Gym'), v('11:15', '12:45', 'Coden'), v('13:00', '13:45', 'Mittagessen'), v('18:30', '19:00', 'Abendessen'), v('19:00', '20:00', 'Lesen'), v('21:30', '22:00', 'Abendroutine')] }, schultag: { bloecke: [v('08:00', '13:00', 'Schule'), v('21:30', '22:00', 'Abendroutine')] } };
+  return d;
+};
+const aufPlan = async (p, n) => { if (await p.locator('#leiste').isVisible()) { await p.locator('#leiste button').nth(n).tap(); await p.clock.runFor(500); } };
+for (const [geraet, groesse, rand] of [['iPhone', [393, 852], IPHONE], ['kleines iPhone', [360, 700], IPHONE], ['iPad', [1210, 834], IPAD]]) test(`Verschlafen (${geraet}): Linie ziehen, alles rutscht mit, doch wichtig, übernehmen, rückgängig`, async () => {
+  const p = await oeffne({ touch: true, groesse, rand, daten: VERSCHLAFEN(), zeit: HEUTE + 'T10:42:00+01:00' }), vorher = await datei(p, 'plan'), w = ms => p.clock.runFor(ms ?? 700);
+  await aufPlan(p, 1);
+  const k = p.locator('#plan .tschiebe'); assert.equal((await k.innerText()).trim(), 'Verschlafen'); await k.tap(); await w(); await steht(p);
+  const stand = () => p.locator('.tstand').innerText(), oben = n => p.locator(`.tstueck[data-name="${n}"]`).evaluate(e => new DOMMatrix(e.style.transform).m42), raus = () => p.locator('.tstueck.raus:not(.ohne)').evaluateAll(l => l.map(e => e.dataset.name));
+  assert.match(await stand(), /Weiter ab 10:45/); assert.deepEqual(await raus(), []);
+  const g0 = await oben('Gym@570'), termin = await p.locator('.tstueck.fest', { hasText: 'Testtermin' }).evaluate(e => new DOMMatrix(e.style.transform).m42), blatt0 = await p.evaluate(() => document.querySelector('.blatt').getBoundingClientRect().top);
+  // Live: noch beim Ziehen rutscht alles, Festes bleibt, das Fenster auch
+  const m = await mitte(p, '.tsgriff b'); await p.mouse.move(m[0], m[1]); await p.mouse.down(); await p.mouse.move(m[0], m[1] + 30, { steps: 4 }); await w(300);
+  assert.ok(await oben('Gym@570') > g0 + 15, 'rutscht live mit'); assert.equal(await p.locator('.tstueck.fest', { hasText: 'Testtermin' }).evaluate(e => new DOMMatrix(e.style.transform).m42), termin, 'Termin bleibt');
+  await p.mouse.move(m[0], m[1] + 215, { steps: 8 }); await w(300); await p.mouse.up(); await w();
+  assert.equal(await p.evaluate(() => document.querySelector('.blatt').getBoundingClientRect().top), blatt0, 'Fenster bleibt stehen');
+  const weg = await raus(); assert.ok(weg.length, await stand()); assert.ok(!weg.includes('l1'), 'Lernen vor der Klausur bleibt'); assert.match(await p.locator('.tstueck.raus:not(.ohne)').first().innerText(), /→ morgen|morgen sowieso/);
+  const aus = await p.evaluate(() => { const f = document.querySelector('.tsfeld').getBoundingClientRect(); return [...document.querySelectorAll('.tstueck')].filter(e => { const r = e.getBoundingClientRect(); return r.right > f.right + 1 || r.bottom > f.bottom + 1 || r.top < f.top - 1; }).map(e => e.innerText); }); assert.deepEqual(aus, []);
+  // Doch wichtig: zurück auf heute, etwas anderes geht
+  const x = weg[0], tippe = async n => { const l = p.locator(`.tstueck[data-name="${n}"]`); await l.scrollIntoViewIfNeeded(); await l.tap(); await w(300); };
+  await tippe(x); const jetzt = await raus(); assert.ok(!jetzt.includes(x)); assert.ok(jetzt.some(n => !weg.includes(n)) || jetzt.length < weg.length);
+  await p.locator('[data-ja]').tap(); await w(); await steht(p);
+  const neu = await datei(p, 'plan'), morgen = neu.bloecke.filter(b => b.von === HEUTE); assert.ok(morgen.length && morgen.every(b => b.datum > HEUTE), JSON.stringify(neu)); assert.ok(neu.tage[0].vorlage.some(v => v.titel === 'Aufstehen' && v.start > '10:42'));
+  await p.locator('#plan [data-akt=planTag][data-n="1"]').tap(); await w(300);
+  assert.match(await p.locator('#plan').innerText(), /von heute|↪/);
+  await p.locator('#meldung button').tap(); await w(400);
+  const r = await datei(p, 'plan'), kurz = d => d.bloecke.filter(b => !b.geloescht).map(b => [b.id, b.datum, b.start, b.ende]).sort(); assert.deepEqual(kurz(r), kurz(vorher)); assert.ok(!r.tage.some(t => t.vorlage));
+  return p;
+});
+test('Von gestern: steht am Block, bis er erledigt ist', async () => {
+  for (const [groesse, rand] of [[[393, 852], IPHONE], [[1210, 834], IPAD]]) {
+    const d = VERSCHLAFEN(); d.plan.bloecke = [{ id: 'v1', datum: MORGEN, start: '15:00', ende: '17:00', titel: 'Coden', farbe: 'blau', schritte: [], erledigt: null, von: HEUTE }];
+    const p = await oeffne({ touch: true, groesse, rand, daten: d, zeit: MORGEN + 'T09:00:00+01:00' }); await aufPlan(p, 1);
+    assert.match(await p.locator('[data-block=v1]').innerText(), /von gestern/); await p.context().close();
+  }
+});
+test('Verschlafen per Sprache: Vorschau mit morgen, dann selbst ziehen; mittags heißt es „Rest schieben“', async () => {
+  const p = await oeffne({ touch: true, groesse: [393, 852], rand: IPHONE, daten: VERSCHLAFEN(), zeit: HEUTE + 'T15:20:00+01:00' }); await aufPlan(p, 1);
+  assert.equal((await p.locator('#plan .tschiebe').innerText()).trim(), 'Rest schieben');
+  await p.locator('.planmikro').tap(); await p.clock.runFor(600); await p.fill('.blatt textarea', 'Ich hab verschlafen'); await p.clock.runFor(400);
+  assert.match(await p.locator('.blatt').innerText(), /Verschlafen: Rest des Tages[\s\S]*Morgen[\s\S]*von heute/);
+  await p.locator('[data-strich]').tap(); await p.clock.runFor(900); await steht(p); assert.equal(await p.locator('.tsgriff').count(), 1); assert.equal(await p.locator('.blatt').count(), 1);
+  return p;
+});
+
 // ── App vom Home-Bildschirm auf iPhone und iPad ──────────
 /** Wie auf dem echten iPhone: Die Spracherkennung ist da, startet das Mikro und lehnt dann ab. */
 const ALSAPP = schirm => async p => { await alsApp(schirm)(p); await p.addInitScript(() => { window.gestartet = 0; window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { window.gestartet++; setTimeout(() => { this.onerror?.({ error: 'service-not-allowed' }); this.onend?.(); }, 50); } stop() {} abort() {} }; }); };
