@@ -300,6 +300,15 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 
 /* ── Ideen-Inbox ────────────────────────────────────── */
 #inbox{gap:.625rem}#inbox .liste{gap:1px}
+.neuzahl.frage{background:var(--orange);color:#1a1100}
+.aufgeraeumt{display:flex;align-items:center;gap:.4375rem;min-width:0;min-height:1.75rem;flex:none;font-size:var(--t13);color:var(--grau2);text-align:left}.aufgeraeumt b{font-weight:600;color:#30D158;flex:none}.aufgeraeumt span{min-width:0}
+/* Alle ansehen: Schreibzeile oben, darunter die Liste */
+.schnell{position:relative;flex:none}.schnell textarea.eingabe{min-height:50px;padding:13px 58px 13px 16px;display:block;line-height:23px}
+.schnell .ab{position:absolute;right:7px;bottom:7px;width:36px;height:36px;border-radius:99px;background:#0A84FF;color:#fff;display:grid;place-items:center}.schnell .ab::after{content:"";position:absolute;inset:-7px}.schnell .ab svg{width:20px;height:20px}
+.schnell:has(textarea:placeholder-shown) .ab{background:rgba(255,255,255,.1);color:var(--grau3)}
+.gzl .links.text{text-align:left}.gzl .wohin{color:#30D158}
+.gzl.frage b{display:block;font-weight:600;font-size:15px;color:var(--orange);margin-top:3px}.antworten{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 6px}.antworten button{min-height:44px;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.1);font-size:15px;font-weight:600}
+.zurueckknopf{flex:none;width:44px;height:44px;margin-right:-10px;display:grid;place-items:center;color:#0A84FF}.zurueckknopf svg{width:22px;height:22px}
 .neuzahl{font-size:var(--t12);font-weight:700;background:var(--rot);border-radius:999px;padding:.125rem .5rem;line-height:1.3}
 .sprich{display:flex;align-items:center;gap:.75rem;width:100%;padding:.625rem .75rem;border:1px solid rgba(10,132,255,.35);border-radius:1rem;background:rgba(10,132,255,.14);font-weight:500;font-size:var(--t14);touch-action:pan-y;flex:none;line-height:1.25}
 .sprich>span:first-child{width:2.25rem;height:2.25rem;border-radius:999px;background:var(--blau);display:grid;place-items:center;flex:none;color:#fff}
@@ -362,6 +371,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 /* iOS rollt die Seite selbst zum Feld, wenn es beim Antippen sichtbar ist. Einen Wimpernschlag lang ist es das nicht. */
 .blatt :is(input,textarea):focus,.neuzeile input:focus{animation:ohnesprung .01s}@keyframes ohnesprung{from{opacity:0}}
 .blatt.breit{width:min(72.5rem,100%);height:100%}
+.blatt.gross{height:100%}.blatt.halb .blattinhalt{overflow:hidden}
 .blatt.voll{--grund:#0E0E11;width:100%;height:100%}
 .schleier:has(>.ganz){padding:0}   /* wirklich der ganze Bildschirm, ohne Rand oben und ohne Platz für die Tastatur */
 .blatt.ganz{--grund:#04060D;border-radius:0;box-shadow:none}

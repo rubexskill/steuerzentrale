@@ -75,7 +75,7 @@ function zeigeTeile() {
 }
 aktionen.todoListe = () => {
   offen = blatt({
-    titel: 'To-dos',
+    titel: 'To-dos', art: 'gross',
     inhalt: html`${[['heute', 'Heute'], ['irgendwann', 'Irgendwann']].map(([k, n]) => html`<h3>${n}</h3><div class="gruppe"><div data-teil="${k}"></div>${neuZeile(k, 'gzl')}</div>`)}
       <p class="hinweis">Nach links wischen löscht. Lange drücken: bearbeiten, verschieben, löschen.</p>`,
     beimZu: () => { offen = null; },

@@ -1120,7 +1120,7 @@ test('Klausur: Lernplan anfragen, zurücknehmen, Claude antwortet', async () => 
   assert.match(await p.locator('.blatt').textContent(), /0 von 1 erledigt.*Von Claude anpassen lassen/s);
   await p.locator('.blatt [data-zu]').tap(); await p.clock.runFor(400);
   await p.locator('.neuzahl').tap(); await p.clock.runFor(400);
-  assert.match(await p.locator('.blatt').textContent(), /Eingeplant.*1 Block/s);
+  assert.match(await p.locator('.blatt').textContent(), /eingeplant.*1 Block/s);
   return p;
 });
 test('Klausur: eintragen mit Themen und Material, Unbekanntes bleibt erhalten', async () => {
@@ -1553,11 +1553,37 @@ const feldFrei = (p, wo) => p.waitForFunction(() => !document.querySelector('.bl
   return { feld: a.name || a.tagName, oben: r.top, unten: r.bottom, k, kopf, hoch: r.height };
 })).then(f => { assert.ok(f.unten <= f.k + 1 && (f.oben >= f.kopf - 1 || f.hoch > f.k - f.kopf - 20), `${wo}: verdeckt ${JSON.stringify(f)}`); return f; });
 
+// ── Listen: großes Fenster ohne Tastatur (V15) ───────────
+for (const [geraet, groesse] of Object.entries(GERAETE)) test(`Alle ansehen: großes Fenster ohne Tastatur, ziehbar, alles erreichbar: ${geraet}`, async () => {
+  const d = daten(); d.inbox.eintraege = Array.from({ length: 26 }, (_, i) => ({ id: 'i' + i, text: `Beispiel ${i} mit etwas mehr Text zum Lesen`, art: 'idee', status: 'neu', erstellt: `2027-03-09T${String(10 + i % 10)}:00:00Z` }));
+  const p = await mitTasten(groesse, { daten: d }), f = await finger(p), lage = () => p.evaluate(() => { const r = document.querySelector('.blatt').getBoundingClientRect(), i = document.querySelector('.blattinhalt'); return { oben: r.top, tasten: tastatur.hoehe(), aktiv: document.activeElement.tagName, unten: i.scrollHeight - i.clientHeight - i.scrollTop }; });
+  const ziehe = async (sel, weg, langsam = true) => { await steht(p); const r = await p.locator(sel).first().boundingBox(), x = r.x + r.width / 2, y = Math.max(r.y + 20, 0); await f.ab(x, y); await f.zu(x, y + weg, [x, y], 10); if (langsam) { await p.waitForTimeout(260); await f.zu(x, y + weg + 1, [x, y + weg], 1); await p.waitForTimeout(200); await f.zu(x, y + weg, [x, y + weg + 1], 1); await p.waitForTimeout(120); } await f.auf(); await p.waitForTimeout(700); await steht(p); };
+  for (const sel of [geraet === 'iPhone' ? '#inbox .alle' : '#inbox .neuzahl', '#inbox .eintrag .eine', '#todos .titel', '#projekte .titel', '#gewohnheiten .titel', '#schule .titel']) {
+    await p.locator(sel).first().tap(); await p.waitForTimeout(800); await steht(p);
+    const l = await lage(); assert.ok(l.oben < groesse[1] * .12, `${sel}: fast ganze Höhe (${l.oben})`); assert.equal(l.tasten, 0, sel); assert.notEqual(l.aktiv, 'TEXTAREA'); assert.notEqual(l.aktiv, 'INPUT');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  }
+  await p.locator('#inbox .titel').tap(); await p.waitForTimeout(800); const gross = (await lage()).oben;
+  // Alle Einträge sind erreichbar
+  await p.evaluate(() => { document.querySelector('.blattinhalt').scrollTop = 1e5; }); await p.waitForTimeout(200);
+  assert.ok((await p.locator('.blatt .gzl').last().boundingBox()).y < groesse[1] - 40, 'letzter Eintrag ist zu sehen'); await p.evaluate(() => { document.querySelector('.blattinhalt').scrollTop = 0; });
+  // Herunter auf halbe Höhe, am Inhalt wieder hoch, weit herunter: zu
+  await ziehe('.blattkopf', groesse[1] * .4); let l = await lage(); assert.ok(l.oben > groesse[1] * .4 && l.oben < groesse[1] * .6, `halb: ${l.oben}`);
+  await ziehe('.blatt .gzl .links', -groesse[1] * .3); l = await lage(); assert.ok(Math.abs(l.oben - gross) < 2, `wieder groß: ${l.oben}`); assert.equal(await p.locator('.schleier').count(), 1);
+  // Erst ins Feld getippt kommt die Tastatur, aus halber Höhe wird dabei die ganze
+  await ziehe('.blattkopf', groesse[1] * .4); await p.locator('.blatt textarea').tap(); await p.waitForTimeout(900); l = await lage(); assert.ok(l.tasten > 0 && Math.abs(l.oben - gross) < 2); await feldFrei(p, 'Schreibzeile');
+  await p.keyboard.type('Zeile eins, die so lang ist, dass sie auf dem Telefon umbrechen muss'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  assert.equal(await p.locator('.blatt .gzl', { hasText: 'Zeile eins' }).count(), 1); assert.equal(await p.locator('.blatt textarea').inputValue(), '');
+  await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(900);
+  await ziehe('.blattkopf', groesse[1] * .8); assert.equal(await p.locator('.schleier:not(.geht)').count(), 0, 'weit herunter: zu');
+  return p;
+});
+
 for (const [geraet, groesse] of Object.entries(GERAETE)) for (const last of [1, 6]) test(`Fenster fahren ruhig: ${geraet}${last > 1 ? ', gebremster Prozessor' : ''}`, async () => {
   const p = await mitTasten(groesse), H = groesse[1];
   if (last > 1) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: last });
   const ms = last > 1 ? 2200 : 1200, tipp = sel => () => p.locator(sel).last().tap();
-  ruhigeFahrt(await verlauf(p, tipp('#inbox .titel'), ms), 'Inbox auf', H); await feldFrei(p, 'Inbox');
+  ruhigeFahrt(await verlauf(p, tipp('#inbox .sprich'), ms), 'Inbox auf', H); await feldFrei(p, 'Inbox');
   ruhigeFahrt(await verlauf(p, () => p.evaluate(() => document.activeElement.blur()), ms), 'Tastatur zu', H);
   ruhigeFahrt(await verlauf(p, () => p.locator('.blatt textarea').tap(), ms), 'Tastatur auf', H); await feldFrei(p, 'Inbox wieder');
   await p.keyboard.type('Eine Beispielidee');
@@ -1571,7 +1597,7 @@ for (const [geraet, groesse] of Object.entries(GERAETE)) for (const last of [1, 
 for (const [geraet, groesse] of Object.entries(GERAETE)) test(`Tastatur verdeckt nie ein Feld: ${geraet}`, async () => {
   const p = await mitTasten(groesse), auf = {
     Einstellungen: () => p.locator('#fuss button').last().tap(), 'To-do': async () => { await p.locator('#todos .titel').first().tap(); await p.waitForTimeout(600); await p.locator('.blatt .gzl[data-id=d2] .links').tap(); }, Projekt: async () => { await p.locator('#projekte .titel').first().tap(); await p.waitForTimeout(600); await p.locator('.blatt .gzl[data-id=p1]').first().tap(); }, Termin: () => p.locator('#termine .termin').first().tap(),
-    Inbox: () => p.locator('#inbox .titel').tap(), Plan: () => p.locator('.planmikro').tap(), Hausaufgabe: () => p.locator('#schule .aufgabe .eine, #schule .aufgabe span').first().tap(),
+    Inbox: () => p.locator('#inbox .sprich').tap(), Plan: () => p.locator('.planmikro').tap(), Hausaufgabe: () => p.locator('#schule .aufgabe .eine, #schule .aufgabe span').first().tap(),
   };
   const gezaehlt = {};
   let n = 0;
@@ -1592,17 +1618,17 @@ for (const [geraet, groesse] of Object.entries(GERAETE)) test(`Tastatur verdeckt
 });
 test('Tastatur: Drehen, Tastatur zum Anstecken und langer Text', async () => {
   const p = await mitTasten([1180, 820]);
-  await p.locator('#inbox .titel').tap(); await p.waitForTimeout(700); await feldFrei(p, 'quer');
+  await p.locator('#inbox .sprich').tap(); await p.waitForTimeout(700); await feldFrei(p, 'quer');
   await p.setViewportSize({ width: 820, height: 1180 }); await p.waitForTimeout(900); await feldFrei(p, 'hoch gedreht');
   await p.setViewportSize({ width: 1180, height: 820 }); await p.waitForTimeout(900); await feldFrei(p, 'zurückgedreht');
   // Angesteckte Tastatur: Es kommt keine, das vorsorglich hochgefahrene Fenster geht wieder herunter
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   await p.evaluate(() => { tastatur.an = false; });
-  await p.locator('#inbox .titel').tap(); await p.waitForTimeout(1900);
+  await p.locator('#inbox .sprich').tap(); await p.waitForTimeout(1900);
   assert.ok(await p.evaluate(() => Math.abs(document.querySelector('.blatt').getBoundingClientRect().bottom - innerHeight) < 1), 'Fenster liegt unten');
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   // Beim nächsten Mal rechnet es gar nicht erst mit ihr
-  const l = await verlauf(p, () => p.locator('#inbox .titel').tap()); ruhigeFahrt(l, 'mit angesteckter Tastatur', 820);
+  const l = await verlauf(p, () => p.locator('#inbox .sprich').tap()); ruhigeFahrt(l, 'mit angesteckter Tastatur', 820);
   assert.ok(Math.min(...l.map(x => x[0])) > l.at(-1)[0] - 2, 'schießt nicht über das Ziel hinaus');
   return p;
 });

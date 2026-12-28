@@ -114,5 +114,7 @@ export const ICON = {
   plus: svg('<path d="M12 5v14M5 12h14"/>', 2.4),
   links: svg('<path d="M15 5l-7 7 7 7"/>', 2.4),
   rechts: svg('<path d="M9 5l7 7-7 7"/>', 2.4),
+  hoch: svg('<path d="M12 19V6M6 11.5l6-6 6 6"/>', 2.6),
+  zurueck: svg('<path d="M8.5 5L4 9.5 8.5 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/>', 2.1),
 };
 export const PFEIL = roh('<span class="pfeil" aria-hidden="true">›</span>');

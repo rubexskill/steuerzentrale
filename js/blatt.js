@@ -14,6 +14,7 @@ export const istOffen = () => offen.length > 0;
 /**
  * Öffnet ein Fenster, das von unten hochgleitet. Zu geht es mit „Fertig“, „Abbrechen“, Herunterziehen oder Tippen daneben.
  * `inhalt` ist HTML (aus html`…`) oder eine Funktion, die es liefert; mit blatt.neu() wird sie neu gezeichnet.
+ * `art: 'gross'` = Liste: gleich fast die ganze Höhe, ohne Tastatur, und wie in iOS nach unten auf halbe Höhe und zurück ziehbar.
  * `dateien`: bei Änderungen daran passiert das von selbst. `kopf`: Knopf oben links. `abbruch`: links „Abbrechen“,
  * rechts nur, was in `rechts` steht. `geaendert()`: true = beim Herunterziehen erst nachfragen.
  */
@@ -73,9 +74,11 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
  * (--platz) und rollt so weit, dass das aktive Feld frei ist.
  */
 function fahrt({ s, el, flaeche, dunkel }) {
-  const fest = el.matches('.breit,.voll'), oben = new Feder(innerHeight, 13), licht = new Feder(0, 13), rolle = new Feder(0, 14);
+  const stufen = el.matches('.gross'), fest = stufen || el.matches('.breit,.voll'), oben = new Feder(innerHeight, 13), licht = new Feder(0, 13), rolle = new Feder(0, 14);
   licht.genau = .004;
-  let H = 0, h = 0, kopf = 0, rand = 0, platz = 0, rollt = false, ziehen = null, weg = null, grenze = 0;
+  let H = 0, h = 0, kopf = 0, rand = 0, platz = 0, rollt = false, ziehen = null, weg = null, grenze = 0, halb = false;
+  const mitte = () => rand + Math.round((H - rand) * .45);
+  const setzeHalb = v => { halb = v; el.classList.toggle('halb', v); };     // halb hoch rollt die Liste nicht, da zieht jeder Wisch das Fenster
   const zeichne = () => {
     el.style.transform = `translate3d(0,${px(oben.x - (H - h))}px,0)`;
     dunkel.style.opacity = licht.x.toFixed(3);
@@ -86,7 +89,8 @@ function fahrt({ s, el, flaeche, dunkel }) {
     if (weg) return;
     H = s.offsetHeight; kopf = el.matches('.ganz') ? 0 : $('.blattkopf', el).offsetHeight; rand = parseFloat(getComputedStyle(s).paddingTop) || 0;
     const T = el.matches('.ganz') ? 0 : tasten(), hoch = H - rand, inhalt = flaeche.scrollHeight - platz, natur = fest ? hoch : Math.min(hoch, kopf + inhalt);
-    const eng = T > 0 && natur + T > hoch, ziel = T ? Math.max(rand, H - T - natur) : H - natur;
+    if (T && halb) setzeHalb(false);                         // Tastatur braucht den Platz
+    const eng = T > 0 && natur + T > hoch, ziel = T ? Math.max(rand, H - T - natur) : halb ? mitte() : H - natur;
     if (eng && T > platz) setzePlatz(T);
     b.nachher = eng ? T : 0;                                 // Überzähliger Platz verschwindet erst, wenn alles steht
     h = el.offsetHeight;
@@ -139,29 +143,41 @@ function fahrt({ s, el, flaeche, dunkel }) {
       setTimeout(weg, 1500);                                  // falls die App gerade im Hintergrund ist
     },
     hoehe: () => H - oben.ziel,
+    stufen, istHalb: () => halb,
+    stufe(v) { setzeHalb(v); miss(); },
+    /** Wo ein Fenster mit Stufen nach dem Loslassen hinwill: 'gross' | 'halb' | 'zu'. v = Tempo in px pro Sekunde */
+    wohin(v) { const m = mitte(), x = oben.x + v * .15; return v > 1400 || x > m + (H - m) * .35 ? 'zu' : x > (rand + m) / 2 ? 'halb' : 'gross'; },
     zieheAn() { ziehen = { x: oben.x }; el.classList.add('faehrt'); },
-    ziehe(y) { oben.x = oben.ziel + (y > 0 ? y : -12 * (1 - Math.exp(y / 90))); licht.x = Math.max(0, 1 - Math.max(0, y) / (H - oben.ziel) * .9); zeichne(); },
+    ziehe(y) {
+      const x = oben.ziel + y, rest = x - (stufen ? rand : oben.ziel);     // über seine größte Höhe hinaus gibt es nur federnd nach
+      oben.x = rest > 0 ? x : x - rest - 12 * (1 - Math.exp(rest / 90));
+       licht.x = Math.max(0, 1 - Math.max(0, y) / (H - oben.ziel) * .9); zeichne();
+    },
     /** Loslassen: Die Feder übernimmt mit dem Tempo des Fingers (px pro Sekunde). */
     lass(v) { ziehen = null; oben.v = klemme(v, -1500, 3500); miss(); },
   };
 }
 
-/** Herunterziehen schließt: am Kopf immer, im Inhalt, wenn er ganz oben steht. Nach oben gibt das Fenster nur federnd nach. */
+/** Herunterziehen schließt: am Kopf immer, im Inhalt, wenn er ganz oben steht. Fenster mit Stufen (art: 'gross') rasten dazwischen auf halber Höhe ein. */
 function ziehbar(b) {
   const { el, flaeche } = b;
   let g = null;
-  const bild = proBild(() => { if (g?.an) b.fahrt.ziehe(g.y); });
+  const bild = proBild(() => { if (g?.an) b.fahrt.ziehe(g.y); }), halb = () => b.fahrt.istHalb();
+  if (b.fahrt.stufen) {
+    flaeche.addEventListener('wheel', e => { if (halb() && e.deltaY > 0) b.fahrt.stufe(false); }, { passive: true });
+    $('.blattkopf', el).addEventListener('click', e => { if (halb() && !e.target.closest('button')) b.fahrt.stufe(false); });
+  }
   el.addEventListener('pointerdown', e => {
     if (g || !e.isPrimary || e.button || e.target.closest('input,textarea,select,.netzgross,.wischweg')) return;
     const kopf = !!e.target.closest('.blattkopf');
-    if (kopf || (e.pointerType !== 'mouse' && flaeche.scrollTop <= 0)) g = { pid: e.pointerId, x: e.clientX, y0: e.clientY, kopf, y: 0, spur: [[e.timeStamp, e.clientY]] };
+    if (kopf || (e.pointerType !== 'mouse' && (flaeche.scrollTop <= 0 || halb()))) g = { pid: e.pointerId, x: e.clientX, y0: e.clientY, kopf, y: 0, spur: [[e.timeStamp, e.clientY]] };
   });
   el.addEventListener('pointermove', e => {
     if (!g || e.pointerId !== g.pid) return;
     const dx = e.clientX - g.x, dy = e.clientY - g.y0;
     if (!g.an) {
       if (Math.hypot(dx, dy) < 8) return;
-      if (Math.abs(dx) > Math.abs(dy) || (dy < 0 && !g.kopf) || $('.menuefang') || (!g.kopf && flaeche.scrollTop > 0)) { g = null; return; }
+      if (Math.abs(dx) > Math.abs(dy) || (dy < 0 && !g.kopf && !halb()) || $('.menuefang') || (!g.kopf && !halb() && flaeche.scrollTop > 0)) { g = null; return; }
       g.an = true; g.y0 = e.clientY; g.hoch = b.fahrt.hoehe();
       beginnt();
       b.fahrt.zieheAn();
@@ -183,6 +199,13 @@ function ziehbar(b) {
     const [t0, y0] = z.spur[0], tempo = (e.clientY - y0) / Math.max(1, e.timeStamp - t0);
     setTimeout(endet, 280);
     b.fahrt.ziehe(z.y);
+    if (b.fahrt.stufen) {
+      const wohin = abbruch ? '' : b.fahrt.wohin(tempo * 1000);
+      if (['gross', 'halb'].includes(wohin)) b.fahrt.stufe(wohin === 'halb');
+      b.fahrt.lass(abbruch ? 0 : tempo * 1000);
+      if (wohin === 'zu') b.beiseite();
+      return;
+    }
     b.fahrt.lass(abbruch ? 0 : tempo * 1000);
     if (!abbruch && z.y > 0 && (z.y > z.hoch * .35 || tempo > .55)) b.beiseite();
   };

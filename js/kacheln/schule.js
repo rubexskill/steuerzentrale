@@ -87,7 +87,7 @@ aktionen.lehrer = () => formular({
 
 aktionen.schuleListe = () => {
   const b = blatt({
-    titel: 'Schule', dateien,
+    titel: 'Schule', art: 'gross', dateien,
     inhalt: () => { const heute = tag(), G = lage(); return html`<h3>Hausaufgaben</h3>${offene(heute).length ? html`<div class="gruppe">${offene(heute).map(h => html`<button class="gzl" data-h="${h.id}" ${zeile('aufgabe', h.id)}><span class="links">${text(h)}</span><small>${frist(h.bis, heute)}</small></button>`)}</div>` : html`<p class="hinweis">Nichts auf.</p>`}
       <h3>Klausuren</h3>${kommende(heute).length ? html`<div class="gruppe">${kommende(heute).map(k => html`<button class="gzl" data-k="${k.id}" ${zeile('klausur', k.id)}><span class="links">${k.fach}<small>${kurzesDatum(k.datum)}</small></span><small>${lernstand(k, hole('plan').bloecke, lage(k.id).minuten).prozent} %</small></button>`)}</div>` : html`<p class="hinweis">Keine eingetragen.</p>`}
       <h3>Lern-Pool${G.minuten ? ` · ${dauerText(G.minuten)}` : ''}</h3>${G.aufgaben.length ? poolListe(G) : html`<p class="hinweis">Nichts offen. Hier warten Lernaufgaben, bis sie eine Uhrzeit bekommen.</p>`}

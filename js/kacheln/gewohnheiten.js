@@ -70,7 +70,7 @@ function form(g = {}) {
 }
 aktionen.gewohnheitListe = () => {
   const b = blatt({
-    titel: 'Gewohnheiten', dateien: ['gewohnheiten'],
+    titel: 'Gewohnheiten', art: 'gross', dateien: ['gewohnheiten'],
     kopf: html`<button data-neu aria-label="Neue Gewohnheit">${ICON.plus}</button>`,
     inhalt: () => html`<div class="gruppe" ${hole('gewohnheiten').gewohnheiten.length ? '' : 'hidden'}>${hole('gewohnheiten').gewohnheiten.map(g => html`<button class="gzl" data-g="${g.id}" ${zeile('gewohnheit', g.id)}><i class="punkt" style="background:${punkt(g.farbe)}"></i><span class="links">${g.name}<small>${g.ziel}</small></span><small>${serie(g) ? `🔥 ${serie(g)}` : ''}</small></button>`)}</div>
       <p class="hinweis">Antippen zum Bearbeiten, nach links wischen zum Löschen. Lange drücken, um gestern nachzutragen.</p>`,
