@@ -43,6 +43,7 @@ function miss() {
   if (m.hoehe) wurzel.style.setProperty('--hoehe', m.hoehe + 'px'); else wurzel.style.removeProperty('--hoehe');
   if (m.oben) wurzel.style.setProperty('--oben', m.oben + 'px'); else wurzel.style.removeProperty('--oben');
   if (m.unten0) wurzel.style.setProperty('--unten', '0px'); else wurzel.style.removeProperty('--unten');   // der Home-Balken liegt dann im Streifen darunter
+  if (m.unten0) wurzel.style.setProperty('--schirm', `max(100vh,${m.hoehe + m.fehlt}px)`); else wurzel.style.removeProperty('--schirm');   // die Seite selbst bleibt hoch, damit iOS sie noch wachsen lassen kann
   dispatchEvent(new Event('masse'));
 }
 miss();
