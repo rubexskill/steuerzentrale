@@ -69,7 +69,9 @@ for (const n of ['resize', 'masse']) addEventListener(n, () => {
   const neu = innerWidth + '×' + $('#app').offsetHeight;
   if (neu === masse) return;     // nur die Tastatur
   masse = neu;
-  clearTimeout(groesse); groesse = setTimeout(() => { passend($('#raster')); plan.zuJetzt(); }, 80); });
+  // Gleich, noch vor dem ersten Bild: Sonst rücken die Listen nach dem Drehen sichtbar nach. Danach einmal nachsehen, falls iOS nachbessert.
+  const neuEinpassen = () => { passend($('#raster')); plan.zuJetzt(); };
+  neuEinpassen(); clearTimeout(groesse); groesse = setTimeout(neuEinpassen, 250); });
 document.fonts?.ready.then(() => passend($('#raster')));
 
 beiZustand(z => { if (z.art === 'gut') setTimeout(ordnung); });

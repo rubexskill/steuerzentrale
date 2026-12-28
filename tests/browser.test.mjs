@@ -1642,6 +1642,23 @@ test('Kleines iPhone: Begrüßung und Datum stehen ganz da', async () => {
   return p;
 });
 
+test('Drehen: Das erste Bild sitzt, danach rückt nichts mehr nach', async () => {
+  const p = await oeffne({ touch: true, groesse: [1194, 834], rand: IPAD, daten: stress(), zeit: undefined, vorher: p => p.clock.setFixedTime(new Date(ZEIT)) });
+  await p.waitForTimeout(500);
+  for (const [b, h] of [[834, 1194], [1194, 834]]) {
+    await p.evaluate(b => {
+      window.bilder = []; const ende = performance.now() + 900, f = () => {
+        if (innerWidth === b) bilder.push(JSON.stringify([...document.querySelectorAll('.karte,.liste>*,#kopf,.pspur>*')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })));
+        if (performance.now() < ende) requestAnimationFrame(f);
+      }; requestAnimationFrame(f);
+    }, b);
+    await p.setViewportSize({ width: b, height: h }); await p.waitForTimeout(1000);
+    const n = await p.evaluate(() => [bilder.length > 5, new Set(bilder).size]);
+    assert.deepEqual(n, [true, 1], `${b}×${h}`);
+  }
+  return p;
+});
+
 // ── Tagesplan per Sprache ────────────────────────────────
 const FREI = () => { const d = daten(), z = (start, ende, titel) => ({ start, ende, titel }); d.termine.termine = []; d.einstellungen.ferien = [{ name: 'Ferien', von: '2027-03-01', bis: '2027-03-20' }]; d.einstellungen.vorlagen.ferien.bloecke = [z('09:00', '09:30', 'Aufstehen'), z('09:30', '10:00', 'Frühstück'), z('15:00', '16:00', 'Klavier üben'), z('16:15', '17:15', 'Gym'), z('19:15', '19:45', 'Abendessen'), z('22:00', '22:30', 'Schlafen')]; d.plan.bloecke = d.plan.bloecke.filter(b => ['b4', 'l1'].includes(b.id)); return d; };
 const sprich = async (p, text) => { const f = await finger(p), [x, y] = await mitte(p, '#mikro'); await p.evaluate(t => { window.sagt = t; }, text); await f.ab(x, y); await p.clock.runFor(400); await f.auf(); await p.clock.runFor(500); await steht(p); };
