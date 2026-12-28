@@ -178,6 +178,14 @@ test('Inbox „Alle ansehen“: Die Labels unter den Einträgen leuchten wie die
   await s.tippe('.blatt [data-akt=inboxSchritt][data-id=x3]'); assert.match(await s.js(() => document.querySelector('.menue').innerText), /Löschen/); await s.ruhe(300); await s.js(() => { document.querySelector('.menuefang').click(); }); return s;
 });
 
+test('iPhone-Plan: Namen und Uhrzeiten liegen nie übereinander, auch beim Rollen', async () => {
+  const s = await planSeite(HANDY), fehlt = await s.js(async () => {
+    const a = document.querySelector('#app'), l = new Set(), lies = () => { const T = [...document.querySelectorAll('.pspur :is(b,small)')].map(e => { const g = document.createRange(); g.selectNodeContents(e); return [e.textContent, g.getBoundingClientRect(), e.parentElement]; }).filter(([, r]) => r.width && r.bottom > 0 && r.top < innerHeight); T.forEach(([n, r], i) => T.slice(i + 1).forEach(([m, q]) => { if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 5) l.add(n + ' × ' + m); })); };
+    const roll = [...document.querySelectorAll('#app,#raster')].find(e => e.scrollHeight > e.clientHeight + 50 && getComputedStyle(e).overflowY !== 'visible') ?? a;
+    for (let y = 0; y < roll.scrollHeight; y += 23) { roll.scrollTop = y; await new Promise(r => requestAnimationFrame(r)); lies(); } return [...l]; });
+  assert.deepEqual(fehlt, []); return s;
+});
+
 // ── 3. Tastatur nur auf Antippen ─────────────────────────
 /** Oberkante des obersten Fensters Bild für Bild, während f läuft */
 const fahrtVon = async (s, sel) => s.js(async sel => {

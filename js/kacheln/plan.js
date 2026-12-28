@@ -275,7 +275,9 @@ const inSpuren = V => anordnen(V.map(v => ({ v, datum: 'x', start: alsZeit(v.a),
 const klasseV = v => `vorlage ${v.termin ? 'vtermin' : v.schritte?.length ? 'vroutine' : ''}`, farbeV = v => (v.termin ? `;--f:${punkt(v.farbe)}` : '');
 const spurHoehe = (spur, spuren) => (spuren > 1 ? `;top:calc(2px + (100% - 4px) * ${spur} / ${spuren});bottom:auto;height:calc((100% - 4px) / ${spuren} - 1px)` : '');
 const vorlage = v => html`<span ${vMerk(v)} class="${klasseV(v)} ${v.spuren > 1 ? 'lane' : ''} ${v.name.wo && v.name.wo !== 'innen' ? 'mitschild' : ''}" style="${lage(v.a, v.e)}${spurHoehe(v.spur, v.spuren)}${farbeV(v)}${roh(einzugAussen(v.name))}">${beschriftet(v.name, v.e - v.a)}</span>`;
-const vorlageHoch = l => v => html`<span ${vMerk(v)} class="${klasseV(v)} ${v.e - v.a < 50 ? 'kurz' : v.e - v.a >= 90 ? 'lang' : ''} ${v.e - v.a < 25 ? 'winzig' : v.spuren > 1 && v.e - v.a < 60 ? 'schmal2' : ''}" style="${lageHoch(v.a, v.e)}${v.spuren > 1 ? roh(`;left:calc(${v.spur / v.spuren * 100}% + 1px);right:auto;width:calc(${100 / v.spuren}% - 3px)`) : ''}${farbeV(v)}">${l.some(x => x.a < v.e && x.e > v.a) ? '' : html`<b>${v.titel}</b><small>${v.e - v.a < (v.spuren > 1 ? 60 : 45) ? kurzZeit(alsZeit(v.a)) : spanne(v.a, v.e)}</small>`}</span>`;
+/** Zwei ganz kurze Einträge direkt nacheinander: Der zweite schreibt seinen Namen rechts */
+const wechsle = V => { let vor = null; for (const v of V) { const mitte = (v.a + v.e) / 2; v.rechts = !!vor && v.e - v.a < 25 && v.spuren < 2 && vor.spuren < 2 && !vor.rechts && mitte - (vor.a + vor.e) / 2 < 18; vor = v.e - v.a < 25 ? v : null; } return V; };
+const vorlageHoch = l => v => html`<span ${vMerk(v)} class="${klasseV(v)} ${v.rechts ? 'rechts' : ''} ${v.e - v.a < 50 ? 'kurz' : v.e - v.a >= 90 ? 'lang' : ''} ${v.e - v.a < 25 ? 'winzig' : v.spuren > 1 && v.e - v.a < 60 ? 'schmal2' : ''}" style="${lageHoch(v.a, v.e)}${v.spuren > 1 ? roh(`;left:calc(${v.spur / v.spuren * 100}% + 1px);right:auto;width:calc(${100 / v.spuren}% - 3px)`) : ''}${farbeV(v)}">${l.some(x => x.a < v.e && x.e > v.a) ? '' : html`<b>${v.titel}</b><small>${v.e - v.a < (v.spuren > 1 ? 60 : 45) ? kurzZeit(alsZeit(v.a)) : spanne(v.a, v.e)}</small>`}</span>`;
 const freizeitHoch = l => html`<span class="freizeit" ${merkeFlaeche({ frei: l })} style="${lageHoch(l.a, l.e)}"><b>Freizeit · ${freiText(l.e - l.a)}</b></span>`;
 const zeilen = (tage, bloecke, f) => {
   flaechen = [];
@@ -345,7 +347,7 @@ function zeichneHoch(bloecke, stoss) {
     ${stoss.length || planZeichen([t]) || (schiebe && !linie) ? html`<div class="stosszeile">${linie ? '' : schiebe}${stoss.length ? stossKnopf(stoss.length) : ''}${planZeichen([t])}</div>` : ''}
     <div class="pfeld hoch" style="--std:${SPANNE / 60}">
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="top:${pct(i * 60)}"><span>${i + VON / 60}:00</span></i>`)}</div>
-      <div class="pspur" data-tag="${t}">${zeigtFrei() ? luecken([...l, ...V]).map(freizeitHoch) : ''}${V.map(vorlageHoch(l))}${l.map(blockHoch)}</div>
+      <div class="pspur" data-tag="${t}">${zeigtFrei() ? luecken([...l, ...V]).map(freizeitHoch) : ''}${wechsle(V).map(vorlageHoch(l))}${l.map(blockHoch)}</div>
       <span class="jetzt" hidden><b></b>${linie ? schiebe : ''}</span>
     </div>${l.length || V.length || zeigtFrei() ? '' : html`<p class="pleer leer">Noch nichts geplant. Tipp auf eine Uhrzeit.</p>`}`);
   jetztLinie();
