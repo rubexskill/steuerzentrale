@@ -88,13 +88,17 @@ export function wannFertig(d) {
   const m = Math.ceil((d.getHours() * 60 + d.getMinutes() + 65) / 60);
   return m > 23 ? { tag: plusTage(tag(d), 1), h: 9 } : { tag: tag(d), h: Math.max(9, m) };
 }
+const angepasst = d => !!d.befehle?.length || Array.isArray(d.vorlage);     // per Sprache oder von Claude
 const offeneWuensche = () => hole('plan-wuensche').wuensche.filter(w => w.status === 'neu' || !w.status);
 const fragen = () => hole('plan-wuensche').wuensche.filter(w => w.status === 'frage');
 function lageVon(w) {
   const f = wannFertig(new Date(w.erstellt)), heute = tag(), spaet = f.tag < heute || (f.tag === heute && new Date().getHours() >= f.h + 1);
   return { spaet, text: spaet ? 'wartet noch auf Claude' : `wird bis spätestens ${f.tag > heute ? 'morgen ' : ''}${f.h}:00 angepasst` };
 }
+// Gesundheitliches steht nie offen in der Zentrale
+const PRIVAT = /schmerz|\bweh\b|verletz|krank|fieber|übel|kotz|erkält|grippe|durchfall|migräne|medikament|tablette|\bpuls\b|gezerrt|zerrung|verstaucht|\bkilo\b|\bkg\b/i;
 function wunsch(text, t) {
+  if (PRIVAT.test(text)) return meldung('Gesundheit speichere ich nicht in der Zentrale. Sag nur, was sich ändern soll, z. B. „heute Ruhetag“.', null, 7000);
   const w = speichere('plan-wuensche', 'wuensche', { text, ...(t && { tag: t }), status: 'neu', erstellt: new Date().toISOString() });
   vibriere(12);
   meldung(`Liegt bei Claude · ${lageVon(w).text.replace('wird bis spätestens', 'fertig bis').replace(' angepasst', '')}`, { text: 'Rückgängig', tu: () => entferne('plan-wuensche', 'wuensche', w.id) }, 7000);
@@ -125,7 +129,7 @@ function fenster({ text = '', inbox } = {}) {
   function rechne() {
     const t = feld().value.trim(), s = stand(), v = t ? verstehe(t, s) : null, r = v?.befehle.length ? plane(s, v.befehle) : null, viele = r && r.tage.length > 2;
     ergebnis = r && !r.leer ? r : null;
-    const u = letzte(), W = hole('plan-wuensche').wuensche.filter(w => w.status !== 'erledigt' || tageBis(tag(new Date(w.geaendert ?? w.erstellt))) >= -1).sort((x, y) => (y.erstellt ?? '').localeCompare(x.erstellt ?? '')), geaendert = hole('plan').tage.filter(d => d.id >= s.heute && d.befehle?.length).sort((x, y) => x.id.localeCompare(y.id));
+    const u = letzte(), W = hole('plan-wuensche').wuensche.filter(w => w.status !== 'erledigt' || tageBis(tag(new Date(w.geaendert ?? w.erstellt))) >= -1).sort((x, y) => (y.erstellt ?? '').localeCompare(x.erstellt ?? '')), geaendert = hole('plan').tage.filter(d => d.id >= s.heute && angepasst(d)).sort((x, y) => x.id.localeCompare(y.id));
     zeige(schau, t ? html`
       ${r ? html`<div class="pverstanden">${v.befehle.map(x => html`<span>${klartext(x)}<small>${tagName(x.tag)}${x.annahme ? ` · angenommen: ${x.annahme}` : ''}</small></span>`)}</div>` : ''}
       ${r?.hinweise.map(h => html`<p class="phinweis">${h}</p>`) ?? ''}
@@ -179,7 +183,7 @@ export function planAnsage(text, inbox) {
 
 /** Kopfzeile des Tagesplans: offene Wünsche und angepasste Tage. `tage` = die gerade gezeigten */
 export function planZeichen(tage) {
-  const w = offeneWuensche(), f = fragen(), a = hole('plan').tage.some(d => tage.includes(d.id) && d.befehle?.length), L = w.map(lageVon);
+  const w = offeneWuensche(), f = fragen(), a = hole('plan').tage.some(d => tage.includes(d.id) && angepasst(d)), L = w.map(lageVon);
   const text = f.length ? 'Claude fragt nach' : w.length ? `${w.length === 1 ? '1 Wunsch' : `${w.length} Wünsche`} · ${L.some(l => l.spaet) ? 'wartet noch' : schmal.matches ? L[0].text.replace('wird bis spätestens ', 'bis ').replace(' angepasst', '') : L[0].text}` : a ? 'Angepasst' : '';
   return text ? html`<button class="wink gross ${L.some(l => l.spaet) || f.length ? 'stoss' : ''}" data-akt="planAendern">${text}</button>` : '';
 }

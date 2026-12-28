@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 12, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 13, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -108,11 +108,21 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
 - Nächster Schritt mit Restzeit und „Was Kleineres“
 - To-dos, Gewohnheiten mit Serie, Schule, Klausur-Countdown
 - Ideen-Inbox: halten und sprechen, Etikett wird erkannt; ohne Mikro öffnet sich ein Textfeld
-- Wetter alle 3 Stunden, Anzieh-Tipp, Figur mit passender Kleidung, eigene Fotos pro Outfit
+- Wetter: Vorhersage alle 30 Minuten, Regenradar alle 10 Minuten, Anzieh-Tipp, Figur mit passender Kleidung, eigene Fotos pro Outfit
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
-- **Neu in Version 12 – das Gehirn wächst mit der Zentrale:**
+- **Neu in Version 13 – Tagesplan per Sprache, Wetter, ruhige Fenster:**
+  - **Tagesplan per Sprache:** Mikro oben oder „Ändern“ am Tagesplan. „Bis 10 schlafen“, „heute nicht ins Gym“, „Samstag Spiel um 14 Uhr“ → Vorschau → „Übernehmen“. Rückgängig geht direkt danach und später über „Angepasst“.
+    - Läuft komplett im Gerät (`js/planbefehl.js` versteht, `js/planer.js` ordnet), ohne API und ohne Kosten.
+    - Schule, Termine und Training bleiben. Der Rest rutscht, wird kürzer oder fällt weg. Lernblöcke ziehen auf einen anderen Tag um.
+    - „Krank“ wird nirgends gespeichert, im Plan steht nur „Ruhetag“.
+    - Was die Regeln nicht verstehen, geht als „Plan-Wunsch“ an Claude (`plan-wuensche.json`). Der geplante Auftrag dazu steht in der Zentrale: `auftraege/plan-wuensche.md`.
+    - Getestet mit rund 200 festen Sätzen (auch Hörfehler wie „Jim“ und Sätze ohne Satzzeichen), jeder zu vier Uhrzeiten: Nichts überlappt, und „wieder normal“ stellt den Tag wieder her. Dazu gut 200 weitere Sätze von Hand durchgesehen.
+  - **Wetter:** siehe „Wetter-Vergleich“ weiter unten.
+  - **Fenster und Tastatur:** Ein Fenster hat nur noch eine einzige Bewegung (`js/feder.js`, `fahrt()` in `js/blatt.js`), die Tastatur wird mitgerechnet (`js/tastatur.js`). Kein Weichzeichnen dahinter, kein Höhenwechsel. Bild für Bild gemessen, auch mit sechsfach gebremstem Prozessor: keine Umkehr, kein Sprung, die Seite dahinter steht still.
+  - **Eingabefeld nie verdeckt:** gilt für alle Felder, auch in Kacheln, nach dem Drehen und mit angesteckter Tastatur.
+- **Version 12 – das Gehirn wächst mit der Zentrale:**
   - **Keine Deko-Punkte mehr:** Das Gehirn ist eine feine leuchtende Hülle mit Umriss, Windungen und Kleinhirn. Jeder Punkt darin ist eine echte Datei der Zentrale, in der Farbe ihres Bereichs und antippbar. Nur die Speicherdateien dieser App (`dashboard-daten/*.json`) fehlen.
   - **Linien** kommen nur aus echten `[[Links]]`. Nur genannte Dateinamen verbinden nicht mehr.
   - **Wachsen:** Jede Notiz behält ihren Platz, eine neue bekommt den nächsten freien in ihrer Region und erscheint mit einer kleinen Animation. So füllt sich das Gehirn gleichmäßig.
@@ -186,9 +196,16 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 
 ## Als Erstes testen (auf dem echten iPad)
-App einmal ganz schließen und neu öffnen. Unten muss „Version 12“ stehen.
+App einmal ganz schließen und neu öffnen. Unten muss „Version 13“ stehen.
 
-**Neu in Version 12**
+**Neu in Version 13**
+1. Mikro halten, „Morgen bis 10 schlafen“ sagen. Kommt „So sieht dein Tag jetzt aus“? „Übernehmen“, dann „Rückgängig“.
+2. „Samstag Spiel um 14 Uhr“ sagen. Stehen Termin, Anfahrt und Heimweg im Plan, und ist das Gym weg?
+3. Inbox und Hausaufgaben öffnen und schließen, quer und hoch. Gleitet das Fenster in einem Zug mit der Tastatur?
+4. Mit offener Tastatur das iPad drehen. Bleibt das Feld zu sehen?
+5. Wetter mit WetterOnline vergleichen, am besten bei wechselhaftem Wetter.
+
+**Aus Version 12**
 1. „Netz öffnen“ auf dem iPad quer, hoch und auf dem iPhone. Füllt das Gehirn den ganzen Bildschirm, ohne Balken unten? Dreh das iPad auch, während es offen ist.
 2. Läuft es flüssig: drehen, zoomen, einen Punkt antippen?
 3. In der Zentrale eine neue Notiz anlegen lassen, dann abgleichen. Erscheint der neue Punkt mit einer kleinen Welle?
@@ -225,13 +242,21 @@ App einmal ganz schließen und neu öffnen. Unten muss „Version 12“ stehen.
 - **„Aus Zwischenablage“:** iOS fragt dabei nach Erlaubnis. Geht es nicht, Finger ins Textfeld halten → „Einsetzen“.
 - **Beispieldaten** erkennt die App an eindeutigen Titeln wie „Test“, „Beispielaufgabe 2“ oder dem Testsatz „Treffen Sonntag 14 Uhr“. „Mathe-Test lernen“ bleibt stehen.
 - **Sprache in der Home-Bildschirm-App:** Apple schaltet das je nach iPadOS ab. Dann öffnet sich das Textfeld und das Mikro auf der Tastatur geht immer.
-- **Wetter:** mit nachgestellten Antworten getestet, der echte Dienst (Open-Meteo, kostenlos) war von hier aus gesperrt.
+- **Schwebende Tastatur:** iPadOS meldet nicht, wo sie liegt. Die App hält das Feld im oberen Teil frei, sicher ist das nur auf dem echten Gerät zu prüfen.
+- **Sprach-Planer:** Er kennt feste Muster, keine freie Unterhaltung. Unklares geht an Claude oder in die Inbox. „Jeden Tag um 9 aufstehen“ ändert die Vorlage, das macht immer Claude.
 - **Abgleich:** läuft mit echtem Schlüssel (erster Abgleich vom Gerät am 26.12.). Zwei echte Geräte gleichzeitig sind nur nachgestellt getestet.
 - **Sehr voller Tag auf dem 11-Zoll-iPad:** Überlappen sich viele kurze Blöcke, fehlt bei einzelnen die Uhrzeit oder der Name. Doppeltipp auf den Block oder „Woche“ zeigt alles.
 - **Limits automatisch:** Von Hand ausgelöst hat der Hook aus einer Cloud-Sitzung echte Werte eingetragen. Ob das Setup-Skript ihn in neuen Cloud-Sitzungen von allein startet, zeigt die nächste Sitzung. Auf dem Surface ist er noch nicht eingerichtet. In der Cloud kostet eine Abfrage gut 1000 Tokens des kleinsten Modells, höchstens alle 10 Minuten.
 - **Limits ohne Claude Code:** Nutzt du nur den normalen Claude-Chat, erfährt das Dashboard davon nichts. Der Ring wird dann blasser.
 - **Hausaufgaben:** Fächer erkennt die App an einer festen Liste und an Fächern, die schon eingetragen sind.
 - **Gesundheits-Kurzbefehl:** Verschlüsseln, Hochladen und Anzeigen sind im Emulator durchgetestet. Die Aktionen auf dem iPhone selbst konnte ich nicht ausprobieren, ihre deutschen Namen können leicht abweichen. Den Aufbau des Athlytic-Exports kenne ich nicht aus erster Hand, die App erkennt die Felder am Namen. Getestet mit 14 erfundenen Bauarten.
+
+## Wetter-Vergleich (27.12.)
+- **Ursache für „Regen“ bei Sonne:** Open-Meteo gibt Regen für die *vergangene* Stunde an, die App las ihn als kommende. Dazu lud sie nur alle 3 Stunden neu.
+- **Verglichen** mit den Messwerten der nächsten DWD-Station, 2 Wochen, 356 Stunden: `best_match`, `icon_seamless` und `icon_d2` lieferten dieselben Werte. Der Wettercode meldete in 43 trockenen Stunden Regen.
+- **Neue Regel:** Regen ab 0,2 mm und 50 % Wahrscheinlichkeit. Fehlalarme 11 statt 21, richtig in 91 % der Stunden (vorher 89 %).
+- **„Jetzt“** kommt immer aus den aktuellen Werten. Dazu Regenradar und Messstation des Deutschen Wetterdienstes über **Bright Sky** (`api.brightsky.dev`, kostenlos, ohne Schlüssel). Der Dienst bekommt nur den auf 2 Nachkommastellen gerundeten Ort. Fällt er aus, gilt Open-Meteo allein.
+- **Nicht möglich:** WetterOnline hat keine freie Schnittstelle, deshalb gibt es keinen direkten Vergleich damit.
 
 ## Als Nächstes
 - „Lehrer fragen“ (Punkt 11), große Design-Runde, eigene Schul-App, Wetter-Figur nach deinen Fotos

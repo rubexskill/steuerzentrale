@@ -124,6 +124,14 @@ test('Früh am Morgen mit Uhrzeit: Aufstehen kommt davor', () => {
   const z = zeiten(sag(stand(9), 'morgen um halb 6 joggen').s, DO);
   assert.equal(z.Joggen, '5:30-6:30'); assert.equal(z.Aufstehen, '4:45-5:15');
 });
+test('Von Claude geschriebener Tag: weitere Befehle bauen darauf auf', () => {
+  const s = { ...stand(9), tage: [{ id: DO, befehle: [], vorlage: [v('10:00', '10:30', 'Aufstehen'), v('11:00', '12:30', 'Gym'), v('14:00', '15:00', 'Zeichnen'), v('22:00', '22:30', 'Schlafen')], bloecke: [], weg: [] }] };
+  assert.equal(zeiten(s, DO).Zeichnen, '14:00-15:00');
+  const { s: s1 } = sag(s, 'morgen nicht ins gym'), z = zeiten(s1, DO);
+  assert.equal(z.Zeichnen, '14:00-15:00'); assert.equal(z.Gym, undefined);
+  const { s: s2 } = sag(s1, 'morgen doch ins gym'); assert.equal(zeiten(s2, DO).Gym, '11:00-12:30'); assert.equal(zeiten(s2, DO).Zeichnen, '14:00-15:00');
+  assert.equal(zeiten(sag(s2, 'morgen wieder normal').s, DO).Zeichnen, undefined);
+});
 test('Vergangenes bleibt stehen', () => {
   const z = zeiten(sag(stand(15), 'Alles eine Stunde später').s);
   assert.equal(z.Coden, '11:30-13:00'); assert.equal(z.Mittagessen, '13:00-13:45');

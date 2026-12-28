@@ -1631,6 +1631,22 @@ test('Sprach-Planer: Freies geht als Wunsch an Claude, das Ergebnis kommt zurüc
   await p.locator('[data-claude]').tap(); await p.clock.runFor(600);
   const w = (await datei(p, 'plan-wuensche')).wuensche; assert.deepEqual([w.length, w[0].status, w[0].text], [1, 'neu', 'Mach meinen Tag morgen irgendwie entspannter']);
   assert.match(await p.locator('#plan').innerText(), /1 Wunsch · wird bis spätestens 13:00 angepasst/);
+  // Der geplante Auftrag schreibt den Tag zurück: Der Abgleich zeigt es an
+  await ruhe(p, 2500);
+  const dort = JSON.parse(g.dateien['dashboard-daten/plan-wuensche.json']), jetzt = await p.evaluate(() => new Date(Date.now() + 1000).toISOString());
+  assert.equal(dort.wuensche[0].status, 'neu', 'Wunsch liegt in der Zentrale');
+  Object.assign(dort.wuensche[0], { status: 'erledigt', ergebnis: 'Morgen ist mehr Luft', geaendert: jetzt }); g.dateien['dashboard-daten/plan-wuensche.json'] = JSON.stringify(dort);
+  const plan = JSON.parse(g.dateien['dashboard-daten/plan.json']); plan.tage = [{ id: MORGEN, befehle: [], vorlage: [{ start: '10:00', ende: '10:30', titel: 'Aufstehen' }, { start: '18:00', ende: '20:00', titel: 'Freier Abend' }], bloecke: [], weg: [], geaendert: jetzt }]; g.dateien['dashboard-daten/plan.json'] = JSON.stringify(plan);
+  await p.clock.fastForward(5 * 60e3 + 1000); await ruhe(p);
+  assert.match(await p.locator('#meldung').innerText(), /Claude hat deinen Plan angepasst: Morgen ist mehr Luft/);
+  assert.match(await p.locator('#plan').innerText(), /Angepasst/); assert.ok(await p.locator('#plan').getByText('Freier Abend').count());
+  return p;
+});
+test('Sprach-Planer: Gesundheitliches geht nie als Wunsch in die Zentrale', async () => {
+  const p = await oeffne({ touch: true, daten: FREI(), vorher: hoert });
+  await sprich(p, 'Mach meinen Tag morgen entspannter, mein Knie tut weh');
+  await p.locator('[data-claude]').tap(); await p.clock.runFor(600);
+  assert.equal(((await datei(p, 'plan-wuensche'))?.wuensche ?? []).length, 0); assert.match(await p.locator('#meldung').innerText(), /Gesundheit speichere ich nicht/);
   return p;
 });
 test('Sprach-Planer: Hausaufgaben und Ideen landen weiter an ihrem Platz', async () => {

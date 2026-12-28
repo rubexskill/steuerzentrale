@@ -11,12 +11,15 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 - Kurze, weiche Animationen, sofortige Reaktion, kein Flackern, kein Springen.
 - Tippflächen mindestens 44 px. In dichten Listen der iPad-Queransicht zählt die ganze Zeile.
 - Mag Ruben nicht: verbuggt, unübersichtlich, Sachen suchen müssen, „zusammengebastelte KI-Web-App“, Ruckeln, Zoomen aus Versehen, Seiten, die sich seitlich verschieben, abgeschnittene Beschriftungen.
+- **Plan per Sprache:** Erst Vorschau, dann „Übernehmen“, immer mit „Rückgängig“. Schule und Termine verschiebt die App nie von sich aus. Annahmen („dauert 2 Std“) stehen dabei. Neue Sätze zuerst als Test in `tests/planbefehl.test.mjs`.
 - Ruben setzt beim Lernen keine Uhrzeiten selbst. Das Dashboard schlägt vor, er bestätigt. Was er selbst verschiebt, bleibt liegen.
 
 ## Zielgeräte
 - **iPad quer (1366 × 1024 und 1180 × 820)** ist die Hauptansicht: alles ohne Scrollen auf einem Bildschirm, wie der Entwurf.
 - iPad hoch: 2 Spalten. iPhone 15 Pro (393 × 852) hat eine eigene Ansicht: fester Kopf, feste Leiste unten, senkrechter Tagesplan. Nichts abgeschnitten.
 - **Kein Gummiband:** Die Seite selbst rollt nie, beim Wischen bewegt sich nur, was rollen soll (`js/rand.js` und die Regeln oben in `css/app.css`). Neue Rollbereiche dort eintragen.
+- **Eingabefeld nie verdeckt:** Das aktive Feld ist immer ganz über der Tastatur zu sehen, in jedem Fenster, in jeder Kachel, nach dem Drehen und mit angesteckter oder schwebender Tastatur. Geregelt in `js/tastatur.js` und `js/blatt.js`, neue Fenster nur über `blatt()` bauen. Gilt genauso für die Schul-App.
+- **Fenster wie in iOS:** genau eine Bewegung, nur `transform`. Kein Höhenwechsel, kein Neuaufbau, kein Weichzeichnen, keine zweite CSS-Animation während der Fahrt. Die Seite dahinter steht still. Test: „Fenster fahren ruhig“.
 - **Ränder:** Höhe und sichere Bereiche nur über `--hoehe`, `--oben` und `--unten` (`js/hoehe.js`), nie direkt `100vh` oder `env(…)`.
 - Immer mit Rändern für Notch und Home-Balken testen (`rand` in `tests/hilfen.mjs`): iPad oben 24 und 32, unten 20.
 - **Volle Kacheln:** Listen mit `data-passend` verstecken nie etwas. Passt nicht alles, rollt die Liste in der Kachel mit weichem Rand. `data-passend="eng"` rückt vorher zusammen (Gewohnheiten: bis 6 ganz zu sehen, ab 7 in normaler Größe rollen). Nie so klein machen, dass Namen unlesbar werden. Prüfdaten dafür: `stress()` in `tests/platzhalter.mjs`.

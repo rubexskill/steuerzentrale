@@ -8,7 +8,8 @@
 // So wird geordnet: Schule, Termine, Training und Vergangenes bleiben. Alles andere sucht sich nach Wichtigkeit den nächsten freien
 // Platz bei seiner alten Zeit, wird notfalls kürzer und fällt zuletzt weg. Lernblöcke ziehen auf einen anderen Tag um, statt wegzufallen.
 // Ein geänderter Tag steht in plan.json unter `tage`. Er wird jedes Mal vom ursprünglichen Tag aus neu gerechnet (Befehle der Reihe nach),
-// damit bei „doch um 8 aufstehen“ zurückkommt, was vorher weggefallen ist.
+// Hat Claude einen Tag geschrieben (`vorlage` da, `befehle` leer), ist das der neue Anfang.
+// Das alles, damit bei „doch um 8 aufstehen“ zurückkommt, was vorher weggefallen ist.
 import { inMinuten, alsZeit, plusTage, kurzZeit, tageBis, datumVon, TAGE_LANG } from './zeit.js';
 import { vorlageFuer, tagesTyp } from './vorlage.js';
 import { istLernen, laenge } from './lernen.js';
@@ -116,9 +117,11 @@ function rechne(t, w, befehle, hinweis) {
   const schule0 = typ !== 'schultag' && befehle.some(b => b.art === 'schule') && vorlageFuer(t, E, [], 'schultag').some(istSchule);
   // Schulfrei: die Vorlage für freie Tage, dazu festes Training vom Schultag
   const basis = frei0 ? (l => [...l, ...vorlageFuer(t, E).filter(v => istTeamSport(v) && !l.some(x => x.titel === v.titel))])(vorlageFuer(t, E, [], 'ferien')) : schule0 ? vorlageFuer(t, E, [], 'schultag') : vorlageFuer(t, E);
-  const hatVorlage = basis.length > 0, original = tagesEintraege(t, w, basis, true);
+  // Hat Claude den Tag geschrieben (Plan-Wunsch), baut alles Weitere darauf auf
+  const vonClaude = befehle.find(b => b.art === 'vorlage'), grund0 = vonClaude ? vorlageFuer(t, E, [{ id: t, vorlage: vonClaude.bloecke }]) : basis;
+  const hatVorlage = grund0.length > 0, original = tagesEintraege(t, w, grund0, true);
   let L = original.map(x => ({ ...x, alt: [x.a, x.e] }));
-  const weg = [], umzug = [], info = { gym: undefined, lernen: undefined, grund: '' };
+  const weg = [], umzug = [], info = { gym: vonClaude?.ohneGym ? false : undefined, lernen: undefined, grund: '' };
   // Steht es nur noch in der Vergangenheit und ist nicht abgehakt, ist es gemeint: „Gym heute um 18 Uhr“, obwohl es um 9 im Plan stand
   const finde = (name, auchVorbei) => { const l = L.filter(x => !x.klausur && heisst(x, name)), da = l.filter(x => !x.vorbei); if (da.length || !auchVorbei) return da; const v = l.filter(x => !x.b?.erledigt && !x.b?.begonnen).slice(-1); v.forEach(x => { x.vorbei = false; }); return v; };
   const raus = (x, ziel) => { L = L.filter(y => y !== x); if (x.b && istLern(x)) umzug.push({ x, ziel }); else if (!x.frisch) weg.push(x); };
@@ -393,7 +396,7 @@ export function plane(s, befehle) {
     if (b.tag < s.heute) { hinweis('Vergangene Tage ändere ich nicht.'); continue; }
     for (const [t, c] of uebersetze(b, w, hinweis)) {
       tage.add(t);
-      const da = w.tage.find(x => x.id === t)?.befehle ?? [];
+      const d0 = w.tage.find(x => x.id === t), da = d0?.befehle?.length ? d0.befehle : Array.isArray(d0?.vorlage) ? [{ art: 'vorlage', bloecke: d0.vorlage, ...(d0.gym === false && { ohneGym: true }) }] : [];
       if (!c) { if (!w.tage.some(x => x.id === t)) hinweis(`${tagText(t, s.heute).replace(/^./, x => x.toUpperCase())} ist schon wie immer.`); baue(t, w, [], hinweis); continue; }
       const alt = [...(ersetzt[c.art] ?? []), ...(c.art === 'gym' ? ['ohne-gym'] : [])];
       const bleibt = da.filter(x => !alt.includes(x.art) && !(c.id && x.id === c.id) && !(['um', 'laenge', 'weg', 'doch'].includes(c.art) && ['um', 'weg', 'doch', 'laenge'].includes(x.art) && x.name === c.name && !(c.art === 'laenge' && x.art === 'um') && !(c.art === 'um' && x.art === 'laenge')));
