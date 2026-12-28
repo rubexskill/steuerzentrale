@@ -44,7 +44,9 @@ function programm(gl, v, f) {
   for (const [art, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(art); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('WebGL: ' + gl.getProgramInfoLog(p));
-  return { p, u: n => gl.getUniformLocation(p, n), a: n => gl.getAttribLocation(p, n) };
+  // Nachfragen bei der Grafik kostet in Safari jedes Mal Wartezeit: einmal reicht
+  const U = {}, A = {};
+  return { p, u: n => (n in U ? U[n] : (U[n] = gl.getUniformLocation(p, n))), a: n => (n in A ? A[n] : (A[n] = gl.getAttribLocation(p, n))) };
 }
 
 /** Zeichner für ein Netz auf einem Canvas, oder null ohne WebGL. */
@@ -288,11 +290,13 @@ export function netzAnsicht(netz, { gross = false, aktuell = [], platz, neu = []
     };
   }
 
-  let ausgerichtet = '';
+  let ausgerichtet = '', warm = false;
   const bild = t => {
     if (!c.isConnected || ruht() || laeuft()) { letzte = 0; return; }
     const lage = c.getBoundingClientRect();
-    if (lage.bottom < 0 || lage.top > innerHeight) { letzte = 0; return; }
+    // Das erste Bild kostet am meisten: gleich nach dem Laden zeichnen, nicht erst beim Hinrollen. Danach ruht das Netz, solange es niemand sieht.
+    if (warm && (lage.bottom < 0 || lage.top > innerHeight)) { letzte = 0; return; }
+    warm ||= el.clientWidth > 0;
     // In der Kachel reichen beim ruhigen Drehen 30 Bilder pro Sekunde, das schont den Akku.
     if (!gross && !finger.size && Math.hypot(...schwung) < .0004 && t - letzte < 30) return;
     const dt = letzte ? klemme(t - letzte, 1, 60) : 16;
