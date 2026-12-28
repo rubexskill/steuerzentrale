@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 15, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 16, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -196,6 +196,15 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Einstellungen → „Beispiel- und Testdaten löschen“: zeigt vorher, was wegkommt. Einzelnes lässt sich abwählen.
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 
+## Version 16 (`auftraege/politur-2.md`, nur die bekannten Fehler)
+- **Mikrofon:** Ablauf neu in `js/mikro.js`. iOS startet die Spracherkennung laut Entwicklerberichten nur aus einem Tippen, das Aufsetzen des Fingers zählt nicht. Beim Halten kam deshalb wahrscheinlich „nicht freigegeben“, auch wenn nichts abgelehnt war. Jetzt: antippen und sprechen, halten geht weiter, notfalls ab dem Loslassen.
+- **Nach einer Ablehnung** fragt die App beim nächsten Tippen neu (`getUserMedia`). iOS merkt sich ein Nein zur Spracherkennung wohl bis zum Neustart der App, dafür gibt es „App neu starten“. Ist es ganz gesperrt, zeigt „So geht es“ die Schritte.
+- **Nichts hängt:** Jeder Zustand hat ein Zeitlimit und einen Ausweg („Moment …“ höchstens 3,5 Sekunden, „Mikro startet“ 20 Sekunden). Wechselst du die App mitten im Satz, wird das Gesagte gespeichert.
+- **Tagesplan-Mikro:** ein Fenster, hört sofort zu, keine Tastatur. **Begrüßung:** 23 bis 5 Uhr „Gute Nacht“.
+- **Kamera:** Diese App benutzt keine. Fotos beim Wetter wählt iOS selbst aus, das braucht keine Erlaubnis.
+- **Nicht gemacht (auf Wunsch später):** die große Runde „Selbst suchen“ aus `politur-2.md`.
+- **Nur nachgestellt getestet:** Wie iOS wirklich fragt und sich ein Nein merkt, lässt sich nur auf dem echten Gerät prüfen. Die Einstellungs-Wege in der Anleitung stehen so im Auftrag und in Entwicklerberichten, auf Apples Hilfeseiten habe ich sie nicht gefunden.
+
 ## Version 15 (`auftraege/feedback-v13.md`)
 - **Inbox räumt sich auf:** Der geplante Auftrag „Dashboard-Helfer“ sortiert nachts ein. Die App zeigt „Aufgeräumt …“, jeder Schritt lässt sich zurücknehmen, Unklares fragt sie nach.
 - **Große Listen:** eigenes Fenster (`art: 'gross'`), zwei Höhen, ohne Tastatur.
@@ -221,7 +230,14 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
 **Nicht prüfbar von hier:** ein echtes iPhone. Dass iOS die App wirklich wachsen lässt, ist nach Messungen anderer mit demselben Fehler gebaut, nicht selbst auf dem Gerät gemessen.
 
 ## Als Erstes testen (auf dem echten iPad und iPhone)
-App einmal ganz schließen und neu öffnen. Unten muss „Version 15“ stehen.
+App einmal ganz schließen und neu öffnen. Unten muss „Version 16“ stehen.
+
+**Neu in Version 16**
+1. **Mikro antippen** (oben rechts oder Inbox), sprechen, noch einmal tippen. Kommt der Text an? Nach 4 Sekunden Stille ist es auch von selbst fertig.
+2. **Mikro halten:** Steht da „Loslassen, dann sprechen“? Dann lässt iOS das Halten allein nicht zu, nach dem Loslassen hört die App zu.
+3. **Ablehnen testen:** Wenn iOS fragt, „Nicht erlauben“ tippen. Kommt eine klare Karte? „Nochmal fragen“ tippen: Fragt iOS wieder? Wenn nicht, „So geht es“ der Reihe nach probieren und sagen, welcher Schritt geholfen hat.
+4. **Tagesplan → Mikro:** Geht nur ein Fenster auf, ohne Tastatur, und hört es sofort zu?
+5. Nach 23 Uhr: Steht oben „Gute Nacht“?
 
 **Neu in Version 15**
 1. **Alle ansehen:** in der Inbox „Alle … ansehen“ tippen. Kommt ein großes Fenster ohne Tastatur? Am Griff nach unten ziehen (halb), wieder hoch (groß), ganz nach unten (zu). Genauso bei To-dos, Projekten und Schule.

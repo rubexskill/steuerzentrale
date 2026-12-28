@@ -389,6 +389,8 @@ for (const [name, groesse, rand] of [['iPad 13', [1366, 1024], IPAD], ['iPad 11'
 }
 
 // ── Inbox ────────────────────────────────────────────────
+/** Fenster mit Tastatur: Mikro antippen, dann „Lieber schreiben“ */
+const zumSchreiben = async (p, sel = '#inbox .sprich') => { await p.locator(sel).first().tap(); await p.locator('[data-mikro=schreiben]').waitFor(); await p.locator('[data-mikro=schreiben]').tap(); };
 const falscheErkennung = (text, fehler) => p => p.addInitScript(([text, fehler]) => {
   window.webkitSpeechRecognition = window.SpeechRecognition = class {
     start() { setTimeout(() => (fehler ? (this.onerror?.({ error: fehler }), this.onend?.()) : this.onresult?.({ results: [[{ transcript: text }]] })), 50); }
@@ -408,19 +410,19 @@ test('Inbox: halten, sprechen, loslassen speichert mit Etikett', async () => {
     await p.context().close();
   }
 });
-test('Inbox: ohne Mikrofon öffnet sich das Textfeld', async () => {
+test('Inbox: ohne Spracherkennung kommt ein klarer Hinweis und das Textfeld', async () => {
   const p = await oeffne({ touch: true, vorher: falscheErkennung('', 'service-not-allowed') }), f = await finger(p), [x, y] = await mitte(p, '#mikro');
   await f.ab(x, y); await p.clock.runFor(500); await f.auf(); await p.clock.runFor(400);
-  assert.match(await p.locator('.blatt .hinweis').first().textContent(), /Mikro unten auf der Tastatur/);
+  assert.match(await p.locator('.aufnahme').innerText(), /Spracherkennung ist aus[\s\S]*Diktierfunktion/); await p.locator('[data-mikro=schreiben]').tap(); await p.clock.runFor(400);
   await p.fill('.blatt textarea', 'Getippte Idee'); await p.locator('.blatt .knopf.blau').tap();
   assert.equal((await datei(p, 'inbox')).eintraege.at(-1).text, 'Getippte Idee');
   return p;
 });
-test('Inbox: antippen öffnet Textfeld, Etikett wechselt', async () => {
+test('Inbox: „Lieber schreiben“ öffnet das Textfeld, Etikett wechselt', async () => {
   const p = await oeffne({ touch: true });
   await p.locator('#inbox .etikett').first().tap();
   assert.equal((await datei(p, 'inbox')).eintraege[0].art, 'termin');
-  await p.locator('#mikro').tap(); await p.clock.runFor(300);
+  await zumSchreiben(p, '#mikro'); await p.clock.runFor(300);
   assert.ok(await p.locator('.blatt textarea').evaluate(e => e === document.activeElement), 'Tastatur geht direkt auf');
   return p;
 });
@@ -534,7 +536,7 @@ test('Zentrale: Netz, Neues, große Ansicht mit Notiz', async () => {
 });
 test('Hausaufgaben in einem Satz: Inbox → Vorschau → Schule und Tagesplan, Haken und Löschen ziehen mit', async () => {
   const p = await oeffne({ touch: true }), alt = (await datei(p, 'schule')).hausaufgaben.length;
-  await p.locator('#mikro').tap(); await p.clock.runFor(500);
+  await zumSchreiben(p, '#mikro'); await p.clock.runFor(500);
   await p.locator('.blatt textarea').fill('Hausaufgaben: Mathe S. 84 Nr. 3 bis Montag, Englisch Vokabeln Unit 4 bis Dienstag'); await p.keyboard.press('Enter'); await p.clock.runFor(600);
   let e = (await datei(p, 'inbox')).eintraege.find(x => x.art === 'hausaufgabe'); assert.equal(e.status, 'neu', 'liegt sicher in der Inbox');
   const b = p.locator('.schleier').last().locator('.blatt'); assert.equal(await b.locator('h2').textContent(), 'Hausaufgaben');
@@ -1529,7 +1531,8 @@ test('Wetter: eigenes Foto pro Outfit bleibt auf dem Gerät', async () => {
 
 // ── Fenster und Tastatur (nachgestellt wie auf iOS: meldet sich spät und nur über visualViewport) ──
 const GERAETE = { 'iPad quer': [1180, 820], 'iPad hoch': [820, 1180], iPhone: [393, 852] };
-const mitTasten = (groesse, o = {}) => oeffne({ zeit: undefined, touch: true, groesse, rand: groesse[0] < 700 ? IPHONE : IPAD, tastatur: { quer: 420, hoch: groesse[0] < 700 ? 336 : 340 }, ...o });
+// Die echte Erkennung des Test-Browsers hat kein Mikrofon und hält beim ersten Aufruf das Bild an
+const mitTasten = (groesse, o = {}) => oeffne({ vorher: p => p.addInitScript(() => { window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { this.onstart?.(); } stop() { this.onend?.(); } abort() {} }; }), zeit: undefined, touch: true, groesse, rand: groesse[0] < 700 ? IPHONE : IPAD, tastatur: { quer: 420, hoch: groesse[0] < 700 ? 336 : 340 }, ...o });
 /** Bild für Bild: Oberkante des obersten Fensters, während tu() läuft */
 async function verlauf(p, tu, ms = 1200) {
   await p.evaluate(() => {
@@ -1583,7 +1586,7 @@ for (const [geraet, groesse] of Object.entries(GERAETE)) for (const last of [1, 
   const p = await mitTasten(groesse), H = groesse[1];
   if (last > 1) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: last });
   const ms = last > 1 ? 2200 : 1200, tipp = sel => () => p.locator(sel).last().tap();
-  ruhigeFahrt(await verlauf(p, tipp('#inbox .sprich'), ms), 'Inbox auf', H); await feldFrei(p, 'Inbox');
+  await tipp('#inbox .sprich')(); await p.locator('[data-mikro=schreiben]').waitFor(); ruhigeFahrt(await verlauf(p, tipp('[data-mikro=schreiben]'), ms), 'Inbox auf', H); await feldFrei(p, 'Inbox');
   ruhigeFahrt(await verlauf(p, () => p.evaluate(() => document.activeElement.blur()), ms), 'Tastatur zu', H);
   ruhigeFahrt(await verlauf(p, () => p.locator('.blatt textarea').tap(), ms), 'Tastatur auf', H); await feldFrei(p, 'Inbox wieder');
   await p.keyboard.type('Eine Beispielidee');
@@ -1597,7 +1600,7 @@ for (const [geraet, groesse] of Object.entries(GERAETE)) for (const last of [1, 
 for (const [geraet, groesse] of Object.entries(GERAETE)) test(`Tastatur verdeckt nie ein Feld: ${geraet}`, async () => {
   const p = await mitTasten(groesse), auf = {
     Einstellungen: () => p.locator('#fuss button').last().tap(), 'To-do': async () => { await p.locator('#todos .titel').first().tap(); await p.waitForTimeout(600); await p.locator('.blatt .gzl[data-id=d2] .links').tap(); }, Projekt: async () => { await p.locator('#projekte .titel').first().tap(); await p.waitForTimeout(600); await p.locator('.blatt .gzl[data-id=p1]').first().tap(); }, Termin: () => p.locator('#termine .termin').first().tap(),
-    Inbox: () => p.locator('#inbox .sprich').tap(), Plan: () => p.locator('.planmikro').tap(), Hausaufgabe: () => p.locator('#schule .aufgabe .eine, #schule .aufgabe span').first().tap(),
+    Inbox: () => zumSchreiben(p), Plan: async () => { await p.locator('.planmikro').tap(); await p.waitForTimeout(500); await p.locator('.pansage textarea').tap(); }, Hausaufgabe: () => p.locator('#schule .aufgabe .eine, #schule .aufgabe span').first().tap(),
   };
   const gezaehlt = {};
   let n = 0;
@@ -1618,17 +1621,17 @@ for (const [geraet, groesse] of Object.entries(GERAETE)) test(`Tastatur verdeckt
 });
 test('Tastatur: Drehen, Tastatur zum Anstecken und langer Text', async () => {
   const p = await mitTasten([1180, 820]);
-  await p.locator('#inbox .sprich').tap(); await p.waitForTimeout(700); await feldFrei(p, 'quer');
+  await zumSchreiben(p); await p.waitForTimeout(700); await feldFrei(p, 'quer');
   await p.setViewportSize({ width: 820, height: 1180 }); await p.waitForTimeout(900); await feldFrei(p, 'hoch gedreht');
   await p.setViewportSize({ width: 1180, height: 820 }); await p.waitForTimeout(900); await feldFrei(p, 'zurückgedreht');
   // Angesteckte Tastatur: Es kommt keine, das vorsorglich hochgefahrene Fenster geht wieder herunter
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   await p.evaluate(() => { tastatur.an = false; });
-  await p.locator('#inbox .sprich').tap(); await p.waitForTimeout(1900);
+  await zumSchreiben(p); await p.waitForTimeout(1900);
   assert.ok(await p.evaluate(() => Math.abs(document.querySelector('.blatt').getBoundingClientRect().bottom - innerHeight) < 1), 'Fenster liegt unten');
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   // Beim nächsten Mal rechnet es gar nicht erst mit ihr
-  const l = await verlauf(p, () => p.locator('#inbox .sprich').tap()); ruhigeFahrt(l, 'mit angesteckter Tastatur', 820);
+  await p.locator('#inbox .sprich').tap(); await p.locator('[data-mikro=schreiben]').waitFor(); const l = await verlauf(p, () => p.locator('[data-mikro=schreiben]').tap()); ruhigeFahrt(l, 'mit angesteckter Tastatur', 820);
   assert.ok(Math.min(...l.map(x => x[0])) > l.at(-1)[0] - 2, 'schießt nicht über das Ziel hinaus');
   return p;
 });
@@ -1690,7 +1693,7 @@ test('iOS beendet die App im Hintergrund: Angefangenes steht beim nächsten Star
   const neu = async () => { await p.reload(); await p.clock.runFor(1200); await p.waitForTimeout(400); };
   const zu = async () => { for (let i = 0; i < 3 && await p.locator('.schleier').count(); i++) { await p.locator('.blatt [data-zu]').last().tap(); await p.clock.runFor(700); await p.waitForTimeout(400); } };
   // Freitext
-  await p.locator('#mikro').tap(); await p.clock.runFor(500); await p.locator(feld).fill('eine halbe Idee'); await neu();
+  await zumSchreiben(p, '#mikro'); await p.clock.runFor(500); await p.locator(feld).fill('eine halbe Idee'); await neu();
   assert.equal(await p.locator(feld).inputValue(), 'eine halbe Idee');
   await p.locator('.blatt .blau').tap(); await p.clock.runFor(700); await zu();
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('sz.daten.inbox')).eintraege.filter(e => e.text === 'eine halbe Idee').length), 1);
@@ -1855,6 +1858,113 @@ test('Weg zum Gym lässt sich einstellen', async () => {
   await p.locator('[name=weg]').fill('25'); await p.locator('.blatt [data-fertig]').last().tap(); await p.clock.runFor(600);
   assert.equal((await datei(p, 'einstellungen')).gym.weg, 25);
   return p;
+});
+
+// ── Mikrofon: Erlaubnis, Ablehnung, Zeitlimits ───────────
+/**
+ * Spracherkennung wie auf iOS: nur aus einem Tippen, fragt beim ersten Mal, merkt sich ein Nein bis zum Neustart. Ja/Nein kommt über window.antworte.
+ * recht: 'fragen' | 'ja' | 'nein' (gesperrt) · stumm: startet, meldet sich aber nie
+ */
+const iosMikro = (recht, { stumm, sagt = 'Lampe mit Sensor bauen' } = {}) => p => p.addInitScript(([recht, stumm, sagt]) => {
+  const M = window.M = { recht: sessionStorage.recht ?? recht, sprache: 'fragen', gefragt: 0, gestartet: 0, sagt }; let wartet = null;
+  if (M.recht === 'ja') M.sprache = 'ja';
+  let tipp = -1e9; for (const n of ['pointerup', 'click']) addEventListener(n, () => { tipp = performance.now(); }, true);   // iOS zählt das Aufsetzen des Fingers nicht
+  Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { get isActive() { return performance.now() - tipp < 5000; } } });
+  const frag = () => { M.gefragt++; return new Promise(f => { wartet = f; }); };
+  window.antworte = ja => { const f = wartet; wartet = null; f?.(ja); };
+  const mikro = async () => { if (M.recht === 'gesperrt') return false; if (M.recht !== 'ja') M.recht = await frag() ? 'ja' : 'nein'; return M.recht === 'ja'; };
+  window.webkitSpeechRecognition = window.SpeechRecognition = class {
+    async start() {
+      const aktiv = navigator.userActivation.isActive; M.gestartet++;
+      const nein = () => setTimeout(() => { this.onerror?.({ error: 'not-allowed' }); this.onend?.(); }, 20);
+      if (stumm) return; if (!aktiv || M.sprache === 'nein') return nein();
+      if (!await mikro()) { M.sprache = 'nein'; return nein(); }
+      M.sprache = 'ja'; this.an = true; this.onstart?.(); setTimeout(() => this.an && this.onresult?.({ results: [[{ transcript: M.sagt }]] }), 100);
+    }
+    stop() { if (!stumm) setTimeout(() => { this.an = false; this.onend?.(); }, 50); } abort() { this.an = false; }
+  };
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { if (!navigator.userActivation.isActive || !await mikro()) throw new DOMException('nein', 'NotAllowedError'); return { getTracks: () => [{ stop() {} }] }; } } });
+  navigator.permissions.query = async () => ({ state: M.recht === 'gesperrt' ? 'denied' : M.recht === 'ja' ? 'granted' : 'prompt' });
+}, [recht, stumm, sagt]);
+const karte = p => p.locator('.aufnahme').innerText();
+for (const [geraet, groesse, rand] of [['iPhone', [393, 852], IPHONE], ['iPad', [1210, 834], IPAD]]) {
+  test(`Mikro ${geraet}: abgelehnt, danach neu fragen und sprechen`, async () => {
+    const p = await oeffne({ touch: true, groesse, rand, vorher: iosMikro('fragen') });
+    await p.locator('#mikro').tap(); await p.clock.runFor(100); assert.match(await karte(p), /Mikro startet[\s\S]*Erlauben/);
+    await p.evaluate(() => antworte(false)); await p.clock.runFor(200);
+    assert.match(await karte(p), /Mikrofon ist nicht erlaubt[\s\S]*Nochmal fragen[\s\S]*So geht es/);
+    const raus = await p.evaluate(() => { const k = document.querySelector('.aufnahme').getBoundingClientRect(); return [...document.querySelectorAll('.aufnahme button,.aufnahme b,.aufnahme p')].filter(e => { const r = e.getBoundingClientRect(); return r.left < k.left || r.right > k.right || r.bottom > k.bottom || e.scrollWidth > e.clientWidth + 1; }).map(e => e.textContent); });
+    assert.deepEqual(raus, []); assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.aufnahmeschleier')).opacity), '1', 'Karte ist wirklich zu sehen');
+    // Ausweg 1: zumachen, beim nächsten Tippen fragt die App von selbst neu
+    await p.locator('[data-mikro=abbrechen]').tap(); await p.clock.runFor(100); assert.equal(await p.locator('.aufnahme').count(), 0);
+    await p.locator('#mikro').tap(); await p.clock.runFor(100); assert.equal(await p.evaluate(() => M.gefragt), 2, 'fragt erneut');
+    await p.evaluate(() => antworte(true)); await p.clock.runFor(200);
+    // Das Nein zur Spracherkennung merkt sich iOS bis zum Neustart: Das sagt die App und bietet ihn an
+    assert.match(await karte(p), /App neu starten/); await p.evaluate(() => { sessionStorage.recht = 'ja'; }); await Promise.all([p.waitForEvent('load'), p.locator('.aufnahme [data-mikro=neuladen]').tap()]); await p.clock.runFor(500);
+    await p.locator('#mikro').tap(); await p.clock.runFor(400); assert.match(await karte(p), /Ich höre zu[\s\S]*Lampe mit Sensor/);
+    await p.locator('.aufnahme .welle').tap(); await p.clock.runFor(400);
+    assert.equal((await datei(p, 'inbox')).eintraege.at(-1).text, 'Lampe mit Sensor bauen');
+    return p;
+  });
+  test(`Mikro ${geraet}: gesperrt zeigt genaue Schritte, nichts hängt`, async () => {
+    const p = await oeffne({ touch: true, groesse, rand, vorher: iosMikro('gesperrt') });
+    await p.locator('#mikro').tap(); await p.clock.runFor(200); await p.locator('[data-mikro=nochmal]').last().tap(); await p.clock.runFor(200);
+    assert.match(await karte(p), /fragt nicht mehr nach/);
+    await p.locator('.aufnahme [data-mikro=anleitung]').tap(); await p.clock.runFor(700); await steht(p);
+    assert.match(await p.locator('.blatt').innerText(), /Einstellungen → Apps → Safari → Mikrofon[\s\S]*Diktierfunktion/); assert.equal(await p.locator('.aufnahme').count(), 0);
+    return p;
+  });
+}
+test('Mikro halten wie auf iOS: beim Loslassen geht es los, keine falsche Ablehnung', async () => {
+  const p = await oeffne({ touch: true, vorher: iosMikro('ja') }), f = await finger(p), [x, y] = await mitte(p, '#mikro');
+  await f.ab(x, y); await p.clock.runFor(500); assert.match(await karte(p), /Loslassen, dann sprechen/);
+  await f.auf(); await p.clock.runFor(400); assert.match(await karte(p), /Ich höre zu/);
+  await p.clock.runFor(5000); assert.equal(await p.locator('.aufnahme').count(), 0, 'Stille beendet von selbst');
+  assert.equal((await datei(p, 'inbox')).eintraege.at(-1).text, 'Lampe mit Sensor bauen');
+  return p;
+});
+test('Mikro reagiert nicht: „Moment …“ und „startet“ haben ein Zeitlimit', async () => {
+  const p = await oeffne({ touch: true, vorher: iosMikro('ja', { stumm: true }) });
+  await p.locator('#mikro').tap(); await p.clock.runFor(21e3); assert.match(await karte(p), /Keine Antwort[\s\S]*Nochmal versuchen/);
+  await p.locator('.aufnahme .knopf.blau').tap(); await p.clock.runFor(300); await p.locator('.aufnahme .welle').tap(); await p.clock.runFor(100);
+  assert.match(await karte(p), /Moment/); await p.clock.runFor(3600); assert.equal(await p.locator('.aufnahme').count(), 0); assert.match(await p.locator('#meldung.da').textContent(), /Nichts verstanden/);
+  await p.locator('#mikro').tap(); await p.clock.runFor(100); assert.equal(await p.locator('.aufnahme').count(), 1, 'danach geht es wieder');
+  return p;
+});
+test('Mikro: App-Wechsel mitten im Satz liefert den Text ab', async () => {
+  const p = await oeffne({ touch: true, vorher: iosMikro('ja') });
+  await p.locator('#mikro').tap(); await p.clock.runFor(400);
+  await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+  assert.equal(await p.locator('.aufnahme').count(), 0); assert.equal((await datei(p, 'inbox')).eintraege.at(-1).text, 'Lampe mit Sensor bauen');
+  return p;
+});
+test('Mikro: zehnmal schnell tippen lässt nichts offen', async () => {
+  const p = await oeffne({ touch: true, vorher: iosMikro('ja') }), [x, y] = await mitte(p, '#mikro');
+  for (let i = 0; i < 10; i++) { await p.touchscreen.tap(x, y); await p.clock.runFor(40); }
+  assert.ok(await p.locator('.aufnahme').count() <= 1); await p.clock.runFor(20e3); assert.equal(await p.locator('.aufnahme').count(), 0);
+  return p;
+});
+for (const [geraet, groesse, rand] of [['iPhone', [393, 852], IPHONE], ['iPad', [1210, 834], IPAD]]) test(`Tagesplan-Mikro ${geraet}: ein Fenster, hört sofort zu, keine Tastatur`, async () => {
+  const p = await oeffne({ touch: true, groesse, rand, vorher: iosMikro('ja', { sagt: 'Morgen bis 10 schlafen' }) });
+  await p.evaluate(() => { window.L = { fokus: 0, hoechst: 0 }; document.addEventListener('focusin', e => { if (e.target.matches('textarea,input')) L.fokus++; }); new MutationObserver(() => { L.hoechst = Math.max(L.hoechst, document.querySelectorAll('.schleier,.aufnahme').length); }).observe(document.body, { childList: true }); });
+  if (groesse[0] < 700) { await p.locator('#leiste button').nth(1).tap(); await p.clock.runFor(500); }
+  await p.locator('.planmikro').tap(); await p.clock.runFor(300);
+  assert.match(await p.locator('.blatt [data-sprich]').innerText(), /Ich höre zu/); assert.equal(await p.locator('.pansage textarea').inputValue(), 'Morgen bis 10 schlafen');
+  await p.locator('.blatt [data-sprich]').tap(); await p.clock.runFor(500); await steht(p);
+  assert.match(await p.locator('.pverstanden').innerText(), /10/); assert.deepEqual(await p.evaluate(() => L), { fokus: 0, hoechst: 1 });
+  return p;
+});
+test('Tagesplan-Mikro abgelehnt: Hinweis im selben Fenster, schreiben geht weiter', async () => {
+  const p = await oeffne({ touch: true, vorher: iosMikro('fragen') });
+  await p.locator('.planmikro').tap(); await p.clock.runFor(300); await p.evaluate(() => antworte(false)); await p.clock.runFor(200);
+  assert.match(await p.locator('.mikrozeile').innerText(), /nicht erlaubt[\s\S]*So geht es/); assert.equal(await p.locator('.schleier').count(), 1);
+  await p.locator('.pansage textarea').fill('Morgen bis 10 schlafen'); await p.clock.runFor(400); assert.ok(await p.locator('[data-ja]').count());
+  return p;
+});
+test('Begrüßung: nachts „Gute Nacht“', async () => {
+  for (const [z, g] of [['01:59', 'Gute Nacht'], ['04:59', 'Gute Nacht'], ['05:00', 'Guten Morgen'], ['12:00', 'Guten Tag'], ['18:00', 'Guten Abend'], ['22:59', 'Guten Abend'], ['23:00', 'Gute Nacht']]) {
+    const p = await oeffne({ zeit: `${HEUTE}T${z}:00+01:00` }); assert.match(await p.locator('#gruss h1').innerText(), new RegExp(g), z); await p.context().close();
+  }
 });
 
 // Zwei Tests laufen gleichzeitig, jeder in seinem eigenen Browser-Profil (das Gehirn zeichnet hier ohne Grafikkarte, mehr überlastet den Rechner)

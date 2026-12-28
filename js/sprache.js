@@ -1,26 +1,45 @@
 // Spracherkennung (Web Speech API, Deutsch). Auf manchen iPads geht sie in der Home-Bildschirm-App nicht –
-// dann melden wir das und die Inbox öffnet ein Textfeld für die Diktierfunktion der Tastatur.
+// dann melden wir das und die Inbox öffnet ein Textfeld für die Diktierfunktion der Tastatur. Ablauf und Anzeige: mikro.js
 
 const Erkennung = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 export const kannSprache = () => !!Erkennung;
 
 /**
- * Startet die Aufnahme. zwischen(text) kommt laufend, fertig({ text, fehler }) genau einmal.
- * Rückgabe: stopp() beendet und liefert den Text noch aus.
+ * Startet die Aufnahme. los() sobald wirklich zugehört wird, zwischen(text) laufend, fertig({ text, fehler }) genau einmal und nie sofort.
+ * Rückgabe: { stopp } beendet und liefert den Text noch aus, spätestens nach 2,5 s. { weg } bricht ab, dann kommt nichts mehr.
  */
-export function hoereZu({ zwischen, fertig }) {
+export function hoereZu({ los, zwischen, fertig }) {
   const r = new Erkennung();
   r.lang = 'de-DE';
   r.continuous = true;
   r.interimResults = true;
   let text = '', fehler = null, zu = false, uhr;
   const ende = () => { if (zu) return; zu = true; clearTimeout(uhr); fertig({ text: text.trim(), fehler }); };
-  r.onresult = e => { text = [...e.results].map(x => x[0].transcript.trim()).join(' '); zwischen(text); };
-  r.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') fehler = e.error; };
+  const abbruch = () => { try { r.abort(); } catch { /* egal */ } };
+  r.onstart = r.onaudiostart = () => { if (!zu) los(); };
+  r.onresult = e => { if (zu) return; text = [...e.results].map(x => x[0].transcript.trim()).join(' '); zwischen(text); };
+  // Manche Safari-Versionen melden den Fehler, aber nie das Ende
+  r.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') { fehler = e.error; clearTimeout(uhr); uhr = setTimeout(ende, 300); } };
   r.onend = ende;
-  try { r.start(); } catch (e) { fehler = e.name; ende(); }
-  return () => {
-    try { r.stop(); } catch { /* lief nicht mehr */ }
-    uhr = setTimeout(() => { try { r.abort(); } catch { /* egal */ } ende(); }, 2500); // Safari meldet das Ende manchmal nicht
+  try { r.start(); } catch (e) { fehler = e.name === 'NotAllowedError' ? 'not-allowed' : e.name; uhr = setTimeout(ende); }
+  return {
+    stopp() { try { r.stop(); } catch { /* lief nicht mehr */ } clearTimeout(uhr); uhr = setTimeout(() => { abbruch(); ende(); }, 2500); },   // Safari meldet das Ende manchmal nicht
+    weg() { zu = true; clearTimeout(uhr); abbruch(); },
   };
+}
+
+/**
+ * Fragt nach dem Mikrofon. Muss direkt aus einem Tippen kommen, dann darf iOS auch nach einem Nein noch einmal fragen.
+ * Antwort: 'ja' | 'nein' (abgelehnt) | 'gesperrt' (abgelehnt, und iOS sagt selbst: gesperrt) | 'keins' | 'zeit' | 'unbekannt'
+ */
+export async function frageMikrofon(grenze = 20e3) {
+  if (!navigator.mediaDevices?.getUserMedia) return 'unbekannt';
+  let uhr, spaet = false;
+  const strom = navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { s.getTracks().forEach(t => t.stop()); return 'ja'; });
+  try { return await Promise.race([strom, new Promise(f => { uhr = setTimeout(() => { spaet = true; f('zeit'); }, grenze); })]); }
+  catch (e) {
+    if (e?.name === 'NotFoundError') return 'keins';
+    if (e?.name !== 'NotAllowedError' && e?.name !== 'SecurityError') return 'unbekannt';
+    try { return (await navigator.permissions.query({ name: 'microphone' })).state === 'denied' ? 'gesperrt' : 'nein'; } catch { return 'nein'; }
+  } finally { clearTimeout(uhr); if (spaet) strom.catch(() => {}); }
 }

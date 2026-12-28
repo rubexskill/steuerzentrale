@@ -6,7 +6,7 @@ import { tag, plusTage, tageBis, alsZeit, kurzZeit, kurzesDatum, datumVon, TAGE_
 import { punkt } from './farben.js';
 import { aktionen } from './akt.js';
 import { blatt, meldung } from './blatt.js';
-import { kannSprache } from './sprache.js';
+import { SPRICHKNOPF, hoerGleich } from './mikro.js';
 import { versteh } from './planbefehl.js';
 import { plane, kontext, pruefe } from './planer.js';
 import { jetztStand } from './verteilen.js';
@@ -116,15 +116,15 @@ function tagHtml(d, knapp) {
 }
 
 let offen = null;
-/** Fenster zum Ansagen. Mit `text` schon ausgefüllt (aus dem Diktat), sonst leer mit Tastatur. */
-function fenster({ text = '', inbox } = {}) {
+/** Fenster zum Ansagen. Mit `text` schon ausgefüllt (aus dem Diktat). `hoer` hört gleich zu, ohne Tastatur. */
+function fenster({ text = '', inbox, hoer } = {}) {
   if (offen) return offen.setze(text);
   let ergebnis = null, uhr, fertig = false;
   const b = blatt({
     titel: 'Plan ändern',
     beimZu: () => { ab(); clearTimeout(uhr); offen = null; if (!fertig && inbox && feld().value.trim()) { const t = feld().value.trim(); meldung('Nichts geändert', { text: 'In die Inbox', tu: () => inbox(t) }, 6000); } },
     inhalt: html`<form class="pansage"><textarea class="eingabe" name="text" rows="2" placeholder="z. B. Ich will bis 10 schlafen" enterkeyhint="done" data-diktat aria-label="Was soll sich ändern?">${text}</textarea>
-      ${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich>Halten &amp; sprechen</button>` : ''}</form><div data-schau></div>`,
+      ${SPRICHKNOPF()}</form><div data-schau></div>`,
   });
   const el = b.el, feld = () => $('textarea', el), schau = $('[data-schau]', el);
   function rechne() {
@@ -170,11 +170,11 @@ function fenster({ text = '', inbox } = {}) {
     else if (d.beispiel) offen.setze(d.beispiel);
   });
   rechne();
-  if (text) halteFest(); else feld().focus();
+  if (text) halteFest(); else if (!hoer || !hoerGleich(el)) { if (hoer) feld().focus(); }
 }
 // Beim ersten Satz werden alle Suchmuster gebaut. Das kurz nach dem Start erledigen, damit „Merken“ sofort zugeht.
 if (globalThis.document) setTimeout(() => { try { verstehe('Morgen um 10 Uhr Mathe S. 3 bis Freitag und nicht ins Gym'); } catch { /* nur zum Aufwärmen */ } }, 2500);
-aktionen.planAendern = () => fenster();
+aktionen.planAendern = el => fenster({ hoer: !el?.classList.contains('wink') });
 oeffner.plan = d => fenster(d);
 
 /** Aus Diktat und Inbox: Betrifft der Text den Tagesplan? Dann Vorschau statt Inbox. `inbox(text)` legt ihn doch dort ab. */

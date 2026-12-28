@@ -5,7 +5,7 @@ import { tag, tageBis, istTag, datumVon, TAGE, kurzesDatum, kurzZeit, dauerText 
 import { blatt, formular, meldung } from './blatt.js';
 import { liesHausaufgaben, alsLernaufgabe } from './hausaufgabentext.js';
 import { verteile, alsBlock, offeneMinuten, jetztStand } from './verteilen.js';
-import { kannSprache } from './sprache.js';
+import { SPRICHKNOPF } from './mikro.js';
 import { oeffner, sichere } from './entwurf.js';
 
 /** Fächer, die schon irgendwo vorkommen, erkennt die Eingabe auch */
@@ -22,8 +22,8 @@ export function hausaufgabenBlatt({ text = '', inbox = '' } = {}) {
   const b = blatt({
     titel: 'Hausaufgaben', abbruch: true, geaendert: () => !fertig && !inbox && !!text.trim(),
     rechts: html`<button class="fertigknopf" data-eintragen>Fertig</button>`,
-    inhalt: () => html`<div data-diktat style="display:contents"><textarea class="eingabe" name="ha" rows="3" placeholder="Mathe S. 84 Nr. 3 bis Montag, Englisch Vokabeln bis Dienstag" autocomplete="off" enterkeyhint="done" aria-label="Hausaufgaben">${text}</textarea></div>
-      ${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich style="flex:none">Halten &amp; sprechen</button>` : ''}<div class="haliste" style="display:contents"></div>`,
+    inhalt: () => html`<div data-diktat style="display:contents"><textarea class="eingabe" name="ha" data-anhaengen rows="3" placeholder="Mathe S. 84 Nr. 3 bis Montag, Englisch Vokabeln bis Dienstag" autocomplete="off" enterkeyhint="done" aria-label="Hausaufgaben">${text}</textarea></div>
+      ${SPRICHKNOPF()}<div class="haliste" style="display:contents"></div>`,
   });
   const feld = $('textarea', b.el), box = $('.haliste', b.el);
   const male = () => {

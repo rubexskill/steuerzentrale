@@ -1,13 +1,14 @@
-// Ideen-Inbox: halten & reinsprechen oder antippen & schreiben. Claude holt die Einträge ab und plant sie ein.
+// Ideen-Inbox: antippen und sprechen (halten geht auch) oder schreiben. Claude holt die Einträge ab und plant sie ein.
 import { html, zeige, $, ICON, vibriere, klemme } from '../hilfe.js';
 import { hole, speichere, aendere, entferne, beiAenderung, geraet } from '../speicher.js';
-import { aktionen, schluckeKlick } from '../akt.js';
+import { aktionen } from '../akt.js';
 import { blatt, formular, meldung, menue } from '../blatt.js';
 import { arten, loesche, zeile, finde } from '../eintraege.js';
 import { klausurBlatt } from '../klausur.js';
 import { wannWar, tag, tageBis } from '../zeit.js';
 import { istNeu, istFrage, durchgaenge, satz, ziele, zurueck } from '../aufraeumen.js';
-import { kannSprache, hoereZu } from '../sprache.js';
+import { kannSprache } from '../sprache.js';
+import { richteEin, SPRICHKNOPF } from '../mikro.js';
 import { istHausaufgabe } from '../hausaufgabentext.js';
 import { hausaufgabenBlatt, faecher } from '../hausaufgaben.js';
 import { planAnsage } from '../planwunsch.js';
@@ -39,7 +40,7 @@ const etikettKnopf = e => html`<button class="etikett ${klasse(e.art)}" data-akt
 export function zeichne() {
   const l = neueste(), fragen = l.filter(istFrage).length, frisch = ungesehen();
   zeige($('#inbox'), html`<div class="kopfzeile"><button class="titel gross" data-akt="inboxListe">Ideen-Inbox</button>${l.length ? html`<button class="neuzahl gross ${fragen ? 'frage' : ''}" data-akt="inboxListe">${fragen ? `${fragen} Frage${fragen > 1 ? 'n' : ''}` : `${l.length} neu`}</button>` : ''}</div>
-    <button class="sprich" data-sprich aria-label="Gedanken reinsprechen"><span>${ICON.mikro}</span><span>${kannSprache() ? 'Halten & reinsprechen' : 'Antippen & diktieren'}<small>Plan ändern, Idee, To-do, Termin</small></span></button>
+    <button class="sprich" data-sprich aria-label="Gedanken reinsprechen"><span>${ICON.mikro}</span><span>${kannSprache() ? 'Antippen & reinsprechen' : 'Antippen & diktieren'}<small>Plan ändern, Idee, To-do, Termin</small></span></button>
     ${frisch ? html`<button class="aufgeraeumt" data-akt="inboxListe"><b>Aufgeräumt</b><span>${satz(frisch.eintraege)}</span></button>` : ''}
     ${l.length ? html`<div class="liste" data-passend>${l.slice(0, 40).map(e => html`<div class="eintrag" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<span class="eine" data-akt="inboxListe">${e.text}</span></div>`)}${l.length > 8 ? html`<button class="alle" data-akt="inboxListe">Alle ${l.length} ansehen</button>` : ''}</div>` : html`<p class="leer"><b>Kopf frei</b>Was dir einfällt, sprichst du hier rein.</p>`}`);
   alle?.liste();
@@ -85,6 +86,7 @@ function schreibfeld(b, text = '', danach = () => {}) {
   // Geht dabei ein anderes Fenster auf (Hausaufgaben, Plan), bekommt es den Platz
   const ab = () => { const t = text; text = ''; feld().value = ''; verwirf(); merke(t); if (oben()) feld().focus(); else feld().blur(); danach(feld()); };
   el.addEventListener('input', e => { if (e.target.name === 'text') { text = e.target.value; sichere('inbox', { text }); danach(e.target); } });
+  el.addEventListener('diktat', e => { text = [text.trim(), e.detail].filter(Boolean).join(' '); feld().value = text; ab(); });
   el.addEventListener('submit', e => { e.preventDefault(); if (text.trim()) ab(); else feld().focus(); });
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.name === 'text') { e.preventDefault(); if (text.trim()) ab(); } });
   return { zu: () => { const t = text; text = ''; merke(t); } };
@@ -95,8 +97,8 @@ function eingabe(hinweis, text = '') {
   offen = blatt({
     titel: 'Raus aus dem Kopf',
     inhalt: html`${hinweis ? html`<p class="hinweis">${hinweis}</p>` : ''}
-      <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do, Termin, Plan …" enterkeyhint="done">${text}</textarea>
-      <div class="knoepfe" style="margin:0">${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich>Halten &amp; sprechen</button>` : ''}<button class="knopf blau">Merken</button></div></form>`,
+      <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do, Termin, Plan …" data-diktat enterkeyhint="done">${text}</textarea>
+      <div class="knoepfe" style="margin:0">${SPRICHKNOPF()}<button class="knopf blau">Merken</button></div></form>`,
     beimZu: () => { offen = null; s.zu(); },
   });
   s = schreibfeld(offen, text);
@@ -171,52 +173,5 @@ beiAenderung((n, quelle) => {
   meldung(`Inbox aufgeräumt: ${satz(d.eintraege)}`, { text: 'Ansehen', tu: () => aktionen.inboxListe() }, 9000);
 });
 
-// ── Halten & reinsprechen (Kachel, Mikro-Knopf oben, Knopf im Fenster) ──
-let auf = null;
-const DIKTAT = 'Tipp auf das Mikro unten auf der Tastatur und sprich einfach los.';
-
-function aufnahme() {
-  const box = Object.assign(document.createElement('div'), { className: 'aufnahme' });
-  box.innerHTML = String(html`<div class="welle">${ICON.mikro}</div><b>Ich höre zu …</b><p>Loslassen = gemerkt</p>`);
-  document.body.append(box);
-  vibriere(15);
-  const stopp = hoereZu({
-    zwischen: t => { $('p', box).textContent = t; },
-    fertig: ({ text, fehler }) => {
-      const a = auf;
-      auf = null;
-      box.remove();
-      if (a?.verworfen) return;
-      if (text) { const d = [...document.querySelectorAll('[data-diktat]')].at(-1); return d ? d.dispatchEvent(new CustomEvent('diktat', { detail: text })) : merke(text); }
-      if (fehler) { eingabe(fehler === 'not-allowed' || fehler === 'service-not-allowed' ? 'Das Mikrofon ist hier nicht freigegeben. ' + DIKTAT : 'Die Spracherkennung geht hier gerade nicht. ' + DIKTAT); return; }
-      meldung('Nichts verstanden – nochmal halten und sprechen.');
-    },
-  });
-  return { stopp: () => { $('b', box).textContent = 'Moment …'; stopp(); }, verwerfe() { this.verworfen = true; box.remove(); stopp(); } };
-}
-
-let druck = null;
-document.addEventListener('pointerdown', e => {
-  const k = e.target.closest?.('[data-sprich],#mikro');
-  if (!k || !e.isPrimary || e.button || auf) return;
-  druck = { pid: e.pointerId };
-  if (kannSprache()) druck.uhr = setTimeout(() => { schluckeKlick(); auf = aufnahme(); }, 220);
-});
-const los = (e, abbruch) => {
-  if (!druck || e.pointerId !== druck.pid) return;
-  clearTimeout(druck.uhr);
-  druck = null;
-  if (!auf) return;
-  schluckeKlick();
-  if (abbruch) auf.verwerfe(); else auf.stopp();
-};
-document.addEventListener('pointerup', e => los(e, false));
-document.addEventListener('pointercancel', e => los(e, true));
-// Über dem Knopf darf man die Seite rollen, aber nicht mehr, sobald aufgenommen wird
-document.addEventListener('touchmove', e => { if (auf && druck && e.cancelable) e.preventDefault(); }, { passive: false });
-// Kurz angetippt → schreiben
-document.addEventListener('click', e => {
-  const k = e.target.closest('[data-sprich],#mikro');
-  if (!k) return;
-  if (offen || k.closest('.blatt')) meldung('Gedrückt halten und sprechen'); else eingabe(kannSprache() ? '' : DIKTAT);
-});
+// ── Sprechen: Ablauf in mikro.js ──
+richteEin({ merke, schreibe: eingabe });

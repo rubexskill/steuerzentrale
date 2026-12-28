@@ -8,7 +8,7 @@ import { blatt } from '../blatt.js';
 
 export const dateien = ['einstellungen', 'limits', 'status', 'projekte'];
 
-export const gruss = h => (h >= 5 && h < 12 ? 'Guten Morgen' : h >= 12 && h < 18 ? 'Guten Tag' : 'Guten Abend');
+export const gruss = h => (h < 5 || h >= 23 ? 'Gute Nacht' : h < 12 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend');
 
 /** Zustand eines Limits: Prozent, Text darunter und wie blass der Ring wird (Alter des Werts). */
 export function limit(l, jetzt = new Date()) {

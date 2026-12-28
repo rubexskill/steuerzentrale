@@ -478,7 +478,13 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 .anfrage p{color:var(--grau2);font-size:14px;margin-top:2px}.anfrage button{min-height:44px;color:#5EB0FF;font-weight:500}
 
 /* Aufnahme */
-.aufnahme{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:rgba(28,28,30,.97);border:1px solid rgba(10,132,255,.4);border-radius:28px;padding:28px 32px;width:min(520px,calc(100vw - 32px));text-align:center;box-shadow:0 1.875rem 5.625rem rgba(0,0,0,.7);animation:hoch2 .3s var(--weich);pointer-events:none}
+.aufnahme{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;background:#1C1C1E;border:1px solid rgba(10,132,255,.4);border-radius:28px;padding:28px 32px;width:min(520px,calc(100vw - 32px));text-align:center;box-shadow:0 1.875rem 5.625rem rgba(0,0,0,.7);animation:hoch2 .3s var(--weich)}
+.aufnahmeschleier{position:fixed;inset:0;z-index:60;pointer-events:none;touch-action:none}.aufnahmeschleier.frei{pointer-events:auto}.aufnahmeschleier::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.35);pointer-events:none;animation:blende .2s}.aufnahmeschleier.stark::before{background:rgba(0,0,0,.6)}
+@keyframes blende{from{opacity:0}}
+.aufnahme .welle.still{animation:none;background:#3A3A3C}.aufnahme .knoepfe{margin-top:14px;justify-content:center}.aufnahme .knoepfe .knopf{flex:1}
+.mikrofuss{display:flex;justify-content:space-between;margin:8px -12px -14px}.mikrofuss button{min-height:44px;padding:0 12px;color:#5EB0FF;font-size:15px}.aufnahmeschleier:not(.frei) .mikrofuss{visibility:hidden}
+.sprechknopf{display:flex;align-items:center;justify-content:center;gap:8px;flex:none}.sprechknopf svg{width:18px;height:18px;flex:none}.sprechknopf.hoert{background:var(--rot);color:#fff;animation:pochen 1.4s ease-in-out infinite}@keyframes pochen{50%{opacity:.78}}
+.mikrozeile{margin:0}
 @keyframes hoch2{from{transform:translate(-50%,-44%) scale(.95);opacity:0}}
 .aufnahme .welle{width:76px;height:76px;border-radius:99px;background:var(--rot);display:grid;place-items:center;margin:0 auto 16px;animation:welle 1.2s infinite}
 .aufnahme .welle svg{width:32px;height:32px;color:#fff}
