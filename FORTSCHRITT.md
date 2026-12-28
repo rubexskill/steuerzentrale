@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 16, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 17, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -196,6 +196,20 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Einstellungen → „Beispiel- und Testdaten löschen“: zeigt vorher, was wegkommt. Einzelnes lässt sich abwählen.
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 
+## Version 17 (`auftraege/feedback-v15.md`, alle vier Punkte)
+- **Sprechen, Ursache:** Apple schaltet die Spracherkennung für Apps vom Home-Bildschirm ab. Das Mikro geht kurz an (oranger Punkt), dann kommt der Fehler `service-not-allowed`. Bestätigt von einem Safari-Entwickler: https://bugs.webkit.org/show_bug.cgi?id=225298. Mit deinen Einstellungen hat es nichts zu tun, die Meldung in Version 16 war falsch.
+- **Sprechen, Ersatz:** In der App öffnet jedes Mikro (oben, Inbox, Hausaufgaben, Tagesplan) sofort das Textfeld mit Tastatur und dem Hinweis „Tipp unten auf das Mikrofon der Tastatur und sprich“. Die App versucht die Erkennung dort gar nicht mehr. Meldet ein anderes Gerät denselben Fehler, wechselt sie auch dort und merkt es sich.
+- **Fehlerprotokoll:** Einstellungen ganz unten, wenn etwas schiefging (`js/protokoll.js`). Nur auf dem Gerät, nur technische Angaben.
+- **„Plan ändern“** ist immer gleich hoch und springt nicht mehr.
+- **Schwarzer Balken nach der Safari-Ansicht:** `js/hoehe.js` misst bei jeder Rückkehr neu und stößt iOS an, die App wieder ganz groß zu machen, notfalls dreimal. Nur nachgestellt, muss auf dem echten iPhone bestätigt werden.
+- **Gym-Kachel:** öffnet nur noch das Fenster im Dashboard, kein Link in den Browser. iOS bietet keinen Weg von einer Home-Bildschirm-App in eine andere. Auch zu Kurzbefehlen habe ich keinen Beleg gefunden, dass es darüber geht.
+- **Verschlafen / Rest schieben:** Griff an der roten Jetzt-Linie (iPhone) oder Knopf im Tagesplan (iPad). Linie ziehen, alles rutscht mit. Rechnung in `js/planer.js` (`schiebePlan`), Fenster in `js/schieben.js`. Regeln:
+  - Schule, Termine, Hockey, Spiele, Klausuren, Blöcke mit `fest`, Essen und Schlaf bleiben.
+  - Passt nicht alles, bleibt das Wichtigste: Klausur bald, Hausaufgabe fällig, Gym und Ausdauer, Lernen ohne Eile, Gewohnheiten, Übriges, Projekte, Freizeit.
+  - Der Rest kommt morgen in freie Zeit, mit „von gestern“. Ist morgen voll, einen Tag später. Steht dasselbe morgen sowieso im Plan (z. B. jeden Tag Klavier), kommt es nicht doppelt.
+  - Vor der Klausur oder der Abgabe muss ein Lernblock liegen, nie danach.
+- **Tests:** `tests/schieben.test.mjs` (auch 600 zufällige Tage), dazu die Bedienung auf zwei iPhone-Größen und dem iPad.
+
 ## Version 16 (`auftraege/politur-2.md`, nur die bekannten Fehler)
 - **Mikrofon:** Ablauf neu in `js/mikro.js`. iOS startet die Spracherkennung laut Entwicklerberichten nur aus einem Tippen, das Aufsetzen des Fingers zählt nicht. Beim Halten kam deshalb wahrscheinlich „nicht freigegeben“, auch wenn nichts abgelehnt war. Jetzt: antippen und sprechen, halten geht weiter, notfalls ab dem Loslassen.
 - **Nach einer Ablehnung** fragt die App beim nächsten Tippen neu (`getUserMedia`). iOS merkt sich ein Nein zur Spracherkennung wohl bis zum Neustart der App, dafür gibt es „App neu starten“. Ist es ganz gesperrt, zeigt „So geht es“ die Schritte.
@@ -230,18 +244,20 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
 **Nicht prüfbar von hier:** ein echtes iPhone. Dass iOS die App wirklich wachsen lässt, ist nach Messungen anderer mit demselben Fehler gebaut, nicht selbst auf dem Gerät gemessen.
 
 ## Als Erstes testen (auf dem echten iPad und iPhone)
-App einmal ganz schließen und neu öffnen. Unten muss „Version 16“ stehen.
+App einmal ganz schließen und neu öffnen. Unten muss „Version 17“ stehen.
+
+**Neu in Version 17**
+1. **Sprechen:** Mikro oben rechts tippen. Kommt sofort die Tastatur? Unten auf das Mikrofon der Tastatur tippen, sprechen, „Merken“. Dasselbe im Tagesplan über das kleine Mikro.
+2. **Verschlafen:** Plan öffnen, am roten Griff „Verschlafen“ oder „Rest schieben“ tippen. Linie nach unten ziehen: Rutscht alles mit? Einen ausgegrauten Block antippen: Kommt er zurück auf heute? „Übernehmen“, dann unten „Rückgängig“.
+3. **Schwarzer Balken:** Im Dashboard einen Link antippen, der Safari öffnet (z. B. Projekte), wieder schließen. Sitzt die Leiste nach ein bis zwei Sekunden ganz unten? Wenn nicht: Einstellungen ganz unten, die Zeile „Bildschirm … Fenster …“ abfotografieren.
+4. **Gym-Kachel** antippen: Kommt das Fenster im Dashboard, ohne Browser?
 
 **Neu in Version 16**
-1. **Mikro antippen** (oben rechts oder Inbox), sprechen, noch einmal tippen. Kommt der Text an? Nach 4 Sekunden Stille ist es auch von selbst fertig.
-2. **Mikro halten:** Steht da „Loslassen, dann sprechen“? Dann lässt iOS das Halten allein nicht zu, nach dem Loslassen hört die App zu.
-3. **Ablehnen testen:** Wenn iOS fragt, „Nicht erlauben“ tippen. Kommt eine klare Karte? „Nochmal fragen“ tippen: Fragt iOS wieder? Wenn nicht, „So geht es“ der Reihe nach probieren und sagen, welcher Schritt geholfen hat.
-4. **Tagesplan → Mikro:** Geht nur ein Fenster auf, ohne Tastatur, und hört es sofort zu?
-5. Nach 23 Uhr: Steht oben „Gute Nacht“?
+1. Nach 23 Uhr: Steht oben „Gute Nacht“? (Die Mikro-Punkte sind durch Version 17 erledigt.)
 
 **Neu in Version 15**
 1. **Alle ansehen:** in der Inbox „Alle … ansehen“ tippen. Kommt ein großes Fenster ohne Tastatur? Am Griff nach unten ziehen (halb), wieder hoch (groß), ganz nach unten (zu). Genauso bei To-dos, Projekten und Schule.
-2. **Gym-Kachel:** Rechts oben steht „Plan fehlt“, bis in der Gym-App ein eigener Plan liegt. Danach zeigt sie das nächste Training mit Uhrzeit. Tippen öffnet die Gym-App. Bleibt sie im Vollbild? Wenn oben eine Safari-Leiste kommt: App vom Home-Bildschirm löschen und neu hinzufügen (vorher muss unten „Abgeglichen“ stehen, den Schlüssel brauchst du danach neu).
+2. **Gym-Kachel:** Rechts oben steht „Plan fehlt“, bis in der Gym-App ein eigener Plan liegt. Danach zeigt sie das nächste Training mit Uhrzeit.
 3. **Mikro:** „Heute nicht ins Gym“ sagen, übernehmen, abgleichen. Steht der Tag in der Gym-App auf frei?
 4. **Einstellungen → Weg zum Gym:** Minuten eintragen. 15 ist nur geschätzt.
 5. **Inbox aufräumen:** läuft erst, wenn der Auftrag „Dashboard-Helfer“ eingerichtet ist (Anleitung: `auftraege/dashboard-helfer/PROMPT.md` in der Zentrale).
