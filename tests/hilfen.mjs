@@ -14,12 +14,17 @@ export const WURZEL = path.resolve(import.meta.dirname, '..');
 const ART = { mjs: 'text/javascript', wasm: 'application/wasm', html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
 
 /** ersatz(pfad, text) kann Dateien verändern, z. B. um eine neue Version vorzutäuschen */
-export function server(ersatz) {
+/** netz(pfad, antwort, inhalt) = true: hat selbst geantwortet, z. B. langsam oder mit Abriss */
+export function server(ersatz, dazu = {}, netz) {
   return new Promise(ok => {
     const s = http.createServer((q, a) => {
+      const neu = dazu[new URL(q.url, 'http://x').pathname.slice(1)];
+      if (neu != null) return a.writeHead(200, { 'Content-Type': 'text/javascript;charset=utf-8' }).end(neu);
       const p = path.join(WURZEL, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
       if (!p.startsWith(WURZEL) || !fs.existsSync(p)) return a.writeHead(404).end();
-      a.writeHead(200, { 'Content-Type': (ART[path.extname(p).slice(1)] ?? 'text/plain') + ';charset=utf-8' }).end(ersatz?.(path.relative(WURZEL, p), p) ?? fs.readFileSync(p));
+      const r = path.relative(WURZEL, p), kopf = { 'Content-Type': (ART[path.extname(p).slice(1)] ?? 'text/plain') + ';charset=utf-8' }, inhalt = ersatz?.(r, p) ?? fs.readFileSync(p);
+      if (netz?.(r, a, inhalt, kopf)) return;
+      a.writeHead(200, kopf).end(inhalt);
     }).listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}/`, zu: () => s.close() }));
   });
 }
@@ -74,6 +79,18 @@ export function falschesWetter({ tag, temp = 6, gefuehlt = 3, regenAb = null, co
   return { hourly: { time, temperature_2m: t, apparent_temperature: g, precipitation_probability: p, precipitation: mm, weather_code: c, wind_speed_10m: w } };
 }
 
+/** Bildschirmtastatur wie auf iOS nachgestellt, läuft in der Seite */
+export const BILDSCHIRMTASTATUR = ({ quer, hoch, verzug = 130 }) => {
+  let zu = 0, uhr;
+  const v = new EventTarget(), breite = () => document.documentElement.clientWidth, ganz = () => innerHeight;
+  Object.defineProperties(v, { height: { get: () => ganz() - zu }, width: { get: breite }, offsetTop: { get: () => 0 }, offsetLeft: { get: () => 0 }, scale: { get: () => 1 } });
+  Object.defineProperty(window, 'visualViewport', { value: v });
+  window.tastatur = { an: true, hoehe: () => zu, setze(h) { if (h !== zu) { zu = h; v.dispatchEvent(new Event('resize')); } } };
+  const feld = () => document.activeElement?.matches('textarea,input:not([type=checkbox],[type=file],[type=date],[type=time])');
+  const los = () => { clearTimeout(uhr); uhr = setTimeout(() => window.tastatur.setze(feld() && window.tastatur.an ? (breite() > ganz() ? quer : hoch) : 0), verzug); };
+  addEventListener('focusin', los); addEventListener('focusout', los); addEventListener('resize', los);
+};
+
 /**
  * Seite mit fester Uhrzeit und vorbereiteten Daten.
  * daten = { plan: {...}, … }, wetter = Antwort von Open-Meteo, messung = { radar, station } von Bright Sky, github = FalschesGitHub
@@ -99,16 +116,7 @@ export async function seite(browser, url, { groesse = [1366, 1024], dichte = 1, 
     if (token) localStorage.setItem('sz.geraet.token', JSON.stringify(token));
   }, { daten, token });
   // Bildschirmtastatur wie auf iOS: Sie kommt erst nach dem Antippen und meldet sich nur über visualViewport
-  if (tastatur) await s.addInitScript(({ quer, hoch, verzug = 130 }) => {
-    let zu = 0, uhr;
-    const v = new EventTarget(), breite = () => document.documentElement.clientWidth, ganz = () => innerHeight;
-    Object.defineProperties(v, { height: { get: () => ganz() - zu }, width: { get: breite }, offsetTop: { get: () => 0 }, offsetLeft: { get: () => 0 }, scale: { get: () => 1 } });
-    Object.defineProperty(window, 'visualViewport', { value: v });
-    window.tastatur = { an: true, hoehe: () => zu, setze(h) { if (h !== zu) { zu = h; v.dispatchEvent(new Event('resize')); } } };
-    const feld = () => document.activeElement?.matches('textarea,input:not([type=checkbox],[type=file],[type=date],[type=time])');
-    const los = () => { clearTimeout(uhr); uhr = setTimeout(() => window.tastatur.setze(feld() && window.tastatur.an ? (breite() > ganz() ? quer : hoch) : 0), verzug); };
-    addEventListener('focusin', los); addEventListener('focusout', los); addEventListener('resize', los);
-  }, tastatur);
+  if (tastatur) await s.addInitScript(BILDSCHIRMTASTATUR, tastatur);
   if (vorher) await vorher(s);
   // Notch und Home-Balken wie in der App vom Home-Bildschirm
   if (rand) await (await k.newCDPSession(s)).send('Emulation.setSafeAreaInsetsOverride', { insets: rand });

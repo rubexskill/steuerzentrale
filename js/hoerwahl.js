@@ -19,9 +19,11 @@ async function vonSelbst() {
     meldung(`Einmalig lädt jetzt die Spracherkennung (${MB} MB). Danach sprichst du ohne Tastatur.`, { text: 'Später', tu: () => { geraet.setze('hoerenSpaeter', tag()); halteAn(); } }, 9000);
   }
   if (await lade()) meldung('Sprechen ist bereit. Tipp aufs Mikro und sprich.', null, 6000);
-  else if (stand().fehler) notiere(`Spracherkennung laden: ${stand().fehler}`);
+  
 }
 export function richteEin() {
+  let zuletzt = '';
+  beiStand(s => { if (s.fehler && s.technik !== zuletzt) { zuletzt = s.technik; notiere(`Spracherkennung laden: ${s.fehler} (${s.technik})`); } });
   setTimeout(vonSelbst, 6000);
   addEventListener('online', () => setTimeout(vonSelbst, 3000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(vonSelbst, 4000); });
@@ -36,10 +38,10 @@ export function hoerZeilen() {
       <button class="gzl" data-hoer="weg"><span class="links" style="color:#FF6961">Spracherkennung löschen<small>Macht ${MB} MB frei, danach diktierst du mit der Tastatur</small></span></button>`
     : s.art === 'laedt' ? html`<button class="gzl" data-hoer="halt"><span class="links">Lädt: ${Math.round(s.anteil * 100)} % von ${MB} MB<small>Einmalig. Tippen hält an.</small><i class="hoerbalken"><i style="width:${Math.round(s.anteil * 100)}%"></i></i></span></button>`
     : s.art === 'schwach' ? html`<button class="gzl" data-hoer="nochmal"><span class="links">Zu wenig Speicher auf diesem Gerät<small>Du diktierst mit der Tastatur. Tippen versucht es noch einmal.</small></span></button>`
-    : html`<button class="gzl" data-hoer="lade"><span class="links" style="color:#5EB0FF">Spracherkennung laden (${MB} MB)<small>${s.fehler ? `${s.fehler}. Tippen macht weiter${s.anteil ? ` bei ${Math.round(s.anteil * 100)} %` : ''}.` : 'Einmalig, am besten im WLAN. Danach ohne Tastatur und ohne Internet.'}</small></span></button>`}</div>`;
+    : html`<button class="gzl" data-hoer="lade"><span class="links" style="color:#5EB0FF">Spracherkennung laden (${MB} MB)<small>${s.fehler ? `${s.fehler}. Tippen macht${s.anteil ? ` bei ${Math.round(s.anteil * 100)} %` : ''} weiter.` : 'Einmalig, am besten im WLAN. Danach ohne Tastatur und ohne Internet.'}</small></span></button>`}</div>`;
 }
 export function hoerTat(d) {
-  if (d === 'lade') { geraet.setze('hoerenAus', null); lade(); }
+  if (d === 'lade') { geraet.setze('hoerenAus', null); geraet.setze('hoerenSpaeter', null); lade(); }
   if (d === 'halt') { geraet.setze('hoerenSpaeter', tag()); halteAn(); }
   if (d === 'nochmal') { nochmal(); lade(); }
   if (d === 'weg') { geraet.setze('hoerenAus', true); loesche(); meldung('Spracherkennung gelöscht'); }

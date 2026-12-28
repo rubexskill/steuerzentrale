@@ -9,17 +9,17 @@ const lies = (k, sonst = null) => { try { return JSON.parse(localStorage.getItem
 const merke = (k, v) => { try { v == null ? localStorage.removeItem(LS + k) : localStorage.setItem(LS + k, JSON.stringify(v)); } catch { /* voll */ } };
 const melder = new Set();
 export const beiStand = f => { melder.add(f); return () => melder.delete(f); };
-let laedt = null, anteil = 0, fehler = '';
+let laedt = null, anteil = 0, fehler = '', technik = '';
 const melde = () => melder.forEach(f => f(stand()));
 
 /** Kann dieses Gerät das überhaupt? */
 export const geht = () => typeof WebAssembly === 'object' && typeof AudioWorkletNode === 'function' && typeof indexedDB === 'object' && !!navigator.mediaDevices?.getUserMedia && !!globalThis.crypto?.subtle;
 /** Ist die App beim Rechnen zweimal abgestürzt, hat das Gerät zu wenig Speicher. Nach einem System-Update zählt es neu. */
 const schwach = () => { const a = lies('absturz'); return !!a && a.n >= 2 && a.geraet === navigator.userAgent; };
-/** { art: 'nie' | 'schwach' | 'da' | 'laedt' | 'fehlt', anteil, fehler } */
+/** { art: 'nie' | 'schwach' | 'da' | 'laedt' | 'fehlt', anteil, fehler (für Menschen), technik (fürs Protokoll) } */
 export function stand() {
   const art = !geht() ? 'nie' : schwach() ? 'schwach' : lies('da') === modell.STAND ? 'da' : laedt ? 'laedt' : 'fehlt';
-  return { art, anteil: art === 'da' ? 1 : anteil, fehler };
+  return { art, anteil: art === 'da' ? 1 : anteil, fehler, technik };
 }
 export const bereit = () => stand().art === 'da';
 /** Letzte Messungen: [{ sekunden, ms }], neueste zuerst. start = ms bis das Modell geladen war */
@@ -29,15 +29,22 @@ export const messungen = () => lies('zeiten', { start: null, liste: [] });
 export function lade() {
   if (!['fehlt'].includes(stand().art)) return laedt?.fertig ?? Promise.resolve(bereit());
   const c = new AbortController();
-  fehler = '';
+  fehler = technik = '';
+  const weiter = a => { anteil = a; melde(); };
   const tu = async () => {
-    try { navigator.storage?.persist?.(); } catch { /* egal */ }
-    await modell.lade({ signal: c.signal, fortschritt: a => { anteil = a; melde(); } });
+    // Bitte an iOS, das Modell nicht von selbst wegzuräumen. Darf nie das Laden aufhalten.
+    try { navigator.storage?.persist?.().catch(() => {}); } catch { /* egal */ }
+    await modell.lade({ signal: c.signal, fortschritt: weiter });
     merke('da', modell.STAND);
   };
   laedt = { c };
-  // Nur ein Fenster lädt zur selben Zeit
-  laedt.fertig = (navigator.locks ? navigator.locks.request('hoeren-laden', tu) : tu()).then(() => true, e => { fehler = c.signal.aborted ? '' : /quota|voll|full/i.test(`${e?.name} ${e?.message}`) ? 'Kein Platz auf dem Gerät' : 'Kein Internet'; return false; }).finally(() => { laedt = null; melde(); });
+  // Nur ein Fenster lädt zur selben Zeit. Lädt schon eines, zeigt dieses hier dessen Fortschritt.
+  const wartend = setInterval(() => { if (warten) modell.anteilDa().then(a => { if (warten && a > anteil) weiter(a); }, () => {}); }, 1500);
+  let warten = true;
+  const los = () => { warten = false; return tu(); };
+  laedt.fertig = (navigator.locks ? navigator.locks.request('hoeren-laden', { signal: c.signal }, los) : los())
+    .then(() => true, e => { fehler = c.signal.aborted ? '' : e instanceof modell.Ladefehler ? e.message : 'Laden hat nicht geklappt'; technik = c.signal.aborted ? '' : `${e?.art ?? e?.name}: ${e?.technik || e?.message}`; return false; })
+    .finally(() => { clearInterval(wartend); laedt = null; melde(); });
   melde();
   return laedt.fertig;
 }

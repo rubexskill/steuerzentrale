@@ -1,5 +1,5 @@
 // Service Worker: App startet offline. Version immer zusammen mit js/version.js hochzählen.
-const VERSION = 18;
+const VERSION = 19;
 const CACHE = `steuerzentrale-v${VERSION}`;
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'fonts/inter.woff2',
@@ -22,7 +22,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   // Nur die eigenen Dateien. GitHub und Wetter gehen immer direkt ins Netz und werden hier nie gespeichert.
-  if (e.request.method !== 'GET' || u.origin !== location.origin || /\/kurzbefehl\.html$|\.wasm$/.test(u.pathname)) return;
+  if (e.request.method !== 'GET' || u.origin !== location.origin || /\/kurzbefehl\.html$|\.wasm$|\/hoeren\/modell\//.test(u.pathname)) return;
   const schluessel = e.request.mode === 'navigate' ? './' : e.request;
   e.respondWith((async () => {
     const c = await caches.open(CACHE), da = await c.match(schluessel, { ignoreSearch: true });
