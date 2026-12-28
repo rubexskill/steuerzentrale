@@ -10,9 +10,10 @@ Web-App ohne Build-Schritt: reines HTML, CSS und JavaScript. Startet offline und
 
 ## Testen
 ```
-node --test tests/{einheit,lernen,planbefehl,planer,ablaeufe,schieben,gym,gesundheit,hoeren}.test.mjs   # Logik
+node --test tests/{einheit,lernen,planbefehl,planer,ablaeufe,schieben,gym,gesundheit,hoeren,routinen}.test.mjs   # Logik
 node tests/browser.test.mjs             # Bedienung und Aussehen (braucht Playwright)
 node tests/browser.test.mjs '' 1/3      # nur ein Drittel (2/3 und 3/3 daneben starten = schneller)
+node tests/webkit.test.mjs "" 1/4       # dasselbe in WebKit, dem Kern von Safari (apt install webkit2gtk-driver xvfb gstreamer1.0-plugins-good)
 node tests/screenshots.mjs              # Bilder in screenshots/ neu machen
 ```
 
@@ -28,6 +29,9 @@ node tests/screenshots.mjs              # Bilder in screenshots/ neu machen
 | `js/lernen.js`, `js/klausur.js` | Lernstand rechnen, Klausur-Ansicht und Lernblöcke |
 | `js/lernplantext.js`, `js/verteilen.js`, `js/pool.js` | Lern-Pool: Text lesen, auf freie Zeit verteilen, Oberfläche |
 | `js/vorlage.js` | Tagesvorlagen hinter dem Plan |
+| `js/info.js` | Info-Fenster beim Antippen: Blöcke, feste Zeiten, Termine, Freizeit |
+| `js/routinen.js` | Schritte mit genauen Uhrzeiten und Haken (rechnet nur) |
+| `js/uebungsnamen.js` | Namen der Übungen aus der Gym-App |
 | `js/planbefehl.js`, `js/planer.js`, `js/planwunsch.js` | Plan per Sprache: Satz verstehen, Tag rechnen, Vorschau |
 | `js/ablaeufe.js`, `js/ablauffenster.js` | Abläufe („vor jedem Spiel …“): rechnen und verstehen, ansehen und ändern |
 | `hoeren/` | Spracherkennung auf dem Gerät, auch für andere Apps ([Anleitung](hoeren/README.md)) |

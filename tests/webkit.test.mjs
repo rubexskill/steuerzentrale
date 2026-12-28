@@ -125,8 +125,8 @@ test('Antippen: Freie Zeit → Block anlegen, Bearbeiten, Verschieben, Löschen 
   await s.tippe('.blatt [data-form]'); await s.ruhe(500); assert.equal((await oben(s)).titel, 'Block'); await weg(s);
   await auf('[data-block=b2]'); await s.tippe('.blatt [data-schritt="1"]'); assert.deepEqual((await plan()).bloecke.find(x => x.id === 'b2').schritte.map(x => !!x.erledigt), [false, true]); await weg(s);
   await auf('[data-block=b4]'); await s.tippe('.blatt [data-schieb]'); await bis(s, () => !document.querySelector('.schleier'), 'zu'); assert.equal(await s.js(() => document.querySelector('.gewaehlt')?.dataset.block), 'b4');
-  await auf('[data-flaeche][aria-label^="Morgenroutine"]'); await s.ruhe(200); assert.match((await oben(s)).text, /6:30 Zähne putzen.*6:33 Gesicht waschen.*6:35 Anziehen/); assert.equal(await s.js(() => document.querySelector('.gewaehlt')), null);
-  await s.tippe('.blatt [data-schritt="0"]'); assert.deepEqual(Object.keys((await plan()).tage.find(t => t.id === HEUTE).haken.morgenroutine), ['zähne putzen']); await weg(s);
+  await auf('[data-flaeche][aria-label^="Morgenroutine"]'); await s.ruhe(200); assert.match((await oben(s)).text, /6:30 Handgriff Eins.*6:33 Handgriff Zwei.*6:35 Handgriff Drei/); assert.equal(await s.js(() => document.querySelector('.gewaehlt')), null);
+  await s.tippe('.blatt [data-schritt="0"]'); assert.deepEqual(Object.keys((await plan()).tage.find(t => t.id === HEUTE).haken.morgenroutine), ['handgriff eins']); await weg(s);
   await auf('[data-flaeche][aria-label^="Puffer"]'); await s.tippe('.blatt [data-weg]'); await bis(s, () => !document.querySelector('.pspur').querySelector('[aria-label^="Puffer"]') && !document.querySelector('.schleier'), 'Puffer heute weg'); assert.ok(await s.js(() => !!document.querySelectorAll('.pspur')[1].querySelector('[aria-label^="Puffer"]')), 'morgen bleibt er');
   await s.tippe('#meldung button'); await bis(s, () => !!document.querySelector('.pspur').querySelector('[aria-label^="Puffer"]'), 'Rückgängig'); assert.ok((await plan()).tage[0].haken.morgenroutine, 'Haken bleiben beim Rückgängig');
   await auf('[data-flaeche][aria-label^="Schlafen"]'); await s.tippe('.blatt [data-form]'); await s.ruhe(500); await s.js(() => { const f = document.querySelectorAll('.blatt form'); const x = f[f.length - 1]; x.elements.start.value = '22:30'; }); await s.tippe('.blatt [data-fertig]'); await bis(s, () => !!document.querySelector('.pspur [aria-label^="Schlafen, 22:30"]'), 'neue Zeit nur an diesem Tag');
@@ -160,12 +160,12 @@ for (const [name, groesse] of [['iPad quer', QUER], ['iPad hochkant', HOCH], ['i
   assert.deepEqual(fehlt, []); return s;
 });
 
-const FRUEH = ZEIT.replace(/T\d\d:\d\d/, 'T06:34');
+const FRUEH = ZEIT.replace(/T\d\d:\d\d/, 'T06:33');
 for (const [name, groesse] of [['iPad quer', QUER], ['iPad hochkant', HOCH], ['iPhone', HANDY]]) test(`Nächster Schritt (${name}): minutengenau, früher abhaken zieht nach vorne, Antippen zeigt alles`, async () => {
   const s = await seite({ groesse, daten: routinen(), zeit: FRUEH }), t = () => s.js(() => document.querySelector('#schritt').innerText.replace(/\s+/g, ' '));
-  assert.match(await t(), /Morgenroutine.*Gesicht waschen.*danach 6:35 Anziehen · Schritt 2 von 3.*noch 1 Min/i);
-  await s.tippe('#schritt [data-akt=schrittFertig]'); await bis(s, () => /Anziehen/.test(document.querySelector('#schritt h2').innerText), 'nächster Schritt'); assert.match(await t(), /Schritt 3 von 3.*noch 4 Min/i);
-  await s.tippe('#schritt h2'); assert.match((await oben(s)).text, /6:30–7:15.*6:30 Zähne putzen.*6:34 Anziehen/); await weg(s);
+  assert.match(await t(), /Morgenroutine.*Handgriff Zwei.*danach 6:35 Handgriff Drei · Schritt 2 von 3.*noch [12] Min/i);
+  await s.tippe('#schritt [data-akt=schrittFertig]'); await bis(s, () => /Handgriff Drei/.test(document.querySelector('#schritt h2').innerText), 'nächster Schritt'); assert.match(await t(), /Schritt 3 von 3.*noch [34] Min/i);
+  await s.tippe('#schritt h2'); assert.match((await oben(s)).text, /6:30–7:15.*6:30 Handgriff Eins.*6:3[34] Handgriff Drei/); await weg(s);
   await s.tippe('#meldung button').catch(() => {}); return s;
 });
 test('Inbox „Alle ansehen“: Die Labels unter den Einträgen leuchten wie die oben', async () => {

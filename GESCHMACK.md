@@ -19,6 +19,8 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 - iPad hoch: 2 Spalten. iPhone 15 Pro (393 × 852) hat eine eigene Ansicht: fester Kopf, feste Leiste unten, senkrechter Tagesplan. Nichts abgeschnitten.
 - **Kein Gummiband:** Die Seite selbst rollt nie, beim Wischen bewegt sich nur, was rollen soll (`js/rand.js` und die Regeln oben in `css/app.css`). Neue Rollbereiche dort eintragen.
 - **Eingabefeld nie verdeckt:** Das aktive Feld ist immer ganz über der Tastatur zu sehen, in jedem Fenster, in jeder Kachel, nach dem Drehen und mit angesteckter oder schwebender Tastatur. Geregelt in `js/tastatur.js` und `js/blatt.js`, neue Fenster nur über `blatt()` bauen. Gilt genauso für die Schul-App.
+- **Tastatur nur auf Antippen:** Kein Fenster holt sie von selbst, auch nicht nach dem Mikro. Nie `focus()` auf ein Textfeld beim Öffnen.
+- **Alles ist antippbar:** Jeder Eintrag und jede Anzeige öffnet das passende Fenster, nie das falsche und nie nichts. Kacheln und Zeilen haben dafür `data-sonst` (`js/akt.js`).
 - **Fenster wie in iOS:** genau eine Bewegung, nur `transform`. Kein Höhenwechsel, kein Neuaufbau, kein Weichzeichnen, keine zweite CSS-Animation während der Fahrt. Die Seite dahinter steht still. Test: „Fenster fahren ruhig“.
 - **Ränder:** Höhe und sichere Bereiche nur über `--hoehe`, `--oben` und `--unten` (`js/hoehe.js`), nie direkt `100vh` oder `env(…)`. Einzige Ausnahme ist `--schirm` in `css/app.css`: In der App vom Home-Bildschirm muss `html` `100vh` hoch sein, sonst bleibt auf dem iPhone unten ein leerer Streifen.
 - **Namen bleiben zu sehen:** Rollt der Tagesplan, wandert der Name eines langen Blocks mit. Nie eine große Farbfläche ohne Namen.
@@ -37,6 +39,7 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 - Immer zuerst `git pull`. Nie zwei Agenten gleichzeitig am selben Repo.
 - Kleinkram selbst entscheiden. Große Änderungen und alles, was Geld kostet, als Frage in `FORTSCHRITT.md`.
 - Selbst gründlich testen, Ursache messen statt raten. Ehrlich sagen, was nur im Emulator getestet ist.
+- Jeden Tipp auch in **WebKit** testen (`tests/webkit.test.mjs`), quer, hoch und schmal. Chromium allein übersieht Fehler, die Ruben auf dem iPad hat.
 - Bei jeder Änderung die Version in `js/version.js` **und** `sw.js` hochzählen, sonst kommt sie nicht auf dem iPad an.
 - Pakete nur, wenn seriös und nötig. Alles in `FORTSCHRITT.md` protokollieren.
 - Mit Ruben: Deutsch, kurz, direkt. Anleitungen Schritt für Schritt.

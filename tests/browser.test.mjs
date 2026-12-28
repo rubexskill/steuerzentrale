@@ -1057,10 +1057,10 @@ for (const [name, groesse, rand] of [['iPad quer 13', [1366, 1024], IPAD26], ['i
 }
 test('Tagesplan: kurze Blöcke am Tagesende zeigen den ganzen Namen und bleiben im Plan', async () => {
   const d = daten(); d.termine.termine = [];
-  d.plan.bloecke = [['18:30', '21:15', 'Film mit Abendessen'], ['21:45', '22:15', 'Beispiel aufräumen'], ['22:15', '22:30', 'Zähne putzen'], ['22:30', '22:45', 'Licht aus, schlafen']].map(([start, ende, titel], i) => ({ id: 'n' + i, datum: HEUTE, start, ende, titel, farbe: 'blau' }));
+  d.plan.bloecke = [['18:30', '21:15', 'Film mit Abendessen'], ['21:45', '22:15', 'Beispiel aufräumen'], ['22:15', '22:30', 'Handgriff Eins'], ['22:30', '22:45', 'Licht aus, schlafen']].map(([start, ende, titel], i) => ({ id: 'n' + i, datum: HEUTE, start, ende, titel, farbe: 'blau' }));
   const p = await oeffne({ groesse: [1366, 1024], rand: IPAD, touch: true, daten: d });
   const l = await p.evaluate(() => { const s = document.querySelector('.pspur').getBoundingClientRect(); return [...document.querySelectorAll('.pspur .block .schild')].slice(0, 3).map(e => [e.innerText.replace(/\s+/g, ' ').trim(), e.getBoundingClientRect().right <= s.right + 1.5]); });
-  assert.deepEqual(l, [['Beispiel aufräumen 21:45', true], ['Zähne putzen 22:15', true], ['Licht aus, schlafen 22:30', true]]);
+  assert.deepEqual(l, [['Beispiel aufräumen 21:45', true], ['Handgriff Eins 22:15', true], ['Licht aus, schlafen 22:30', true]]);
   return p;
 });
 test('Volle Liste: mit dem Finger rollen, Stelle bleibt beim Neuzeichnen, Wischen löscht weiter', async () => {
@@ -1314,7 +1314,7 @@ test('Tagesvorlage und Lernplan von Claude überstehen den Abgleich unverändert
   const da = JSON.parse(g.dateien['dashboard-daten/einstellungen.json']); assert.equal(da.profil.name, 'Neu'); assert.deepEqual(da.vorlagen, rein.vorlagen);
   return p;
 });
-test('Tagesvorlage: schwach im Hintergrund, stört Antippen nicht, richtiger Tag', async () => {
+test('Tagesvorlage: schwach im Hintergrund, Antippen zeigt sie, richtiger Tag', async () => {
   for (const [groesse, rand, touch] of [[[1366, 1024], IPAD, true], [[393, 852], IPHONE, true]]) {
     const p = await oeffne({ groesse, rand, touch }), v = p.locator(`.pspur[data-tag="${HEUTE}"] .vorlage`);
     const namen = l => l.evaluateAll(e => e.filter(x => !x.matches('.vtermin')).map(x => x.querySelector('b').firstChild.data.trim() + (x.querySelector('br') ? ' ' + x.querySelector('br').nextSibling.data.trim() : '')));
@@ -1323,7 +1323,7 @@ test('Tagesvorlage: schwach im Hintergrund, stört Antippen nicht, richtiger Tag
     if (groesse[0] > 700) assert.deepEqual(await namen(p.locator(`.pspur[data-tag="${MORGEN}"] .vorlage`)), ['Beispiel Schule', 'Beispiel Essen'], 'Training nur mittwochs');
     await v.nth(1).scrollIntoViewIfNeeded(); await p.clock.runFor(100);
     const r = await v.nth(1).boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height * .7); await p.clock.runFor(400);
-    assert.match(await p.locator('[name=start]').inputValue(), /^16:00$/, 'freie Stelle legt weiter einen Block an');
+    assert.equal(await p.locator('.blatt h2').textContent(), 'Beispiel Essen'); assert.match(await p.locator('.blatt').innerText(), /Tagesvorlage/); assert.equal(await p.locator('[name=start]').count(), 0, 'kein neuer Block');
     await p.context().close();
   }
   const d = daten(); d.einstellungen.ferien = [{ id: 'f', von: HEUTE, bis: HEUTE, name: 'Ferien' }];

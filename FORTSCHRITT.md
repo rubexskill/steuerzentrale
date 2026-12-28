@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 18, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 19, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -196,6 +196,58 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Einstellungen → „Beispiel- und Testdaten löschen“: zeigt vorher, was wegkommt. Einzelnes lässt sich abwählen.
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 
+## Version 19 (`auftraege/feedback-v18.md`)
+**1. Sprache laden (hing bei 10 %)**
+- **Ursache, nachgestellt:** Das Modell kam in Teilstücken von Hugging Face. Die Adresse leitet weiter, und dabei verliert WebKit (Safari, iPad, iPhone) die Angabe, welches Stück gemeint ist. Der Rest galt als „kein Internet“. In Chrome passiert das nicht, deshalb fiel es im Test nicht auf.
+- **Jetzt:** Das Modell liegt in 32 Stücken bei der App selbst. Jedes Stück wird geprüft und gespeichert. Bricht es ab, macht es dort weiter, auch nach einem Neustart.
+- Fehler nennen den echten Grund (kein Internet, Server, kein Platz) und was du tun kannst.
+
+**2. Alles antippbar**
+- Jeder Eintrag im Tagesplan und im Kalender öffnet sein eigenes Fenster: Zeit, Schritte, Weg, Herkunft, „Bearbeiten“. Das gilt für eigene Blöcke, Lernblöcke, Vorlage, Schule, Training, Hockey, Weg, Puffer, Termine und Freizeit.
+- „Neuer Block“ kommt nur noch bei einer leeren Stelle oder über „Block anlegen“ in der Freizeit.
+- „Fällt heute weg“ und neue Zeiten gelten nur für diesen Tag. Rückgängig geht immer.
+- Verschieben: halten und ziehen. Oder antippen → „Verschieben“.
+- Auch Überschriften, Uhrzeiten und freie Flächen der Kacheln öffnen das passende Fenster.
+
+**3. Tastatur:** Sie geht nur noch auf, wenn du ein Feld antippst. Das gilt auch nach dem Mikro.
+
+**4. Routinen mit Schritten**
+- Morgen- und Abendroutine sind eigene Blöcke (heute, morgen, Kalender). Antippen zeigt jeden Schritt mit genauer Uhrzeit, abhaken geht dort.
+- „Nächster Schritt“ zeigt groß den aktuellen Schritt mit „noch X Min“ und darunter den nächsten mit Uhrzeit. Er springt nach der Uhr weiter. Früher abgehakt: Der Rest rückt nach vorne.
+- Sind die Schritte kürzer als der Block, steht danach der Block mit seiner Restzeit da.
+- Der Plan beginnt früher, wenn vor 8 Uhr etwas liegt. Vorher war die Morgenroutine gar nicht zu sehen.
+- **Raster beim Ziehen bleibt 15 Minuten.** 5 Minuten wären auf dem iPad nur etwa 5 Pixel, das trifft kein Finger. Genaue Zeiten gehen über „Bearbeiten“.
+
+**5. Inbox „Alle ansehen“:** Die Labels unter den Einträgen leuchten in Farbe wie die oben.
+
+### Selbst gefunden und behoben
+1. Beim Antippen von „Notiz“ in einem Termin (und ähnlichen Feldern weit unten) lag das Feld unter der Tastatur. Nur in WebKit, deshalb nie aufgefallen.
+2. Meldungen wie „Sprechen ist bereit“ lagen über den Knöpfen im Fenster und fingen den Tipp ab. Jetzt kommen sie bei offenem Fenster von oben und lassen Tipps durch.
+3. Ein Doppeltipp öffnete ein Fenster und konnte es sofort wieder schließen.
+4. Tagesplan am iPad: Kurze Einträge wurden breiter gezeichnet als ihre Zeit, ihr Name lag auf dem Nachbarn. „Hockeytraining“ neben Anfahrt stand ganz ohne Namen da.
+5. Tagesplan am iPhone: Zwei kurze Einträge direkt nacheinander schrieben ihre Namen übereinander. Beim Rollen rutschten Name und Uhrzeit langer Einträge ineinander.
+6. iPad hochkant: „Neu verteilen“ lag auf „Verschlafen“.
+7. Haken an Routinen von iPad und iPhone überschrieben sich beim Abgleich. Jetzt zählt jeder für sich.
+8. Alte Einträge in der Inbox ließen sich nicht antippen.
+9. In der Gym-Übersicht öffnet jedes geplante Training jetzt seine Einzelheiten.
+10. Beim ersten Abgleich schrieb die App die Einstellungen unnötig in die Zentrale zurück.
+
+### Was Ruben morgen prüfen soll
+1. Dashboard öffnen. Unten muss „Version 19“ stehen. Steht dort noch 18: App ganz schließen und neu öffnen.
+2. Auf „Guten Morgen“ tippen → Einstellungen → Sprechen → laden. Die Anzeige muss bis zum Ende laufen.
+3. Beim Laden kurz in eine andere App wechseln und zurück. Es muss weitergehen.
+4. Aufs Mikro tippen und einen Satz sagen. Die Tastatur darf dabei nicht aufgehen.
+5. Im Tagesplan antippen: Morgenroutine, Schule, Weg, Puffer, Training, Freizeit. Jedes Mal muss das passende Fenster kommen.
+6. Einen eigenen Block halten und ziehen. Er muss mitgehen.
+7. Einen Termin öffnen und unten auf „Notiz“ tippen. Das Feld muss über der Tastatur stehen, nichts wackelt.
+8. Morgens auf „Nächster Schritt“ schauen und einen Schritt früher abhaken. Der nächste muss sofort dran sein.
+9. Inbox → „Alle ansehen“: Labels leuchten.
+10. Schritte 5 bis 7 einmal hochkant und einmal auf dem iPhone.
+
+Hakt etwas: Screenshot an Claude, dazu Einstellungen → Fehlerprotokoll.
+
+**Womit geprüft:** WebKitGTK 2.52, der gleiche Browser-Kern wie in Safari, als App quer (1180 × 820), hoch (820 × 1180) und schmal (450 × 880), dazu wie bisher Chromium. Kein echtes iPad: Tastatur und Mikrofon sind nachgestellt.
+
 ## Version 18 (`auftraege/sprache-auf-dem-geraet.md`, Teil Dashboard)
 **1. Spracherkennung auf dem Gerät** (Ordner `hoeren/`, eigene Bibliothek, Anleitung für Gym- und Schul-App in `hoeren/README.md`)
 - Mikro antippen, sprechen, fertig. Keine Tastatur, kein Claude, keine Kosten. Die Aufnahme verlässt das Gerät nie.
@@ -280,7 +332,9 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
 **Nicht prüfbar von hier:** ein echtes iPhone. Dass iOS die App wirklich wachsen lässt, ist nach Messungen anderer mit demselben Fehler gebaut, nicht selbst auf dem Gerät gemessen.
 
 ## Als Erstes testen (auf dem echten iPad und iPhone)
-App einmal ganz schließen und neu öffnen. Unten muss „Version 18“ stehen.
+App einmal ganz schließen und neu öffnen. Unten muss „Version 19“ stehen.
+
+**Neu in Version 19:** Liste „Was Ruben morgen prüfen soll“ weiter oben.
 
 **Neu in Version 18**
 1. **Laden:** Im WLAN öffnen und offen lassen. Unten kommt der Hinweis, dass die Spracherkennung einmalig lädt (147 MB). Stand: Einstellungen → Sprechen.
@@ -358,7 +412,7 @@ App einmal ganz schließen und neu öffnen. Unten muss „Version 18“ stehen.
 - **Schwebende Tastatur:** iPadOS meldet nicht, wo sie liegt. Die App hält das Feld im oberen Teil frei, sicher ist das nur auf dem echten Gerät zu prüfen.
 - **Sprach-Planer:** Er kennt feste Muster, keine freie Unterhaltung. Unklares geht an Claude oder in die Inbox. „Jeden Tag um 9 aufstehen“ ändert die Vorlage, das macht immer Claude.
 - **Abgleich:** läuft mit echtem Schlüssel (erster Abgleich vom Gerät am 26.12.). Zwei echte Geräte gleichzeitig sind nur nachgestellt getestet.
-- **Sehr voller Tag auf dem 11-Zoll-iPad:** Überlappen sich viele kurze Blöcke, fehlt bei einzelnen die Uhrzeit oder der Name. Doppeltipp auf den Block oder „Woche“ zeigt alles.
+- **Sehr voller Tag auf dem 11-Zoll-iPad:** Überlappen sich viele kurze Blöcke, fehlt bei einzelnen die Uhrzeit oder der Name. Antippen oder „Woche“ zeigt alles.
 - **Limits automatisch:** Von Hand ausgelöst hat der Hook aus einer Cloud-Sitzung echte Werte eingetragen. Ob das Setup-Skript ihn in neuen Cloud-Sitzungen von allein startet, zeigt die nächste Sitzung. Auf dem Surface ist er noch nicht eingerichtet. In der Cloud kostet eine Abfrage gut 1000 Tokens des kleinsten Modells, höchstens alle 10 Minuten.
 - **Limits ohne Claude Code:** Nutzt du nur den normalen Claude-Chat, erfährt das Dashboard davon nichts. Der Ring wird dann blasser.
 - **Hausaufgaben:** Fächer erkennt die App an einer festen Liste und an Fächern, die schon eingetragen sind.
@@ -388,6 +442,6 @@ Claude Code macht nach dem Reset von allein weiter, wenn unter `/config` „Cont
 ## Installiert / benutzt
 - Gehirn: eigener WebGL-Code (`js/gehirn.js`, `js/netz3d.js`) statt three.js. Spart rund 700 KB und ein fremdes Paket.
 - Schrift Inter und Körper-Pfade (siehe `LIZENZEN.md`), beide liegen fest im Repo. Kein Paket nötig, um die App zu starten.
-- Spracherkennung: npm `onnxruntime-web` 1.31.1 (Microsoft, MIT), fest im Repo unter `hoeren/`. Das Modell kommt einmal von Hugging Face, auf eine feste Fassung mit Prüfsummen festgelegt.
+- Spracherkennung: npm `onnxruntime-web` 1.31.1 (Microsoft, MIT), fest im Repo unter `hoeren/`. Das Modell (ursprünglich von Hugging Face) liegt seit Version 19 in Stücken unter `hoeren/modell/`, mit Prüfsummen.
 - Nur zum Messen, nicht im Repo: Python `onnxruntime` und `sherpa-onnx`, Testaufnahmen aus FLEURS (Google, CC BY 4.0).
-- Nur zum Testen: Playwright (war schon da, nicht im Repo).
+- Nur zum Testen: Playwright (war schon da, nicht im Repo). Seit Version 19 auch WebKit: `webkit2gtk-driver`, `xvfb`, `gstreamer1.0-plugins-base` und `-good` aus Ubuntu (apt), nur in der Cloud-Sitzung.

@@ -30,6 +30,9 @@ async function lies(name, sha) {
 /** Diese Dateien gehen nur verschlüsselt in die Zentrale. Ohne Passwort bleiben sie auf dem Gerät. */
 const GEHEIM = new Set(['gym']);
 
+/** Leere Felder, die nur diese App-Version kennt, sind kein Grund zum Schreiben */
+const nurNeues = (neu, alt) => Object.fromEntries(Object.entries(neu).filter(([k, v]) => k in alt || Object.keys(v ?? {}).length || (v != null && typeof v !== 'object')));
+
 async function gleicheAb(name, shaVonListe) {
   const geheim = GEHEIM.has(name);
   if (geheim && !tresor()) return;
@@ -45,7 +48,7 @@ async function gleicheAb(name, shaVonListe) {
     const ergebnis = fern ? mische(holeBasis(name), vorher, pruefe(name, fern)) : vorher;
     // Datei fehlt im Repo: nur anlegen, wenn hier schon etwas drinsteht
     if (!fern && gleich(vorher, LEER[name]) && !geheim) return;
-    if (!fern || offenDa || !gleich(ergebnis, fern)) {
+    if (!fern || offenDa || !gleich(nurNeues(ergebnis, fern), fern)) {
       try {
         const a = await frage(pfad(name), {
           methode: 'PUT',

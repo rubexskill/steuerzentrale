@@ -1,6 +1,6 @@
 // Schritte mit genauen Uhrzeiten: „Morgenroutine“ ab 8:00 mit 3 und 2 Minuten wird zu 8:00 und 8:03. Rechnet nur, ohne Oberfläche.
 // Schritte stehen am eigenen Block (plan.json) oder an der Tagesvorlage (einstellungen.json): schritte: [{ titel, minuten, hinweis? }]
-// Haken an Schritten der Vorlage liegen in plan.json am Tag: tage: [{ id: '2027-03-10', haken: { morgenroutine: { 'zähne putzen': Zeitpunkt } } }]
+// Haken an Schritten der Vorlage liegen in plan.json am Tag: tage: [{ id: '2027-03-10', haken: { morgenroutine: { 'handgriff eins': Zeitpunkt } } }]
 import { tag } from './zeit.js';
 
 const klein = s => String(s ?? '').trim().toLowerCase();
@@ -36,7 +36,7 @@ export function dran({ genau, schritte }, min) {
 }
 
 const passt = l => (Array.isArray(l) ? l.filter(s => s && typeof s === 'object' && s.titel) : []);
-/** Schritte eines Eintrags aus den Vorlagen: gleicher Name, erst in der Vorlage des Tages, dann in den anderen. Sonst zählt das erste Wort („Morgenroutine + Joggen“). */
+/** Schritte eines Eintrags aus den Vorlagen: gleicher Name, erst in der Vorlage des Tages, dann in den anderen. Sonst zählt das erste Wort („Morgenroutine + Beispiel“). */
 export function schritteAusVorlage(titel, vorlagen, id = '') {
   const alle = [vorlagen?.[id], ...Object.values(vorlagen ?? {})].flatMap(v => (Array.isArray(v?.bloecke) ? v.bloecke : [])).filter(b => passt(b?.schritte).length), w = klein(titel), erstes = w.split(/[\s+&/,]+/)[0];
   const b = alle.find(b => klein(b.titel) === w) ?? (/routine|bettfertig|aufstehen/.test(erstes) ? alle.find(b => klein(b.titel).split(/[\s+&/,]+/)[0] === erstes) : null);

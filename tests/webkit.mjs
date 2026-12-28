@@ -7,7 +7,7 @@ import { server, BILDSCHIRMTASTATUR } from './hilfen.mjs';
 
 export const daDriver = () => fs.existsSync('/usr/bin/WebKitWebDriver');
 const warte = ms => new Promise(r => setTimeout(r, ms));
-let schirme = 40 + process.pid % 400;
+let schirme = 100 + process.pid % 500 * 60;      // eigener Bereich je Prozess, sonst nehmen sich parallele Läufe gegenseitig den Bildschirm weg
 
 /** Läuft vor der App. Alles, was hier fehlt, ist echt. */
 function vorspann({ zeit, daten, token, tastatur, github, standalone = true, tasten, extra }) {
@@ -42,7 +42,7 @@ function vorspann({ zeit, daten, token, tastatur, github, standalone = true, tas
  * Rückgabe: { js(f, ...args), tippe(x, y | Selektor), doppelt, ziehe, taste(text), bild(datei), dreh(b, h), neu(), fehler(), zu() }
  */
 export async function webkitSeite({ url, groesse = [1180, 820], zeit, daten, token, tastatur, tasten, standalone, extra, ersatz, netz, proxy = false } = {}) {
-  const schirm = ':' + schirme++, port = 5000 + (schirme * 7 + process.pid) % 30000;
+  const schirm = ':' + schirme++, port = 5000 + schirme;
   const X = spawn('Xvfb', [schirm, '-screen', '0', '1600x1600x24', '-nolisten', 'tcp'], { stdio: 'ignore' });
   const opt = { zeit, daten, token, standalone, tasten, extra };
   const skript = `(${vorspann})(${JSON.stringify(opt)});\n${tastatur ? `(${BILDSCHIRMTASTATUR})(${JSON.stringify(tastatur)});` : ''}\n${extra?.skript ?? ''}`;

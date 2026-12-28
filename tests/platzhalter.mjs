@@ -50,7 +50,7 @@ export const stress = () => { const v = daten(), L = ['Kurz', 'Eine mittellange 
   v.schule.hausaufgaben = Array.from({ length: 10 }, (_, i) => ({ id: 'h' + i, fach: ['Mathe', 'Politik und Wirtschaft', 'Englisch'][i % 3], aufgabe: L[i % 4], bis: `2027-03-1${i % 6 + 1}` }));
   v.schule.klausuren = v.schule.klausuren.concat(['Mathe', 'Politik und Wirtschaft', 'Physik', 'Darstellendes Spiel'].map((fach, i) => ({ id: 'kk' + i, fach, datum: `2027-04-0${i + 1}`, art: 'klausur' })));
   let k = 0; const bl = (d, a, e, titel) => ({ id: 'x' + k++, datum: d, start: a, ende: e, titel, farbe: F[k % 8] });
-  v.plan.bloecke = [bl(HEUTE,'08:00','08:15','Frühstück'), bl(HEUTE,'08:15','08:30','Zähne putzen'), bl(HEUTE,'08:30','08:45','Tasche packen'), bl(HEUTE,'09:30','10:00',L[1]), bl(HEUTE,'10:00','11:00',L[2]), bl(HEUTE,'10:30','11:30',L[3]), bl(HEUTE,'11:30','12:30',L[2]), bl(HEUTE,'13:00','13:20','Pause'), bl(HEUTE,'13:20','13:40','Vokabeln'), bl(HEUTE,'13:40','14:00','Müll rausbringen'), bl(HEUTE,'14:00','15:00','Mathe'), bl(HEUTE,'14:30','15:30','Physik'), bl(HEUTE,'16:00','18:00',L[2]), bl(HEUTE,'18:00','18:15','Anruf'), bl(HEUTE,'20:00','22:45','Film'),
+  v.plan.bloecke = [bl(HEUTE,'08:00','08:15','Frühstück'), bl(HEUTE,'08:15','08:30','Handgriff Eins'), bl(HEUTE,'08:30','08:45','Tasche packen'), bl(HEUTE,'09:30','10:00',L[1]), bl(HEUTE,'10:00','11:00',L[2]), bl(HEUTE,'10:30','11:30',L[3]), bl(HEUTE,'11:30','12:30',L[2]), bl(HEUTE,'13:00','13:20','Pause'), bl(HEUTE,'13:20','13:40','Vokabeln'), bl(HEUTE,'13:40','14:00','Müll rausbringen'), bl(HEUTE,'14:00','15:00','Mathe'), bl(HEUTE,'14:30','15:30','Physik'), bl(HEUTE,'16:00','18:00',L[2]), bl(HEUTE,'18:00','18:15','Anruf'), bl(HEUTE,'20:00','22:45','Film'),
     ...Array.from({ length: 12 }, (_, i) => bl(MORGEN, `${String(8 + i).padStart(2, 0)}:00`, `${String(8 + i).padStart(2, 0)}:${i % 2 ? 15 : 45}`, L[i % 4])), ...v.plan.bloecke.filter(x => x.klausur && x.datum !== MORGEN)];
   v.status.titel = 'Ein Projekt mit sehr langem Namen'; v.einstellungen.vorlagen.schultag.bloecke.push({ start: '22:00', ende: '22:30', titel: 'Beispiel Abendroutine mit Aufräumen' });
   return v; };
@@ -70,8 +70,8 @@ export const gymziele = () => ({ prioritaeten: [{ id: 'a', name: 'Beispielziel A
 /** Ein Schultag mit Routinen, Schule, Weg, Puffer, Hockey, Ablauf vor dem Hockey, Termin mit Notiz, eigenem Block und Lernblock. Alles erfunden. */
 export const routinen = () => {
   const d = daten(), v = (start, ende, titel, schritte) => ({ start, ende, titel, ...(schritte && { schritte: schritte.map(([titel, minuten]) => ({ titel, minuten })) }) });
-  d.einstellungen.vorlagen.schultag.bloecke = [v('06:30', '07:15', 'Morgenroutine', [['Zähne putzen', 3], ['Gesicht waschen', 2], ['Anziehen', 4]]), v('07:15', '07:35', 'Schulweg'), v('07:45', '09:30', 'Schule'), v('15:40', '15:55', 'Puffer'),
-    v('17:00', '18:15', 'Hockeytraining'), v('21:30', '22:00', 'Bettfertig', [['Tasche packen', 5], ['Zähne putzen', 3]]), v('22:00', '23:00', 'Schlafen')];
+  d.einstellungen.vorlagen.schultag.bloecke = [v('06:30', '07:15', 'Morgenroutine', [['Handgriff Eins', 3], ['Handgriff Zwei', 2], ['Handgriff Drei', 4]]), v('07:15', '07:35', 'Schulweg'), v('07:45', '09:30', 'Schule'), v('15:40', '15:55', 'Puffer'),
+    v('17:00', '18:15', 'Hockeytraining'), v('21:30', '22:00', 'Bettfertig', [['Handgriff Vier', 5], ['Handgriff Eins', 3]]), v('22:00', '22:50', 'Schlafen')];
   d.einstellungen.ablaeufe = [{ id: 'hockey', name: 'Hockeytraining', weg: 15, schritte: [{ id: 's1', titel: 'Sporttasche packen', dauer: 10, lage: 'vor' }] }];
   d.plan.bloecke = d.plan.bloecke.filter(b => !['b5', 'b6'].includes(b.id)); d.termine.termine = [{ id: 'arzt', datum: HEUTE, zeit: '19:30', ende: '20:15', titel: 'Testtermin am Abend', farbe: 'orange', notiz: 'Beispielnotiz' }, { id: 'tm', datum: MORGEN, zeit: '19:30', titel: 'Testtermin morgen', farbe: 'blau' }];
   return d;

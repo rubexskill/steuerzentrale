@@ -1,5 +1,5 @@
 // Nächster Schritt: Was läuft gerade laut Plan (mit Restzeit), sonst was als Nächstes kommt. Nichts zu starten.
-// Hat ein Block oder eine Routine Schritte mit Minuten, zählt der Schritt: „Zähne putzen, noch 2 Min“, darunter der nächste mit Uhrzeit.
+// Hat ein Block oder eine Routine Schritte mit Minuten, zählt der Schritt: „Handgriff Eins, noch 2 Min“, darunter der nächste mit Uhrzeit.
 import { html, zeige, $, vibriere, klemme } from '../hilfe.js';
 import { hole, speichere, aendere, geraet } from '../speicher.js';
 import { tag, plusTage, inMinuten, alsZeit, jetztMinuten, kurzZeit, dauerText } from '../zeit.js';
