@@ -28,6 +28,14 @@ function textListe(b = [], l = [], f = []) {
   return [...new Set([...f, ...l])].filter(x => !weg.has(x)).sort();
 }
 
+/** Haken an den Schritten der Vorlage: Jeder zählt für sich, so geht keiner verloren, wenn iPad und iPhone gleichzeitig abhaken. */
+function haken(b, l, f) {
+  if (gleich(l, b)) return f;
+  if (gleich(f, b)) return l;
+  if (!istObjekt(l ?? f) || !istObjekt(f ?? l)) return l ?? f;
+  return Object.fromEntries([...new Set([...Object.keys(f ?? {}), ...Object.keys(l ?? {})])].map(k => [k, haken(b?.[k], l?.[k], f?.[k])]).filter(([, v]) => v !== undefined));
+}
+
 function eintrag(b, l, f) {
   if (gleich(l, f)) return f;
   if (b !== undefined) {
@@ -41,6 +49,7 @@ function eintrag(b, l, f) {
   if (!istObjekt(l) || !istObjekt(f)) return neuer;
   const aus = { ...neuer };
   for (const k of Object.keys(aus)) if (istTextListe(l[k]) && istTextListe(f[k])) aus[k] = textListe(b?.[k], l[k], f[k]);
+  if (l.haken || f.haken) aus.haken = haken(b?.haken, l.haken, f.haken) ?? {};
   return aus;
 }
 

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zeiten, dran, mitHaken, hakeUm, schritteAusVorlage, vomBlock, beginn, minutenAm } from '../js/routinen.js';
+import { mische } from '../js/mischen.js';
 
 const S = [{ titel: 'Zähne putzen', minuten: 3 }, { titel: 'Gesicht waschen', minuten: 2 }, { titel: 'Anziehen', minuten: 4 }];
 const uhr = Z => Z.schritte.map(s => [s.a, s.e]), T = '2027-03-10', um = (h, m) => new Date(2027, 2, 10, h, m).toISOString();
@@ -32,4 +33,9 @@ test('Schritte finden: gleicher Name, sonst bei Routinen das erste Wort', () => 
 test('Eigener Block: erledigte Schritte zählen mit ihrer Uhrzeit', () => {
   const L = vomBlock({ datum: T, schritte: [{ titel: 'a', minuten: 5, erledigt: true, um: um(8, 2) }, { titel: 'b', minuten: 5 }] }, s => ({ titel: s.titel, minuten: s.minuten }));
   assert.deepEqual(uhr(zeiten(L, 480, 490)), [[480, 482], [482, 487]]);
+});
+test('Abgleich: Haken von iPad und iPhone bleiben beide, ein weggenommener bleibt weg', () => {
+  const tag = (haken, geaendert) => ({ tage: [{ id: T, haken, geaendert }] });
+  const aus = mische(tag({ r: { a: '1', b: '1' } }, '2027-03-10T07:00:00Z'), tag({ r: { b: '1', c: '2' } }, '2027-03-10T07:05:00Z'), tag({ r: { a: '1', b: '1', d: '3' }, x: { y: '4' } }, '2027-03-10T07:06:00Z'));
+  assert.deepEqual(aus.tage[0].haken, { r: { b: '1', d: '3', c: '2' }, x: { y: '4' } });
 });

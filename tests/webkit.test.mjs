@@ -209,6 +209,51 @@ for (const [name, groesse] of [['iPad quer', QUER], ['iPad hochkant', HOCH], ['i
   assert.ok(gesehen.size >= 8, [...gesehen].join()); assert.deepEqual(fehlt, []); return s;
 });
 
+// ── 6. Selbst gesucht: Mikro, App-Wechsel, Drehen, offline ──
+/** Mikrofon, das eine Stimme nachmacht. window.nein = true lehnt ab */
+const MIKRO = `Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { window.gefragt = (window.gefragt ?? 0) + 1; if (window.nein) throw new DOMException('nein', 'NotAllowedError');
+  const c = new AudioContext(), z = c.createMediaStreamDestination(), g = c.createGain(), l = c.createOscillator(), w = c.createOscillator(), t = c.createGain(); g.gain.value = .4; w.frequency.value = 3; t.gain.value = .3; w.connect(t).connect(g.gain); l.type = 'sawtooth'; l.frequency.value = 180; l.connect(g).connect(z); l.start(); w.start(); c.resume(); return z.stream; } } });
+if (!localStorage.getItem('hoeren.da')) localStorage.setItem('hoeren.da', '"fastconformer-de-1"');`;
+const ARBEITER = satz => p => (p === 'hoeren/arbeiter.js' ? `onmessage = ({ data: d }) => { if (d.art === 'bereit') return postMessage({ art: 'bereit', ms: 900 }); const s = d.ton.length / d.rate; setTimeout(() => postMessage({ art: 'text', nr: d.nr, text: s > .5 ? ${JSON.stringify(satz)} : '', ms: 300, sekunden: s }), 30); }` : null);
+const karte = s => s.js(() => document.querySelector('.aufnahme')?.innerText ?? '');
+for (const [name, groesse] of [['iPad quer', QUER], ['iPhone', HANDY]]) test(`Sprechen (${name}): zuhören, mitschreiben, Fenster ohne Tastatur; ablehnen und nochmal`, async () => {
+  const s = await seite({ groesse, daten: daten(), tastatur: TASTEN, extra: { skript: MIKRO }, ersatz: ARBEITER('Heute um 23 Uhr ins Bett') });
+  await s.tippe('#mikro'); await bis(s, () => /23 Uhr/.test(document.querySelector('.aufnahme')?.innerText), 'schreibt mit', 9000);
+  await s.tippe('.aufnahme .welle'); await bis(s, () => /Ins Bett um 23:00/.test(document.querySelector('.pverstanden')?.innerText), 'Vorschau', 9000); assert.equal(await s.js(() => tastatur.hoehe()), 0, 'keine Tastatur'); await weg(s);
+  await s.js(() => { window.nein = true; }); await s.tippe('#mikro'); await bis(s, () => /nicht erlaubt/.test(document.querySelector('.aufnahme')?.innerText), 'sagt, dass das Mikrofon fehlt', 9000);
+  await s.js(() => { window.nein = false; [...document.querySelectorAll('.aufnahme button')].find(b => /Nochmal/.test(b.innerText)).click(); }); await bis(s, () => /23 Uhr/.test(document.querySelector('.aufnahme')?.innerText), 'nach dem Erlauben geht es', 9000);
+  // Mitten im Satz in eine andere App: Das Gesagte darf nicht weg sein
+  await s.js(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }); await s.ruhe(600);
+  await s.js(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await bis(s, () => !document.querySelector('.aufnahme') && /23 Uhr|23:00/.test(document.querySelector('.blatt')?.innerText + (localStorage.getItem('sz.daten.inbox') ?? '')), 'Gesagtes ist noch da', 6000); return s;
+});
+for (const [name, a, b] of [['quer → hoch', QUER, HOCH], ['hoch → quer', HOCH, QUER]]) test(`Drehen (${name}) mit offenem Fenster und Tastatur: alles bleibt im Bild`, async () => {
+  const s = await planSeite(a, { tastatur: TASTEN }), fehlt = [];
+  const lage = wo => s.js(wo => { const l = [], b = [...document.querySelectorAll('.schleier:not(.geht) .blatt')].at(-1), r = b.getBoundingClientRect(), k = b.querySelector('.blattkopf').getBoundingClientRect(), f = document.activeElement?.matches('.blatt input,.blatt textarea') && document.activeElement.getBoundingClientRect(); if (k.top < 0 || r.left < -1 || r.right > innerWidth + 1) l.push('Fenster draußen'); if (r.bottom < innerHeight - tastatur.hoehe() - 1) l.push('Lücke unten'); if (f && (f.top < k.bottom || f.bottom > innerHeight - tastatur.hoehe())) l.push('Feld verdeckt'); if (document.querySelector('#app').scrollWidth > innerWidth) l.push('Seite zu breit'); return l.map(x => wo + ': ' + x); }, wo);
+  const steht = async () => { await s.ruhe(350); await bis(s, () => !document.querySelector('.faehrt'), 'Fenster steht', 6000); await s.ruhe(60); };
+  for (const akt of ['termin', 'projekt', 'gewohnheitListe', 'woche', 'planAendern']) {
+    await s.js(a => { document.querySelector(`#app [data-akt="${a}"]`).click(); }, akt); await s.ruhe(500);
+    const feld = await s.js(() => { const f = [...document.querySelectorAll('.blatt textarea,.blatt input[type=text]')].at(-1); f?.focus(); return !!f; });
+    await s.groesse(...b); await steht(); fehlt.push(...await lage(akt + (feld ? ' mit Tastatur' : ''))); await s.js(() => { document.activeElement?.blur(); }); await steht(); fehlt.push(...await lage(akt + ' danach'));
+    await weg(s); await s.groesse(...a); await s.ruhe(200);
+  }
+  assert.deepEqual(fehlt, []); return s;
+});
+test('App-Wechsel: Was im Feld stand, ist nach dem Neuladen wieder da', async () => {
+  const s = await planSeite(QUER);
+  for (const [akt, feld] of [['termin', 'titel'], ['aufgabe', 'aufgabe'], ['projekt', 'name'], ['planAendern', 'text']]) {
+    await s.js(a => { document.querySelector(`#app [data-akt="${a}"]`).click(); }, akt); await s.ruhe(600);
+    const n = await s.js(() => { const f = document.querySelector('.blatt input[type=text],.blatt textarea'); f.value = 'Angefangener Text'; f.dispatchEvent(new Event('input', { bubbles: true })); return f.name; });
+    await s.neu(); await s.ruhe(700); assert.equal(await s.js(n => document.querySelector(`.blatt [name="${n}"]`)?.value, n), 'Angefangener Text', `${akt}, ${feld}`);
+    await s.js(() => { document.querySelector('.blatt [data-zu]').click(); }); await s.ruhe(500); await s.js(() => { [...document.querySelectorAll('.menue button')].at(-1)?.click(); }); await bis(s, () => !document.querySelector('.schleier'), 'zu', 5000);
+  }
+  return s;
+});
+test('Offline: Die App startet, zeigt alles und nimmt Eingaben an', async () => {
+  let aus = false; const s = await planSeite(QUER, { netz: (p, a) => (aus ? (a.destroy(), true) : false) });
+  await s.js(() => navigator.serviceWorker.ready.then(() => 1)); await s.neu(); await s.ruhe(500); aus = true; await s.neu(); await s.ruhe(700);
+  assert.match(await s.js(() => document.querySelector('#schritt').innerText), /Beispielschritt/); await s.tippe('.pspur [aria-label^="Morgenroutine"]'); assert.equal((await oben(s)).titel, 'Morgenroutine'); await weg(s); return s;
+});
+
 // ── Ablauf ───────────────────────────────────────────────
 const filter = process.argv[2], [teil, teile] = (process.argv[3] ?? '1/1').split('/').map(Number);
 const reihe = tests.filter(([n]) => !filter || new RegExp(filter).test(n)).filter((_, i) => i % teile === teil - 1);
