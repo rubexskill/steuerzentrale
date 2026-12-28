@@ -9,6 +9,7 @@ import { lernzeitenForm } from './pool.js';
 import { aktionen } from './akt.js';
 import { blatt, meldung, formular } from './blatt.js';
 import { wegZumGym } from './gymdaten.js';
+import { hoerZeilen, hoerTat, beiStand } from './hoerwahl.js';
 import { beispiele, loesche } from './eintraege.js';
 import { VERSION } from './version.js';
 import { masseText } from './hoehe.js';
@@ -33,6 +34,7 @@ export function zeichneFuss() {
   offen?.sanft();
 }
 beiZustand(zeichneFuss);
+beiStand(() => { const g = offen && $('[data-hoergruppe]', offen.el); if (g) { const n = Object.assign(document.createElement('div'), { innerHTML: String(hoerZeilen()) }).querySelector('[data-hoergruppe]'); if (n) g.replaceChildren(...n.childNodes); } });
 
 let offen = null;
 aktionen.einstellungen = () => {
@@ -59,6 +61,7 @@ aktionen.einstellungen = () => {
         <h3>Lernen</h3><div class="gruppe"><button class="gzl" data-lernzeiten><span class="links">Lernzeiten<small>${kurzZeit(alsZeit(L.von))}–${kurzZeit(alsZeit(L.bis))} · Ferien ${dauerText(L.maxFerien)}, Schultag ${dauerText(L.maxSchule)} am Tag</small></span>${PFEIL}</button></div>
         <h3>Training</h3><div class="gruppe"><button class="gzl" data-gymweg><span class="links">Weg zum Gym<small>${wegZumGym()} Min je Richtung${hole('einstellungen').gym?.weg == null ? ', geschätzt' : ''}</small></span>${PFEIL}</button></div>
         <h3>Tagesplan</h3><div class="gruppe"><label class="gzl"><span class="links">Freizeit anzeigen<small>Leere Zeit im Plan wird grün</small></span><input class="schalter" type="checkbox" role="switch" name="freizeit" ${hole('einstellungen').anzeige?.freizeit === false ? '' : 'checked'}></label></div>
+        ${hoerZeilen()}
         <h3>Daten</h3><div class="gruppe"><button class="gzl" data-beispiele><span class="links" style="color:#FF6961">Beispiel- und Testdaten löschen</span></button></div>
         <p class="hinweis" style="text-align:center">Steuerzentrale · Version ${VERSION}<br><small>${masseText()}</small></p>${protokoll().length ? html`<button class="leise" data-protokoll>Fehlerprotokoll (${protokoll().length})</button>` : ''}`;
     },
@@ -68,6 +71,7 @@ aktionen.einstellungen = () => {
     if (e.target.closest('[data-jetzt]')) { gleicheAlles(); zentraleKachel.lade(); }
     if (e.target.closest('[data-lernzeiten]')) lernzeitenForm();
     if (e.target.closest('[data-gymweg]')) gymWegForm();
+    const h = e.target.closest('[data-hoer]'); if (h) hoerTat(h.dataset.hoer);
     if (e.target.closest('[data-protokoll]')) protokollBlatt();
     if (e.target.closest('[data-beispiele]')) frageBeispiele();
     if (e.target.closest('[data-raus]')) {

@@ -1,18 +1,27 @@
-// Spracherkennung (Web Speech API, Deutsch). Ablauf und Anzeige: mikro.js
+// Spracherkennung, zwei Wege mit derselben Schnittstelle. Ablauf und Anzeige: mikro.js
+// 1. Direkt auf dem Gerät (Ordner hoeren/), sobald das Modell geladen ist. 2. Sonst die Web Speech API des Browsers.
 // Auf iPhone und iPad gibt es sie in Apps vom Home-Bildschirm nicht: Apple schaltet den Dienst dort ab (WebKit-Fehler 225298). Die Schnittstelle
-// ist trotzdem da, das Mikro geht kurz an, dann kommt „service-not-allowed“. Deshalb dort nie versuchen, sondern gleich die Tastatur zum
-// Diktieren öffnen. Meldet ein anderes Gerät dasselbe, merkt es sich das bis zum nächsten System-Update.
-import { geraet } from './speicher.js';
+// ist trotzdem da, das Mikro geht kurz an, dann kommt „service-not-allowed“. Deshalb dort nie versuchen. Bis Weg 1 bereit ist, geht nur das
+// Diktieren mit der Tastatur. Meldet ein anderes Gerät dasselbe, merkt es sich das bis zum nächsten System-Update.
+import { geraet, hole } from './speicher.js';
+import { bereit, hoereZu as hoereAmGeraet } from '../hoeren/hoeren.js';
 
 const Erkennung = window.SpeechRecognition ?? window.webkitSpeechRecognition, geraetText = navigator.userAgent;
-export const kannSprache = () => !!Erkennung && navigator.standalone !== true && geraet.hole('ohneSprache') !== geraetText;
+export const kannBrowser = () => !!Erkennung && navigator.standalone !== true && geraet.hole('ohneSprache') !== geraetText;
+export const kannSprache = () => bereit() || kannBrowser();
+/** Eigene Wörter, die die Erkennung kennen soll: Fächer, Projekte, Gewohnheiten, Termine. Bleibt auf dem Gerät. */
+function eigene() {
+  const t = [...Object.keys(hole('schule').lehrer), ...hole('schule').klausuren.map(k => k.fach), ...hole('projekte').projekte.map(p => p.name), ...hole('gewohnheiten').gewohnheiten.map(g => g.name), ...hole('termine').termine.slice(-30).map(x => x.titel), ...hole('plan').bloecke.slice(-30).map(x => x.titel)];
+  return [...new Set(t.filter(x => typeof x === 'string').flatMap(x => x.split(/[^\p{L}-]+/u)).filter(w => w.length > 4 && /^\p{Lu}/u.test(w)))];
+}
 export const merkeOhneSprache = () => geraet.setze('ohneSprache', geraetText);
 
 /**
  * Startet die Aufnahme. los() sobald wirklich zugehört wird, zwischen(text) laufend, fertig({ text, fehler }) genau einmal und nie sofort.
  * Rückgabe: { stopp } beendet und liefert den Text noch aus, spätestens nach 2,5 s. { weg } bricht ab, dann kommt nichts mehr.
  */
-export function hoereZu({ los, zwischen, fertig }) {
+export function hoereZu({ los, zwischen, fertig, laut, still, selbst }) {
+  if (bereit()) return { ...hoereAmGeraet({ los, zwischen, fertig, laut, still, selbst, woerter: eigene() }), geraet: true };
   const r = new Erkennung();
   r.lang = 'de-DE';
   r.continuous = true;

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { chromium, server, seite, FalschesGitHub, falschesWetter } from './hilfen.mjs';
 import { daten, notizen, COMMITS, ZEIT, HEUTE, MORGEN, stress, gymplan, gymstand, gymziele } from './platzhalter.mjs';
 
-const s = await server(), b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader'] });
+const s = await server(), b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader'] });
 const wetter = falschesWetter({ tag: HEUTE, temp: 3, gefuehlt: 0, regenAb: 16 });
 const morgenRegen = falschesWetter({ tag: HEUTE, temp: 3, gefuehlt: 0, regenAb: 34, code: 3 });   // „morgen ab 10 Uhr Regen“
 const tests = [];
@@ -2023,6 +2023,49 @@ test('Verschlafen per Sprache: Vorschau mit morgen, dann selbst ziehen; mittags 
 // ── App vom Home-Bildschirm auf iPhone und iPad ──────────
 /** Wie auf dem echten iPhone: Die Spracherkennung ist da, startet das Mikro und lehnt dann ab. */
 const ALSAPP = schirm => async p => { await alsApp(schirm)(p); await p.addInitScript(() => { window.gestartet = 0; window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { window.gestartet++; setTimeout(() => { this.onerror?.({ error: 'service-not-allowed' }); this.onend?.(); }, 50); } stop() {} abort() {} }; }); };
+// ── Spracherkennung auf dem Gerät (hoeren/). Das Modell selbst ist hier durch einen festen Satz ersetzt, der Rest ist echt ──
+const amGeraet = (satz, { da = true, art = 'text' } = {}) => async p => {
+  await alsApp([393, 852])(p);
+  await p.addInitScript(d => { if (d && !localStorage.getItem('hoeren.da')) localStorage.setItem('hoeren.da', '"fastconformer-de-1"'); }, da);
+  await p.route('**/hoeren/arbeiter.js', r => r.fulfill({ contentType: 'text/javascript', body: `onmessage = ({ data: d }) => { if (d.art === 'bereit') return postMessage({ art: 'bereit', ms: 900 }); const s = d.ton.length / d.rate; setTimeout(() => postMessage(${art === 'text' ? `{ art: 'text', nr: d.nr, text: s > .5 ? ${JSON.stringify(satz)} : '', ms: 300, sekunden: s }` : `{ art: 'fehler', nr: d.nr, text: 'kaputt' }`}), 30); }` }));
+};
+for (const [geraet, groesse, rand] of [['iPhone', [393, 852], IPHONE], ['iPad', [1210, 834], IPAD]]) test(`Am Gerät (${geraet}): Mikro antippen, sprechen, antippen = Planfenster, ohne Tastatur`, async () => {
+  const p = await oeffne({ groesse, rand, touch: true, zeit: undefined, vorher: amGeraet('Heute um 23 Uhr ins Bett') });
+  await p.locator('#mikro').click();
+  await p.waitForFunction(() => /Ich höre zu/.test(document.querySelector('.aufnahme')?.innerText));
+  await p.waitForFunction(() => /23 Uhr/.test(document.querySelector('.aufnahme')?.innerText));
+  assert.equal(await p.evaluate(() => document.activeElement?.tagName !== 'TEXTAREA'), true);
+  await p.locator('.aufnahme .welle').click();
+  await p.locator('.pverstanden').waitFor();
+  assert.match(await p.locator('.pverstanden').innerText(), /Ins Bett um 23:00/);
+  assert.equal(await p.evaluate(() => document.activeElement?.tagName !== 'TEXTAREA'), true, 'keine Tastatur');
+  assert.equal(await p.locator('p.diktat').count(), 0);
+  return p;
+});
+test('Am Gerät: Rechnen klappt nicht, dann kommt das Textfeld mit Tastatur-Hinweis', async () => {
+  const p = await oeffne({ groesse: [393, 852], rand: IPHONE, touch: true, zeit: undefined, vorher: amGeraet('', { art: 'fehler' }) });
+  await p.locator('#mikro').click(); await p.waitForFunction(() => /Ich höre zu/.test(document.querySelector('.aufnahme')?.innerText)); await p.waitForTimeout(1300);
+  await p.locator('.aufnahme .welle').click();
+  await p.locator('.blatt textarea').first().waitFor();
+  assert.match(await p.evaluate(() => localStorage.getItem('sz.geraet.protokoll') ?? ''), /Sprechen: kaputt/);
+  return p;
+});
+test('Am Gerät: laden mit Erklärung und Fortschritt, aus dem Tastatur-Hinweis wird der Knopf, nach zwei Abstürzen Tastatur', async () => {
+  const p = await oeffne({ groesse: [393, 852], rand: IPHONE, touch: true, zeit: undefined, vorher: amGeraet('', { da: false }) });
+  await p.waitForFunction(() => /Einmalig lädt jetzt die Spracherkennung \(147 MB\)/.test(document.body.innerText), null, { timeout: 12e3 });
+  await p.evaluate(() => document.querySelector('[data-akt="einstellungen"]').click());
+  assert.match(await p.locator('[data-hoergruppe]').innerText(), /Spracherkennung laden \(147 MB\)|Lädt: \d+ %/);
+  await p.evaluate(() => { localStorage.setItem('hoeren.absturz', JSON.stringify({ n: 1, geraet: navigator.userAgent })); });
+  // Beim Rechnen abgestürzt: Die Marke steht beim nächsten Start noch da (beim normalen Schließen wird sie weggenommen)
+  await p.addInitScript(() => { if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.setItem('hoeren.wacht', '1'); } });
+  await p.reload(); await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelector('[data-akt="einstellungen"]').click());
+  assert.match(await p.locator('[data-hoergruppe]').innerText(), /Zu wenig Speicher/);
+  await p.locator('[data-hoer="nochmal"]').click(); await p.waitForTimeout(300);
+  assert.doesNotMatch(await p.locator('[data-hoergruppe]').innerText(), /Zu wenig Speicher/);
+  return p;
+});
+
 for (const [geraet, groesse, rand] of [['iPhone', [393, 852], IPHONE], ['iPad', [1210, 834], IPAD]]) test(`Als App (${geraet}): jedes Mikro öffnet die Tastatur zum Diktieren, Fenster ganz zu sehen und ruhig`, async () => {
   const p = await oeffne({ zeit: undefined, touch: true, groesse, rand, tastatur: { quer: 420, hoch: 336 }, vorher: ALSAPP(groesse) });
   const pruefe = async wo => {

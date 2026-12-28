@@ -7,6 +7,7 @@ import { geraet } from './speicher.js';
 import { schluckeKlick } from './akt.js';
 import { blatt, meldung } from './blatt.js';
 import { kannSprache, hoereZu, frageMikrofon, merkeOhneSprache } from './sprache.js';
+import { bereit, beiStand, stand as hoerstand } from '../hoeren/hoeren.js';
 import { notiere } from './protokoll.js';
 
 let auf = null, merke = () => {}, schreibe = () => {};
@@ -20,7 +21,7 @@ const TEXTE = {
   hoert: ['Ich höre zu …', ''],
   wartet: ['Loslassen, dann sprechen', ''],
   tippen: ['Antippen und sprechen', ''],
-  moment: ['Moment …', ''],
+  moment: ['Moment …', 'Gleich steht es da.'],
 };
 const FEHLER = {
   'audio-capture': 'Das Mikrofon ist gerade belegt, zum Beispiel durch einen Anruf.', network: 'Die Spracherkennung braucht Internet.', 'language-not-supported': 'Deutsch ist für die Spracherkennung nicht geladen.',
@@ -47,11 +48,11 @@ function setze(a, art, mehr = {}) {
   if (auf !== a) return;
   Object.assign(a, { art }, mehr);
   clearTimeout(a.uhr);
-  if (ZEIT[art]) a.uhr = setTimeout(() => (art === 'moment' ? liefere(a, { text: a.text }) : art === 'startet' ? (a.lauf?.weg(), patzer(a, 'zeit')) : art === 'fragt' ? patzer(a, 'zeit') : schliesse(a)), ZEIT[art]);
+  if (ZEIT[art]) a.uhr = setTimeout(() => (art === 'moment' ? liefere(a, { text: a.text }) : art === 'startet' ? (a.lauf?.weg(), patzer(a, 'zeit')) : art === 'fragt' ? patzer(a, 'zeit') : schliesse(a)), art === 'moment' && a.lauf?.geraet ? 27e3 : ZEIT[art]);
   male(a);
 }
 /** Beim Zuhören: Stille beendet von selbst, damit das Mikro nie offen bleibt */
-function stille(a) { clearTimeout(a.uhr); a.uhr = setTimeout(() => fertig(a), !a.frei ? 60e3 : a.text ? 4000 : 12e3); }
+function stille(a) { clearTimeout(a.uhr); a.uhr = setTimeout(() => fertig(a), a.lauf?.geraet ? 95e3 : !a.frei ? 60e3 : a.text ? 4000 : 12e3); }
 
 function schliesse(a) {
   if (auf !== a) return;
@@ -85,8 +86,12 @@ function starte(a) {
   a.lauf = hoereZu({
     los: () => { if (auf !== a || a.art !== 'startet') return; geraet.hole('mikroNein') && geraet.setze('mikroNein', false); setze(a, 'hoert'); stille(a); },
     zwischen: t => { if (auf !== a) return; a.text = t; if (a.feld) a.feld.value = a.basis && 'anhaengen' in a.feld.dataset ? `${a.basis}, ${t}` : t; if (a.art === 'startet') a.art = 'hoert'; if (a.art === 'hoert') { stille(a); male(a); } },
-    fertig: ({ text, fehler }) => {
+    selbst: a.frei,
+    laut: p => { if (auf === a) (a.knopf ?? a.schleier).style.setProperty('--laut', p.toFixed(2)); },
+    still: () => { if (auf === a && a.art === 'hoert') setze(a, 'moment'); },
+    fertig: ({ text, fehler, text2 }) => {
       if (auf !== a) return;
+      if (text2) notiere(`Sprechen: ${text2}`);
       if (text) return liefere(a, { text });
       if (fehler === 'not-allowed' && !getippt) return a.frei ? setze(a, 'tippen') : setze(a, 'wartet');
       if (fehler) return patzer(a, fehler);
@@ -111,9 +116,9 @@ function patzer(a, fehler) {
     return a.mikroOk ? setze(a, 'fehler', { titel: 'Spracherkennung ist abgelehnt', hilfe: 'Das Mikrofon ist erlaubt. iOS merkt sich das Nein bis zum Neustart der App.', gesperrt: true, neuladen: true })
       : setze(a, 'fehler', { titel: 'Mikrofon ist nicht erlaubt', hilfe: fehler === 'gesperrt' ? 'Dein Gerät fragt nicht mehr nach. Du kannst es selbst freischalten.' : a.knopf ? 'Versuch es nochmal und tipp auf „Erlauben“.' : 'Tipp auf „Nochmal fragen“ und dann auf „Erlauben“.', gesperrt: true });
   }
-  // Diese App darf die Spracherkennung hier nicht benutzen. Nochmal versuchen hilft nicht: gleich zum Diktieren mit der Tastatur
-  if (fehler === 'service-not-allowed') {
-    merkeOhneSprache();
+  // Geht hier nicht (vom System gesperrt, oder das Modell auf dem Gerät klappt nicht): gleich zum Diktieren mit der Tastatur
+  if (fehler === 'service-not-allowed' || fehler === 'geraet' || fehler === 'fehlt') {
+    if (fehler === 'service-not-allowed') merkeOhneSprache();
     const { knopf, feld } = a, fenster = knopf?.closest('.blatt');
     schliesse(a);
     if (!knopf) return schreibe();
@@ -159,6 +164,7 @@ const los = (e, abbruch) => {
   schluckeKlick();
   const a = auf;
   if (!a || a.frei) return;
+  a.lauf?.wach?.();
   // Unterbrochen (Frage von iOS, Kontrollzentrum) oder losgelassen, bevor es losging: freihändig weiter, nichts geht verloren
   if (a.art === 'wartet') { a.frei = true; return starte(a); }
   if (abbruch || a.art === 'startet') { a.frei = true; if (a.art === 'hoert') stille(a); return male(a); }
@@ -184,7 +190,10 @@ document.addEventListener('click', e => {
 });
 /** Fenster, das gleich zuhören soll: direkt aus dem Tippen aufrufen */
 export const hoerGleich = el => { const k = $('[data-sprich]', el); if (k && kannSprache()) { beginne({ knopf: k, frei: true }); return true; } return false; };
-const DIKTATHILFE = () => html`<p class="diktat">${ICON.mikro}<span>${DIKTAT}</span></p>`;
+const ladeText = () => { const s = hoerstand(); return s.art === 'laedt' ? `Sprechen ohne Tastatur lädt noch: ${Math.round(s.anteil * 100)} %` : ''; };
+const DIKTATHILFE = () => html`<p class="diktat">${ICON.mikro}<span>${DIKTAT}<small data-hoerlade>${ladeText()}</small></span></p>`;
+// Ist die Erkennung auf dem Gerät fertig geladen, wird aus dem Hinweis sofort der Knopf
+beiStand(() => { if (bereit()) document.querySelectorAll('p.diktat').forEach(p => p.replaceWith(zuDom(SPRICHKNOPF()))); else document.querySelectorAll('[data-hoerlade]').forEach(e => { e.textContent = ladeText(); }); });
 const zuDom = h => Object.assign(document.createElement('div'), { innerHTML: String(h) }).firstElementChild;
 /** Zum Sprechen in einem Fenster: Knopf, oder der Hinweis auf das Mikro der Tastatur */
 export const SPRICHKNOPF = () => (kannSprache() ? html`<button type="button" class="knopf zweit sprechknopf" data-sprich>${ICON.mikro}<span>Antippen &amp; sprechen</span></button>` : DIKTATHILFE());

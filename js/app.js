@@ -10,6 +10,7 @@ import { istOffen, meldung } from './blatt.js';
 import { zeichneFuss } from './einstellungen.js';
 import { raeumeAuf } from './pool.js';
 import { pflege } from './planwunsch.js';
+import * as hoerwahl from './hoerwahl.js';
 import { stelleWiederHer } from './entwurf.js';
 import './woche.js';
 import './wischen.js';
@@ -100,3 +101,6 @@ if ('serviceWorker' in navigator) {
     else location.reload();
   });
 }
+
+hoerwahl.richteEin();
+hoerwahl.beiStand(s => { if (s.art === 'da' || s.art === 'fehlt') inbox.zeichne(); });

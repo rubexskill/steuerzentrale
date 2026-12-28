@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const lade = () => { try { return require('playwright'); } catch { return require(path.join(execSync('npm root -g').toString().trim(), 'playwright')); } };
 export const { chromium, webkit } = lade();
 export const WURZEL = path.resolve(import.meta.dirname, '..');
-const ART = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
+const ART = { mjs: 'text/javascript', wasm: 'application/wasm', html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', woff2: 'font/woff2' };
 
 /** ersatz(pfad, text) kann Dateien verändern, z. B. um eine neue Version vorzutäuschen */
 export function server(ersatz) {

@@ -1,6 +1,6 @@
 # Lizenzen
 
-Alles Fremde in dieser App. Es wird nichts zur Laufzeit nachgeladen.
+Alles Fremde in dieser App. Zur Laufzeit wird nur das Sprachmodell nachgeladen (einmal, siehe unten).
 
 ## Inter (Schrift, `fonts/inter.woff2`)
 SIL Open Font License 1.1, Volltext in `fonts/LICENSE-Inter.txt`. Quelle: npm `@fontsource-variable/inter` 6.0.0.
@@ -32,3 +32,8 @@ Quelle: npm `react-native-body-highlighter` 3.2.0. Nur die Zeichenpfade, kein Pr
 
 ## Wetterdaten
 [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0.
+
+## Spracherkennung (`hoeren/`)
+**Modell:** NVIDIA NeMo „STT De FastConformer Hybrid Large P&C“ ([Quelle](https://huggingface.co/nvidia/stt_de_fastconformer_hybrid_large_pc)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Verändert: von csukuangfj (k2-fsa) nach ONNX umgewandelt und auf 8 Bit verkleinert ([Datei](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-stt_de_fastconformer_hybrid_large_pc-int8)). `woerter.txt` gehört dazu. Das Modell liegt nicht in diesem Repo, die App lädt es einmal von dort, fester Stand mit Prüfsummen.
+
+**Laufzeit:** npm `onnxruntime-web` 1.31.1 (`ort.wasm.min.mjs`, `ort-wasm-simd-threaded.mjs`, `ort-wasm-simd-threaded.wasm`), MIT License, Copyright (c) Microsoft Corporation. Es gilt derselbe Lizenztext wie oben bei den Körper-Pfaden.
