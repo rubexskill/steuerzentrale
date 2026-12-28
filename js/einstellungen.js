@@ -12,6 +12,7 @@ import { wegZumGym } from './gymdaten.js';
 import { beispiele, loesche } from './eintraege.js';
 import { VERSION } from './version.js';
 import { masseText } from './hoehe.js';
+import { protokoll, leereProtokoll } from './protokoll.js';
 import { gesundheitZeile } from './gesundheitsfenster.js';
 import { vergissGesundheit } from './gesundheit.js';
 import * as zentraleKachel from './kacheln/zentrale.js';
@@ -59,7 +60,7 @@ aktionen.einstellungen = () => {
         <h3>Training</h3><div class="gruppe"><button class="gzl" data-gymweg><span class="links">Weg zum Gym<small>${wegZumGym()} Min je Richtung${hole('einstellungen').gym?.weg == null ? ', geschätzt' : ''}</small></span>${PFEIL}</button></div>
         <h3>Tagesplan</h3><div class="gruppe"><label class="gzl"><span class="links">Freizeit anzeigen<small>Leere Zeit im Plan wird grün</small></span><input class="schalter" type="checkbox" role="switch" name="freizeit" ${hole('einstellungen').anzeige?.freizeit === false ? '' : 'checked'}></label></div>
         <h3>Daten</h3><div class="gruppe"><button class="gzl" data-beispiele><span class="links" style="color:#FF6961">Beispiel- und Testdaten löschen</span></button></div>
-        <p class="hinweis" style="text-align:center">Steuerzentrale · Version ${VERSION}<br><small>${masseText()}</small></p>`;
+        <p class="hinweis" style="text-align:center">Steuerzentrale · Version ${VERSION}<br><small>${masseText()}</small></p>${protokoll().length ? html`<button class="leise" data-protokoll>Fehlerprotokoll (${protokoll().length})</button>` : ''}`;
     },
   });
   const b = offen;
@@ -67,6 +68,7 @@ aktionen.einstellungen = () => {
     if (e.target.closest('[data-jetzt]')) { gleicheAlles(); zentraleKachel.lade(); }
     if (e.target.closest('[data-lernzeiten]')) lernzeitenForm();
     if (e.target.closest('[data-gymweg]')) gymWegForm();
+    if (e.target.closest('[data-protokoll]')) protokollBlatt();
     if (e.target.closest('[data-beispiele]')) frageBeispiele();
     if (e.target.closest('[data-raus]')) {
       geraet.setze('token', null);
@@ -101,6 +103,13 @@ aktionen.einstellungen = () => {
     knopf.disabled = false;
   });
 };
+
+const wannText = z => { const d = new Date(z), n = x => String(x).padStart(2, '0'); return `${n(d.getDate())}.${n(d.getMonth() + 1)}. ${n(d.getHours())}:${n(d.getMinutes())}`; };
+function protokollBlatt() {
+  const b = blatt({ titel: 'Fehlerprotokoll', art: 'gross', inhalt: () => html`<p class="hinweis">Nur auf diesem Gerät. Nur technische Angaben, keine Inhalte. Mach ein Bildschirmfoto davon, wenn etwas nicht klappt.</p>
+    <div class="gruppe">${protokoll().map(x => html`<div class="gzl"><span class="links text">${x.text}<small>${wannText(x.zeit)} · Version ${x.v}${x.mal > 1 ? ` · ${x.mal}-mal` : ''}</small></span></div>`)}</div><button class="leise" data-leer>Leeren</button>` });
+  b.el.addEventListener('click', e => { if (e.target.closest('[data-leer]')) { leereProtokoll(); b.zu(); } });
+}
 
 function gymWegForm() {
   formular({

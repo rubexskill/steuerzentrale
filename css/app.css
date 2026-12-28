@@ -485,6 +485,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 .mikrofuss{display:flex;justify-content:space-between;margin:8px -12px -14px}.mikrofuss button{min-height:44px;padding:0 12px;color:#5EB0FF;font-size:15px}.aufnahmeschleier:not(.frei) .mikrofuss{visibility:hidden}
 .sprechknopf{display:flex;align-items:center;justify-content:center;gap:8px;flex:none}.sprechknopf svg{width:18px;height:18px;flex:none}.sprechknopf.hoert{background:var(--rot);color:#fff;animation:pochen 1.4s ease-in-out infinite}@keyframes pochen{50%{opacity:.78}}
 .mikrozeile{margin:0}
+.diktat{display:flex;align-items:center;gap:10px;flex:none;padding:10px 14px;border-radius:14px;background:rgba(10,132,255,.16);font-size:15px;line-height:1.35;color:var(--text)}.diktat svg{width:20px;height:20px;flex:none;color:#5EB0FF}
 @keyframes hoch2{from{transform:translate(-50%,-44%) scale(.95);opacity:0}}
 .aufnahme .welle{width:76px;height:76px;border-radius:99px;background:var(--rot);display:grid;place-items:center;margin:0 auto 16px;animation:welle 1.2s infinite}
 .aufnahme .welle svg{width:32px;height:32px;color:#fff}

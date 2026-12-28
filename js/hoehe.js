@@ -5,7 +5,7 @@
 // Außerdem kommen die Ränder beim Kaltstart manchmal zu spät (erst 0, dann richtig).
 
 const IPAD_LEISTE = 32;   // höchste Statusleiste auf dem iPad (24 oder 32)
-const GEDULD = 2500, KURZ = 'sz.geraet.kurz';
+const GEDULD = 1700, KURZ = 'sz.geraet.kurz';
 
 /** Reine Rechnung (siehe Tests). hoehe = null heißt: Fensterhöhe stimmt. klemmt = die App ist nicht gewachsen. */
 export function masse({ breite, hoehe, schirm, oben, app, tablet, klemmt = false }) {
@@ -36,7 +36,7 @@ function miss() {
   const m = masse({ breite: innerWidth, hoehe: innerHeight, schirm: [screen.width, screen.height], oben: raender().oben, app: navigator.standalone === true, tablet: Math.min(screen.width, screen.height) >= 700, klemmt });
   // Gewachsen: gemerkt. Noch zu kurz: etwas warten, dann aufhören, wo man es sieht.
   if (!m.fehlt && klemmt && navigator.standalone === true) merke(false);
-  if (!m.fehlt) { clearTimeout(uhr); uhr = 0; } else if (!klemmt) uhr ||= setTimeout(() => { uhr = 0; if (tippt()) return; merke(true); miss(); }, GEDULD);
+  if (!m.fehlt) { clearTimeout(uhr); uhr = 0; } else if (!klemmt) uhr ||= setTimeout(() => { if (tippt()) { uhr = 0; return; } anstoss(true); uhr = setTimeout(() => { uhr = 0; if (tippt() || !zuKurz()) return; merke(true); miss(); }, 900); }, GEDULD);
   const neu = JSON.stringify(m);
   if (neu === letzte) return;
   letzte = neu;
@@ -46,13 +46,41 @@ function miss() {
   if (m.unten0) wurzel.style.setProperty('--schirm', `max(100vh,${m.hoehe + m.fehlt}px)`); else wurzel.style.removeProperty('--schirm');   // die Seite selbst bleibt hoch, damit iOS sie noch wachsen lassen kann
   dispatchEvent(new Event('masse'));
 }
+/**
+ * Zu kurz, obwohl die App schon ganz groß war (zurück aus einer Safari-Ansicht oder einer anderen App): iOS rechnet die Größe nur neu, wenn sich an
+ * der Seite etwas ändert. Erst sanft (die Seite ist kurz einen Pixel höher, das sieht man nicht), hilft das nicht, auch der Viewport.
+ */
+const sicht = document.querySelector('meta[name=viewport]'), SICHT = sicht?.content ?? '';
+function anstoss(stark) {
+  if (navigator.standalone !== true || tippt() || !sicht || wurzel.style.minHeight) return;
+  wurzel.style.minHeight = 'calc(100vh + 1px)';
+  if (stark) sicht.content = SICHT.replace('maximum-scale=1', 'maximum-scale=1.001');
+  requestAnimationFrame(() => requestAnimationFrame(() => { sicht.content = SICHT; wurzel.style.minHeight = ''; scrollTo(0, 0); setTimeout(miss, 60); }));
+}
+const zuKurz = () => !!letzte && JSON.parse(letzte).fehlt > 0;
 miss();
 for (const n of ['resize', 'orientationchange', 'pageshow']) addEventListener(n, miss);
 document.addEventListener('focusout', () => setTimeout(miss, 400));
 const nochmal = () => { for (const ms of [120, 500, 1500]) setTimeout(miss, ms); };
 nochmal();
 // Zurück aus dem Hintergrund: iOS stellt Höhe und Rollstand manchmal erst nach und nach wieder her
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (!tippt()) scrollTo(0, 0); miss(); nochmal(); });
+// Eine Safari-Ansicht über der App meldet sich beim Schließen je nach iOS mit visibilitychange, pageshow, focus oder erst mit dem nächsten Tippen.
+let draussen = false, zuletzt = 0;
+const raus = () => { draussen = true; };
+addEventListener('blur', raus);
+document.addEventListener('click', e => { if (e.target.closest?.('a[target=_blank]')) raus(); }, true);
+function zurueck() {
+  if (document.hidden) return;
+  if (!tippt()) scrollTo(0, 0);
+  miss(); nochmal();
+  if (performance.now() < 3000 || !(draussen || zuKurz()) || Date.now() - zuletzt < 1000) return;    // beim Start wächst sie von selbst
+  zuletzt = Date.now(); draussen = false;
+  anstoss();
+  for (const ms of [400, 1100]) setTimeout(() => { if (zuKurz()) anstoss(true); }, ms);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) raus(); else zurueck(); });
+for (const n of ['pageshow', 'focus']) addEventListener(n, zurueck);
+document.addEventListener('pointerdown', () => { if (draussen) setTimeout(zurueck, 350); }, { passive: true });
 
 /** Für die Einstellungen: hilft beim Nachsehen, wenn auf einem Gerät etwas nicht passt. */
 export const masseText = () => { const r = raender(); return `Bildschirm ${screen.width}×${screen.height} · Fenster ${innerWidth}×${innerHeight} · Seite ${wurzel.offsetHeight} · App ${document.querySelector('#app').offsetHeight} · Rand ${r.oben}/${r.unten}`; };

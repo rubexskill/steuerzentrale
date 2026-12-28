@@ -6,12 +6,13 @@ import { html, zeige, $, ICON, vibriere } from './hilfe.js';
 import { geraet } from './speicher.js';
 import { schluckeKlick } from './akt.js';
 import { blatt, meldung } from './blatt.js';
-import { kannSprache, hoereZu, frageMikrofon } from './sprache.js';
+import { kannSprache, hoereZu, frageMikrofon, merkeOhneSprache } from './sprache.js';
+import { notiere } from './protokoll.js';
 
 let auf = null, merke = () => {}, schreibe = () => {};
 /** merke(text): Gesagtes ohne offenes Fenster. schreibe(hinweis): Fenster mit Tastatur */
 export const richteEin = o => { ({ merke, schreibe } = o); };
-export const DIKTAT = 'Tipp auf das Mikro unten auf der Tastatur und sprich einfach los.';
+export const DIKTAT = 'Tipp unten auf das Mikrofon der Tastatur und sprich.';
 
 const TEXTE = {
   startet: ['Mikro startet …', 'Fragt dein Gerät nach dem Mikrofon? Tipp auf „Erlauben“.'],
@@ -104,12 +105,21 @@ function liefere(a, { text }) {
 /** Fehler verständlich zeigen, immer mit Ausweg */
 function patzer(a, fehler) {
   if (auf !== a) return;
+  notiere(`Mikro: ${fehler}${a.mikroOk ? ', Mikrofon erlaubt' : ''}`);
   if (fehler === 'not-allowed' || fehler === 'nein' || fehler === 'gesperrt') {
     geraet.setze('mikroNein', true);
     return a.mikroOk ? setze(a, 'fehler', { titel: 'Spracherkennung ist abgelehnt', hilfe: 'Das Mikrofon ist erlaubt. iOS merkt sich das Nein bis zum Neustart der App.', gesperrt: true, neuladen: true })
       : setze(a, 'fehler', { titel: 'Mikrofon ist nicht erlaubt', hilfe: fehler === 'gesperrt' ? 'Dein Gerät fragt nicht mehr nach. Du kannst es selbst freischalten.' : a.knopf ? 'Versuch es nochmal und tipp auf „Erlauben“.' : 'Tipp auf „Nochmal fragen“ und dann auf „Erlauben“.', gesperrt: true });
   }
-  if (fehler === 'service-not-allowed') return setze(a, 'fehler', { titel: 'Spracherkennung ist aus', hilfe: 'Meistens ist die Diktierfunktion ausgeschaltet.', gesperrt: true });
+  // Diese App darf die Spracherkennung hier nicht benutzen. Nochmal versuchen hilft nicht: gleich zum Diktieren mit der Tastatur
+  if (fehler === 'service-not-allowed') {
+    merkeOhneSprache();
+    const { knopf, feld } = a, fenster = knopf?.closest('.blatt');
+    schliesse(a);
+    if (!knopf) return schreibe();
+    knopf.replaceWith(zuDom(DIKTATHILFE())); fenster?.querySelectorAll('[data-sprich]').forEach(k => k.remove()); feld?.focus();
+    return;
+  }
   setze(a, 'fehler', { titel: fehler === 'zeit' ? 'Keine Antwort' : 'Das hat nicht geklappt', hilfe: FEHLER[fehler] ?? 'Die Spracherkennung geht gerade nicht.', gesperrt: false });
 }
 async function frage(a) {
@@ -125,14 +135,11 @@ function nochmal(a) { a.frei = true; if (a.gesperrt) frage(a); else starte(a); }
 // ── Anleitung ────────────────────────────────────────────
 /** Schritt für Schritt, für iPhone und iPad. */
 export function anleitung() {
-  const app = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
   blatt({
     titel: 'Mikrofon freischalten', art: 'gross',
     inhalt: html`<p class="hinweis">Probier es der Reihe nach. Nach jedem Schritt das Mikro antippen.</p>
       <h3>1. App neu starten</h3><div class="gruppe"><div class="gzl"><span class="links text">Danach fragt iOS meistens wieder. Tipp dann auf „Erlauben“, beim Mikrofon und bei der Spracherkennung.</span></div><button type="button" class="gzl tat" data-mikro="neuladen">App neu starten</button></div>
       <h3>2. Mikrofon erlauben</h3><div class="gruppe"><div class="gzl"><span class="links text">Einstellungen → Apps → Safari → Mikrofon → „Fragen“ oder „Erlauben“</span></div></div>
-      <h3>3. Diktierfunktion einschalten</h3><div class="gruppe"><div class="gzl"><span class="links text">Einstellungen → Allgemein → Tastatur → „Diktierfunktion aktivieren“</span></div></div>
-      ${app ? html`<h3>4. Nur wenn nichts hilft</h3><div class="gruppe"><div class="gzl"><span class="links text">Warte, bis unten „Abgeglichen“ steht. Lösch die App vom Home-Bildschirm und füg sie in Safari neu hinzu (Teilen → Zum Home-Bildschirm). Danach brauchst du den GitHub-Schlüssel und das Gesundheits-Passwort noch einmal.</span></div></div>` : ''}
       <p class="hinweis">Sprechen geht auch ohne das alles: ins Textfeld tippen und das Mikro auf der Tastatur nehmen.</p>`,
   });
 }
@@ -171,10 +178,13 @@ document.addEventListener('click', e => {
   if (a?.schleier && e.target === a.schleier) return a.art === 'tippen' ? starte(a) : a.art === 'fehler' ? schliesse(a) : fertig(a);
   const k = e.target.closest?.(KNOPF);
   if (!k) return;
-  if (!kannSprache()) return schreibe(DIKTAT);
+  if (!kannSprache()) return schreibe();
   if (!a) return beginne({ knopf: k, frei: true });
   if (a.art === 'fehler') nochmal(a); else if (a.art === 'tippen') starte(a); else fertig(a);
 });
 /** Fenster, das gleich zuhören soll: direkt aus dem Tippen aufrufen */
 export const hoerGleich = el => { const k = $('[data-sprich]', el); if (k && kannSprache()) { beginne({ knopf: k, frei: true }); return true; } return false; };
-export const SPRICHKNOPF = () => (kannSprache() ? html`<button type="button" class="knopf zweit sprechknopf" data-sprich>${ICON.mikro}<span>Antippen &amp; sprechen</span></button>` : '');
+const DIKTATHILFE = () => html`<p class="diktat">${ICON.mikro}<span>${DIKTAT}</span></p>`;
+const zuDom = h => Object.assign(document.createElement('div'), { innerHTML: String(h) }).firstElementChild;
+/** Zum Sprechen in einem Fenster: Knopf, oder der Hinweis auf das Mikro der Tastatur */
+export const SPRICHKNOPF = () => (kannSprache() ? html`<button type="button" class="knopf zweit sprechknopf" data-sprich>${ICON.mikro}<span>Antippen &amp; sprechen</span></button>` : DIKTATHILFE());

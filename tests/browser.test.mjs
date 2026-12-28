@@ -410,12 +410,15 @@ test('Inbox: halten, sprechen, loslassen speichert mit Etikett', async () => {
     await p.context().close();
   }
 });
-test('Inbox: ohne Spracherkennung kommt ein klarer Hinweis und das Textfeld', async () => {
-  const p = await oeffne({ touch: true, vorher: falscheErkennung('', 'service-not-allowed') }), f = await finger(p), [x, y] = await mitte(p, '#mikro');
-  await f.ab(x, y); await p.clock.runFor(500); await f.auf(); await p.clock.runFor(400);
-  assert.match(await p.locator('.aufnahme').innerText(), /Spracherkennung ist aus[\s\S]*Diktierfunktion/); await p.locator('[data-mikro=schreiben]').tap(); await p.clock.runFor(400);
+test('Inbox: Spracherkennung nicht erlaubt öffnet das Textfeld mit Diktat-Hinweis und merkt es sich', async () => {
+  const p = await oeffne({ touch: true, vorher: falscheErkennung('', 'service-not-allowed') });
+  await p.locator('#mikro').tap(); await p.clock.runFor(700); await steht(p);
+  assert.equal(await p.locator('.aufnahme').count(), 0); assert.match(await p.locator('.blatt .diktat').innerText(), /Mikrofon der Tastatur/);
   await p.fill('.blatt textarea', 'Getippte Idee'); await p.locator('.blatt .knopf.blau').tap();
   assert.equal((await datei(p, 'inbox')).eintraege.at(-1).text, 'Getippte Idee');
+  assert.match(await p.evaluate(() => localStorage.getItem('sz.geraet.protokoll')), /Mikro: service-not-allowed/);
+  await p.locator('.blatt [data-zu]').tap(); await p.clock.runFor(700); await steht(p);
+  await p.locator('#mikro').tap(); assert.equal(await p.locator('.blatt textarea').evaluate(e => e === document.activeElement), true, 'beim nächsten Mal sofort die Tastatur');
   return p;
 });
 test('Inbox: „Lieber schreiben“ öffnet das Textfeld, Etikett wechselt', async () => {
@@ -1822,7 +1825,7 @@ test('Gym-App: Training steht mit Uhrzeit auf der Kachel und im Tagesplan', asyn
   const text = await p.locator('#plan').innerText(); assert.match(text, /Gym: (Push|Beine|Pull)|Laufen: Dauerlauf/, wann + von + bis);
   assert.equal(g.schreiben.filter(([d]) => d.startsWith('gym-daten')).length, 0, 'ohne Grund wird nichts geschrieben');
   await p.locator('#gym .titel').tap(); await p.clock.runFor(600); await steht(p);
-  assert.match(await p.locator('.blatt').innerText(), /Gym-App öffnen[\s\S]*Training[\s\S]*Ziele[\s\S]*Prioritäten[\s\S]*Fortschritt/);
+  assert.match(await p.locator('.blatt').innerText(), /Training[\s\S]*Ziele[\s\S]*Prioritäten[\s\S]*Fortschritt[\s\S]*In der Gym-App öffnen/);
   assert.equal(await p.locator('.blatt a.knopf').getAttribute('href'), '../gym/?von=dashboard#heute');
   return p;
 });
@@ -1911,7 +1914,7 @@ for (const [geraet, groesse, rand] of [['iPhone', [393, 852], IPHONE], ['iPad', 
     await p.locator('#mikro').tap(); await p.clock.runFor(200); await p.locator('[data-mikro=nochmal]').last().tap(); await p.clock.runFor(200);
     assert.match(await karte(p), /fragt nicht mehr nach/);
     await p.locator('.aufnahme [data-mikro=anleitung]').tap(); await p.clock.runFor(700); await steht(p);
-    assert.match(await p.locator('.blatt').innerText(), /Einstellungen → Apps → Safari → Mikrofon[\s\S]*Diktierfunktion/); assert.equal(await p.locator('.aufnahme').count(), 0);
+    assert.match(await p.locator('.blatt').innerText(), /Einstellungen → Apps → Safari → Mikrofon/); assert.equal(await p.locator('.aufnahme').count(), 0);
     return p;
   });
 }
@@ -1965,6 +1968,43 @@ test('Begrüßung: nachts „Gute Nacht“', async () => {
   for (const [z, g] of [['01:59', 'Gute Nacht'], ['04:59', 'Gute Nacht'], ['05:00', 'Guten Morgen'], ['12:00', 'Guten Tag'], ['18:00', 'Guten Abend'], ['22:59', 'Guten Abend'], ['23:00', 'Gute Nacht']]) {
     const p = await oeffne({ zeit: `${HEUTE}T${z}:00+01:00` }); assert.match(await p.locator('#gruss h1').innerText(), new RegExp(g), z); await p.context().close();
   }
+});
+
+// ── App vom Home-Bildschirm auf iPhone und iPad ──────────
+/** Wie auf dem echten iPhone: Die Spracherkennung ist da, startet das Mikro und lehnt dann ab. */
+const ALSAPP = schirm => async p => { await alsApp(schirm)(p); await p.addInitScript(() => { window.gestartet = 0; window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { window.gestartet++; setTimeout(() => { this.onerror?.({ error: 'service-not-allowed' }); this.onend?.(); }, 50); } stop() {} abort() {} }; }); };
+for (const [geraet, groesse, rand] of [['iPhone', [393, 852], IPHONE], ['iPad', [1210, 834], IPAD]]) test(`Als App (${geraet}): jedes Mikro öffnet die Tastatur zum Diktieren, Fenster ganz zu sehen und ruhig`, async () => {
+  const p = await oeffne({ zeit: undefined, touch: true, groesse, rand, tastatur: { quer: 420, hoch: 336 }, vorher: ALSAPP(groesse) });
+  const pruefe = async wo => {
+    await p.waitForTimeout(900); await feldFrei(p, wo);
+    const m = await p.evaluate(() => { const b = [...document.querySelectorAll('.blatt')].at(-1), d = b.querySelector('.diktat').getBoundingClientRect(), a = document.querySelector('#app').offsetHeight; return { unten: d.bottom, frei: a - tastatur.hoehe(), blatt: b.getBoundingClientRect().bottom, app: a, zahl: document.querySelectorAll('.blatt').length, start: window.gestartet, karte: document.querySelectorAll('.aufnahme').length }; });
+    assert.ok(m.unten <= m.frei + 1, `${wo}: Hinweis steht über der Tastatur ${JSON.stringify(m)}`); assert.ok(m.blatt <= m.app + 1, wo); assert.deepEqual([m.zahl, m.start, m.karte], [1, 0, 0], wo);
+  };
+  await p.locator('#mikro').tap(); await pruefe('Inbox'); await p.locator('.blatt [data-zu]').tap(); await p.waitForTimeout(700);
+  if (groesse[0] < 700) { await p.locator('#leiste button').nth(1).tap(); await p.waitForTimeout(500); }
+  await p.locator('.planmikro').tap(); await pruefe('Plan');
+  const oben = () => p.evaluate(() => document.querySelector('.blatt').getBoundingClientRect().top), o = await oben();
+  await p.keyboard.type('Morgen bis 10 schlafen'); await p.waitForTimeout(500); assert.equal(await oben(), o, 'springt nicht'); assert.ok(await p.locator('[data-ja]').count());
+  return p;
+});
+test('Als App: Gym-Kachel öffnet das Fenster, kein Link in den Browser', async () => {
+  const p = await oeffne({ touch: true, daten: FREI(), github: mitGym(), token: 'github_pat_test', groesse: [393, 852], rand: IPHONE, vorher: ALSAPP([393, 852]) }), start = p.url(); await ruhe(p);
+  await p.locator('[data-tab=mehr]').tap(); await p.clock.runFor(400); await p.locator('.menue button', { hasText: 'Gym' }).tap(); await p.waitForTimeout(700); await p.clock.runFor(300);
+  for (const sel of ['#gym .gymheute', '#gym .gyminnen']) {
+    await p.locator(sel).tap(); await p.clock.runFor(700); await steht(p); assert.equal(p.url(), start);
+    assert.match(await p.locator('.blatt').innerText(), /Training[\s\S]*Home-Bildschirm/); assert.equal(await p.locator('.blatt a').count(), 0);
+    await p.locator('.blatt [data-zu]').tap(); await p.clock.runFor(700); await steht(p);
+  }
+  return p;
+});
+test('Als App: nach der Safari-Ansicht wächst sie wieder auf den ganzen Bildschirm', async () => {
+  const p = await oeffne({ groesse: [393, 852], rand: IPHONE, touch: true, zeit: undefined, vorher: alsApp([393, 852]) }); await p.waitForTimeout(3100);
+  // iOS: nach dem Schließen ist das Fenster um die Statusleiste kürzer und wächst erst, wenn sich die Seite ändert
+  await p.evaluate(() => { let h = 793; Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => h }); window.stoesse = 0; new MutationObserver(() => { if (document.documentElement.style.minHeight) { window.stoesse++; setTimeout(() => { h = 852; dispatchEvent(new Event('resize')); }, 50); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); dispatchEvent(new Event('blur')); dispatchEvent(new Event('focus')); });
+  await p.waitForTimeout(2200);
+  const m = await p.evaluate(() => ({ s: stoesse, app: document.querySelector('#app').offsetHeight, leiste: document.querySelector('#leiste').getBoundingClientRect().bottom, kurz: localStorage.getItem('sz.geraet.kurz'), sicht: document.querySelector('meta[name=viewport]').content, min: document.documentElement.style.minHeight }));
+  assert.ok(m.s >= 1); assert.deepEqual([m.app, m.leiste, m.kurz, m.min], [852, 852, null, '']); assert.match(m.sicht, /viewport-fit=cover, maximum-scale=1,/);
+  return p;
 });
 
 // Zwei Tests laufen gleichzeitig, jeder in seinem eigenen Browser-Profil (das Gehirn zeichnet hier ohne Grafikkarte, mehr überlastet den Rechner)

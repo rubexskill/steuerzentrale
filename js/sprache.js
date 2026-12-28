@@ -1,8 +1,12 @@
-// Spracherkennung (Web Speech API, Deutsch). Auf manchen iPads geht sie in der Home-Bildschirm-App nicht –
-// dann melden wir das und die Inbox öffnet ein Textfeld für die Diktierfunktion der Tastatur. Ablauf und Anzeige: mikro.js
+// Spracherkennung (Web Speech API, Deutsch). Ablauf und Anzeige: mikro.js
+// Auf iPhone und iPad gibt es sie in Apps vom Home-Bildschirm nicht: Apple schaltet den Dienst dort ab (WebKit-Fehler 225298). Die Schnittstelle
+// ist trotzdem da, das Mikro geht kurz an, dann kommt „service-not-allowed“. Deshalb dort nie versuchen, sondern gleich die Tastatur zum
+// Diktieren öffnen. Meldet ein anderes Gerät dasselbe, merkt es sich das bis zum nächsten System-Update.
+import { geraet } from './speicher.js';
 
-const Erkennung = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-export const kannSprache = () => !!Erkennung;
+const Erkennung = window.SpeechRecognition ?? window.webkitSpeechRecognition, geraetText = navigator.userAgent;
+export const kannSprache = () => !!Erkennung && navigator.standalone !== true && geraet.hole('ohneSprache') !== geraetText;
+export const merkeOhneSprache = () => geraet.setze('ohneSprache', geraetText);
 
 /**
  * Startet die Aufnahme. los() sobald wirklich zugehört wird, zwischen(text) laufend, fertig({ text, fehler }) genau einmal und nie sofort.

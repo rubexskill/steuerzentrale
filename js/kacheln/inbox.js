@@ -98,7 +98,7 @@ function eingabe(hinweis, text = '') {
     titel: 'Raus aus dem Kopf',
     inhalt: html`${hinweis ? html`<p class="hinweis">${hinweis}</p>` : ''}
       <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do, Termin, Plan …" data-diktat enterkeyhint="done">${text}</textarea>
-      <div class="knoepfe" style="margin:0">${SPRICHKNOPF()}<button class="knopf blau">Merken</button></div></form>`,
+      ${kannSprache() ? '' : SPRICHKNOPF()}<div class="knoepfe" style="margin:0">${kannSprache() ? SPRICHKNOPF() : ''}<button class="knopf blau">Merken</button></div></form>`,
     beimZu: () => { offen = null; s.zu(); },
   });
   s = schreibfeld(offen, text);

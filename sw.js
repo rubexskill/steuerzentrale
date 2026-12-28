@@ -4,7 +4,7 @@ const CACHE = `steuerzentrale-v${VERSION}`;
 const DATEIEN = [
   './', 'index.html', 'manifest.json', 'css/app.css', 'fonts/inter.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['akt', 'anziehen', 'app', 'aufraeumen', 'blatt', 'einstellungen', 'eintraege', 'entwurf', 'farben', 'feder', 'figur', 'gehirn', 'geste', 'gesundheit', 'gesundheitsfenster', 'github', 'gymdaten', 'gymplan', 'mikro', 'hausaufgaben', 'hausaufgabentext', 'hilfe', 'hoehe', 'klausur', 'koerper', 'koerper-pfade', 'leiste', 'lernen', 'lernplantext', 'mischen', 'netz', 'netz3d', 'planbefehl', 'planer', 'planwunsch', 'pool', 'rand', 'speicher', 'sprache', 'sync', 'tastatur', 'tresor', 'version', 'verteilen', 'vorlage', 'wetterdaten', 'wischen', 'woche', 'zeit'].map(n => `js/${n}.js`),
+  ...['akt', 'anziehen', 'app', 'aufraeumen', 'blatt', 'einstellungen', 'eintraege', 'entwurf', 'farben', 'feder', 'figur', 'gehirn', 'geste', 'gesundheit', 'gesundheitsfenster', 'github', 'gymdaten', 'gymplan', 'mikro', 'hausaufgaben', 'hausaufgabentext', 'hilfe', 'hoehe', 'klausur', 'koerper', 'koerper-pfade', 'leiste', 'lernen', 'lernplantext', 'mischen', 'netz', 'netz3d', 'planbefehl', 'planer', 'planwunsch', 'protokoll', 'pool', 'rand', 'speicher', 'sprache', 'sync', 'tastatur', 'tresor', 'version', 'verteilen', 'vorlage', 'wetterdaten', 'wischen', 'woche', 'zeit'].map(n => `js/${n}.js`),
   ...['gewohnheiten', 'gym', 'inbox', 'kopf', 'plan', 'projekte', 'schritt', 'schule', 'termine', 'todos', 'wetter', 'zentrale'].map(n => `js/kacheln/${n}.js`),
 ];
 

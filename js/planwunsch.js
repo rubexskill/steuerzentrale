@@ -121,7 +121,7 @@ function fenster({ text = '', inbox, hoer } = {}) {
   if (offen) return offen.setze(text);
   let ergebnis = null, uhr, fertig = false;
   const b = blatt({
-    titel: 'Plan ändern',
+    titel: 'Plan ändern', art: 'gross',      // immer gleich hoch: Nichts springt, wenn darin etwas dazukommt
     beimZu: () => { ab(); clearTimeout(uhr); offen = null; if (!fertig && inbox && feld().value.trim()) { const t = feld().value.trim(); meldung('Nichts geändert', { text: 'In die Inbox', tu: () => inbox(t) }, 6000); } },
     inhalt: html`<form class="pansage"><textarea class="eingabe" name="text" rows="2" placeholder="z. B. Ich will bis 10 schlafen" enterkeyhint="done" data-diktat aria-label="Was soll sich ändern?">${text}</textarea>
       ${SPRICHKNOPF()}</form><div data-schau></div>`,

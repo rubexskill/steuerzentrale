@@ -12,8 +12,9 @@ import { arten, loesche } from '../eintraege.js';
 import { koerper, belastet, fehlend } from '../koerper.js';
 
 export const dateien = ['gym', 'plan', 'termine', 'einstellungen'];
-/** Die Gym-App liegt auf derselben Adresse. `von` zeigt dort den Rückweg. */
-export const GYMAPP = '../gym/?von=dashboard#heute';
+// iOS kann aus einer App vom Home-Bildschirm keine andere solche App öffnen. Ein Link landet in einer halben Safari-Ansicht. Darum steht hier alles direkt,
+// und den Link gibt es nur im normalen Browser.
+const GYMAPP = '../gym/?von=dashboard#heute', alsApp = navigator.standalone === true;
 arten.training = { datei: 'gym', feld: 'trainings', name: 'Training', titel: t => t.art || 'Training' };
 
 const stufe = (n, liste) => (n == null ? '' : liste.find(([bis]) => n < bis)[1]);
@@ -66,9 +67,9 @@ export function zeichne() {
   const stand = alt <= 0 ? 'diese Woche' : alt === 1 ? 'Werte von gestern' : `Werte: vor ${alt} T.`;
   const T = training(), S = streak(), Z = erstesZiel(), prio = (gymDaten().ziele?.prioritaeten ?? []).map(p => p?.name).filter(Boolean);
   zeige($('#gym'), html`<div class="kopfzeile"><button class="titel gross" data-akt="gym">Gym &amp; Health</button><button class="neben gross" data-akt="gym">${S.w ? html`🔥 ${S.w} Wo. in Folge` : S.n != null && S.z ? `${S.n} von ${S.z} diese Woche` : !T && gymGelesen() && !alt ? 'Plan fehlt ›' : stand}</button></div>
-    ${T ? html`<button class="gymheute" data-akt="gymApp"><span class="eine"><b>${T.wann ? T.wann + ': ' : ''}${T.name}</b></span><small class="${T.voll ? 'voll' : ''}">${T.zeit}</small></button>
+    ${T ? html`<button class="gymheute" data-akt="gym"><span class="eine"><b>${T.wann ? T.wann + ': ' : ''}${T.name}</b></span><small class="${T.voll ? 'voll' : ''}">${T.zeit}</small></button>
       ${Z || prio.length ? html`<p class="gymziel eine">${Z ? html`Ziel: <b>${Z.titel}</b> ${zielText(Z)}` : html`Zuerst: <b>${prio.slice(0, 3).join(', ')}</b>`}</p>` : ''}` : ''}
-    <div class="gyminnen tipp" data-akt="gymApp" role="button" tabindex="0" aria-label="Gym-App öffnen"><span class="koerper"></span>
+    <div class="gyminnen tipp" data-akt="gym" role="button" tabindex="0" aria-label="Training und Werte ansehen"><span class="koerper"></span>
     <div class="werte">${werte(w).map(x => html`<div class="wert"><span class="wn">${x.name}</span>
       <span class="wz" style="color:${x.farbe}">${x.z ?? '–'}${x.e && x.z != null ? html`<small>${x.e}</small>` : ''}</span><span class="wu ${x.offen ? 'zweizeilig' : 'eine'}">${x.z == null ? 'noch leer' : x.u}</span>
       <span class="balken" ${x.offen ? 'hidden' : ''}>${x.ziel ? html`<u style="left:${klemme(x.ziel[0] * 10, 0, 100)}%;width:${klemme((x.ziel[1] - x.ziel[0]) * 10, 0, 100)}%"></u>` : ''}<i style="width:${klemme(x.p ?? 0, 0, 100)}%;background:${x.farbe}"></i></span></div>`)}
@@ -90,14 +91,13 @@ function ausGymApp() {
 }
 
 let offen = null;
-aktionen.gymApp = () => { location.href = GYMAPP; };
 aktionen.gym = () => {
   if (offen) return;
   const inhalt = () => {
     const alle = trainings(), woche = wochentage(tag()), p = belastet(alle, woche[0], woche[6]), g = aktuell();
     const diese = alle.filter(t => t.datum >= woche[0] && t.datum <= woche[6]).sort((a, b) => b.datum.localeCompare(a.datum)), fehlt = fehlend(p);
     const schaetz = [g?.schlafGeschaetzt && g.schlaf != null && 'Schlaf', g?.erholungGeschaetzt && g.erholung != null && 'Erholung', g?.belastungGeschaetzt && g.belastung != null && 'Belastung'].filter(Boolean);
-    return html`<a class="knopf blau" style="flex:none" href="${GYMAPP}">Gym-App öffnen</a>${ausGymApp()}<div class="zweikoerper"><figure>${koerper(p)}vorne</figure><figure>${koerper(p, 'hinten')}hinten</figure></div>
+    return html`${ausGymApp()}${alsApp ? html`<p class="hinweis">Trainieren und eintragen: Öffne die Gym-App über ihr Symbol auf dem Home-Bildschirm.</p>` : html`<a class="knopf zweit" style="flex:none" href="${GYMAPP}">In der Gym-App öffnen</a>`}<div class="zweikoerper"><figure>${koerper(p)}vorne</figure><figure>${koerper(p, 'hinten')}hinten</figure></div>
       ${diese.length ? html`<p class="hinweis" style="text-align:center">${fehlt.length ? html`Fehlt diese Woche: <b style="color:var(--orange)">${fehlt.join(', ')}</b>` : 'Diese Woche war alles dran.'}</p>
       <h3>Diese Woche</h3><div class="gruppe">${diese.map(t => html`<div class="gzl"><span class="links">${t.name || t.art || 'Training'}<small>${TAGE[datumVon(t.datum).getDay()]}${t.min ? ` · ${dauerText(t.min)}` : ''}${t.notiz ? ' · ' + t.notiz : ''}</small></span>${t.auto ? '' : html`<button class="rund" data-weg="${t.id}" aria-label="Training löschen">${ICON.zu}</button>`}</div>`)}</div>` : ''}
       ${g ? html`<h3>Werte</h3><div class="gruppe">${[['Schlaf', g.schlafMin && `${Math.floor(g.schlafMin / 60)} h ${g.schlafMin % 60} min`], ['Schritte', g.schritte?.toLocaleString('de-DE')], [g.energieName, g.energie != null && `${g.energie.toLocaleString('de-DE')} kcal`], ['HRV', g.hrv && `${g.hrv} ms`], ['Ruhepuls', g.ruhepuls && `${g.ruhepuls} Schläge/min`]].filter(([, v]) => v).map(([n, v]) => html`<div class="gzl"><span class="links">${n}</span><b>${v}</b></div>`)}</div>
@@ -108,4 +108,4 @@ aktionen.gym = () => {
   offen = blatt({ titel: 'Gym & Health', art: 'gross', dateien: ['plan', 'termine', 'einstellungen'], inhalt, beimZu: () => { offen = null; } });
   offen.el.addEventListener('click', e => { const k = e.target.closest('[data-weg]'); if (k) loesche([['training', k.dataset.weg]]); });
 };
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('gyminnen')) { e.preventDefault(); aktionen.gymApp(); } });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('gyminnen')) { e.preventDefault(); aktionen.gym(); } });
