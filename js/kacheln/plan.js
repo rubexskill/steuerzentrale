@@ -628,7 +628,7 @@ arten.block = { datei: 'plan', feld: 'bloecke', name: 'Block', titel: b => b.tit
 export function blockForm(b) {
   const neu = !b.id;
   formular({
-    titel: neu ? 'Neuer Block' : 'Block',
+    titel: neu ? 'Neuer Block' : 'Block', entwurf: ['block', b],
     felder: [
       { name: 'titel', text: 'Was?', platz: 'z. B. Mathe lernen' },
       { name: 'datum', text: 'Tag', art: 'date' },

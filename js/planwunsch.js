@@ -12,6 +12,7 @@ import { plane, kontext, pruefe } from './planer.js';
 import { jetztStand } from './verteilen.js';
 import { istHausaufgabe } from './hausaufgabentext.js';
 import { faecher } from './hausaufgaben.js';
+import { oeffner, sichere } from './entwurf.js';
 
 const stand = () => jetztStand(hole);
 const verstehe = (text, s = stand()) => versteh(text, kontext(s, t => istHausaufgabe(t, undefined, faecher())));
@@ -144,9 +145,10 @@ function fenster({ text = '', inbox } = {}) {
   }
   const offeneZeit = () => { const f = wannFertig(new Date()); return `, bis spätestens ${f.tag > tag() ? 'morgen ' : ''}${f.h}:00`; };
   const zu = f => { fertig = true; b.zu(); f(); };
-  offen = { b, setze(t) { feld().value = t; rechne(); } };
+  const halteFest = () => sichere('plan', { text: feld().value });
+  offen = { b, setze(t) { feld().value = t; halteFest(); rechne(); } };
   const ab = beiAenderung(n => { if (['plan', 'termine', 'plan-wuensche', 'einstellungen'].includes(n)) rechne(); });
-  el.addEventListener('input', e => { if (e.target === feld()) { clearTimeout(uhr); uhr = setTimeout(rechne, 200); } });
+  el.addEventListener('input', e => { if (e.target === feld()) { halteFest(); clearTimeout(uhr); uhr = setTimeout(rechne, 200); } });
   el.addEventListener('diktat', e => offen.setze(e.detail));
   const absenden = () => { clearTimeout(uhr); rechne(); feld().blur(); };
   el.addEventListener('submit', e => { e.preventDefault(); absenden(); });
@@ -168,9 +170,10 @@ function fenster({ text = '', inbox } = {}) {
     else if (d.beispiel) offen.setze(d.beispiel);
   });
   rechne();
-  if (!text) feld().focus();
+  if (text) halteFest(); else feld().focus();
 }
 aktionen.planAendern = () => fenster();
+oeffner.plan = d => fenster(d);
 
 /** Aus Diktat und Inbox: Betrifft der Text den Tagesplan? Dann Vorschau statt Inbox. `inbox(text)` legt ihn doch dort ab. */
 export function planAnsage(text, inbox) {

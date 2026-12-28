@@ -6,6 +6,7 @@ import { blatt, formular, meldung } from './blatt.js';
 import { liesHausaufgaben, alsLernaufgabe } from './hausaufgabentext.js';
 import { verteile, alsBlock, offeneMinuten, jetztStand } from './verteilen.js';
 import { kannSprache } from './sprache.js';
+import { oeffner, sichere } from './entwurf.js';
 
 /** Fächer, die schon irgendwo vorkommen, erkennt die Eingabe auch */
 export const faecher = () => { const { hausaufgaben, klausuren } = hole('schule'); return [...new Set([...hausaufgaben, ...klausuren].map(x => String(x.fach ?? '').trim()).filter(Boolean))]; };
@@ -66,7 +67,7 @@ export function hausaufgabenBlatt({ text = '', inbox = '' } = {}) {
     },
     loeschen: a.neu ? null : () => { liste = liste.filter(x => x.id !== a.id); male(); },
   });
-  const setze = t => { text = t; lies(); male(); };
+  const setze = t => { if (t !== text) sichere('hausaufgaben', { text: t, inbox }); text = t; lies(); male(); };
   feld.addEventListener('input', () => setze(feld.value));
   feld.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); feld.blur(); } });
   b.el.addEventListener('diktat', e => { feld.value = [feld.value.trim(), e.detail].filter(Boolean).join(', '); setze(feld.value); });
@@ -86,6 +87,8 @@ export function hausaufgabenBlatt({ text = '', inbox = '' } = {}) {
   if (!text) feld.focus();   // direkt im Antippen, sonst öffnet iOS keine Tastatur
   return b;
 }
+
+oeffner.hausaufgaben = hausaufgabenBlatt;
 
 // ── Hausaufgabe und ihre Blöcke im Plan gehören zusammen ──
 /** Abgehakt oder wieder offen: Die Blöcke ab heute ziehen mit. */

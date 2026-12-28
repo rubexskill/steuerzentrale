@@ -10,6 +10,7 @@ import { liesLernplan, gleichesFach, fachSchluessel } from './lernplantext.js';
 import { verteile, verteileNeu, betroffene, offeneAufgaben, offeneMinuten, alsBlock, jetztStand, lernzeiten, LERNZEITEN, blockTitel } from './verteilen.js';
 import { schluessel } from './github.js';
 import { zustand } from './sync.js';
+import { oeffner, sichere } from './entwurf.js';
 
 const klausurVon = id => hole('schule').klausuren.find(k => k.id === id);
 export const stand = () => jetztStand(hole);
@@ -65,8 +66,8 @@ function uebernimmPool(plaene) {
 }
 
 /** „Lernblöcke einfügen“: Text → Vorschau → Pool → gleich der Verteil-Vorschlag */
-export function einfuegeBlatt(ausKlausur) {
-  let text = '', plaene = null;
+export function einfuegeBlatt(ausKlausur, text = '') {
+  let plaene = null;
   const b = blatt({
     titel: 'Lernblöcke einfügen', abbruch: true, geaendert: () => !!plaene,
     inhalt: () => {
@@ -82,6 +83,7 @@ export function einfuegeBlatt(ausKlausur) {
         <div class="knoepfe klebt"><button class="knopf zweit" data-zurueck>Text ändern</button><button class="knopf blau" data-los ${n.length ? '' : 'disabled'}>${n.length ? `${mehrzahl(n.length, 'Aufgabe', 'Aufgaben')} übernehmen` : 'Nichts zu übernehmen'}</button></div>`;
     },
   });
+  b.el.addEventListener('input', e => { if (e.target.matches('textarea')) sichere('lernplan', { text: e.target.value, ausKlausur }); });
   const melde = t => { const f = $('[data-fehler]', b.el); f.textContent = t; f.hidden = false; };
   const weiter = () => {
     text = $('textarea', b.el).value;
@@ -187,6 +189,7 @@ arten.lernaufgabe = { datei: 'lernpool', feld: 'aufgaben', name: 'Lernaufgabe', 
 export const poolListe = (L, mitFach = true) => html`<div class="gruppe">${L.aufgaben.map(a => html`<button class="gzl" ${a.hausaufgabe ? html`data-h="${a.hausaufgabe}" ${zeile('aufgabe', a.hausaufgabe)}` : html`data-pool="${a.id}" ${zeile('lernaufgabe', a.id)}`}><span class="links text">${mitFach ? blockTitel(a.fach, a.titel ?? '') : a.titel}${a.bis ? html`<small>bis ${kurzesDatum(a.bis)}</small>` : ''}</span><small>${dauerText(L.offen(a))}</small></button>`)}</div>`;
 
 aktionen.lernEinfuegen = () => einfuegeBlatt();
+oeffner.lernplan = d => einfuegeBlatt(d.ausKlausur, d.text);
 aktionen.lernVerteilen = () => verteilBlatt();
 aktionen.lernNeu = () => verteilBlatt({ stoss: true });
 

@@ -10,6 +10,7 @@ import { kannSprache, hoereZu } from '../sprache.js';
 import { istHausaufgabe } from '../hausaufgabentext.js';
 import { hausaufgabenBlatt, faecher } from '../hausaufgaben.js';
 import { planAnsage } from '../planwunsch.js';
+import { oeffner, sichere, verwirf } from '../entwurf.js';
 
 export const dateien = ['inbox'];
 // „lernplan“ entsteht nur über den Knopf in der Klausur-Ansicht, dort steht auch die Klausur dabei.
@@ -64,7 +65,7 @@ aktionen.etikett = el => {
 arten.inbox = {
   datei: 'inbox', feld: 'eintraege', name: 'Inbox', titel: e => e.text,
   bearbeite: e => (e.art === 'lernplan' ? klausurBlatt(e.klausur) : e.art === 'hausaufgabe' && istNeu(e) ? hausaufgabenBlatt({ text: e.text, inbox: e.id }) : formular({
-    titel: 'Eintrag',
+    titel: 'Eintrag', entwurf: ['inbox', e],
     felder: [{ name: 'text', text: 'Text', art: 'lang' }, { name: 'art', text: 'Etikett', art: 'wahl', optionen: [['idee', 'Idee'], ['termin', 'Termin'], ['todo', 'To-do'], ['hausaufgabe', 'Hausaufgabe']] }],
     werte: { ...e, art: WAHL.includes(e.art) ? e.art : 'idee' },
     speichern: w => (w.text ? void speichere('inbox', 'eintraege', { ...e, ...w }) : 'Das Feld ist leer.'),
@@ -75,9 +76,8 @@ arten.inbox = {
 
 // ── Schnell-Eingabe zum Tippen/Diktieren ─────────────────
 let offen = null;
-function eingabe(hinweis) {
+function eingabe(hinweis, text = '') {
   if (offen) return;
-  let text = '';
   // Das Textfeld bleibt immer dasselbe, nur die Liste darunter wird neu gezeichnet. Sonst ginge die Tastatur zu und wieder auf.
   const liste = () => {
       const l = neueste(), alt = hole('inbox').eintraege.filter(e => !istNeu(e)).sort((a, b) => (b.geaendert ?? '').localeCompare(a.geaendert ?? '')).slice(0, 5);
@@ -87,7 +87,7 @@ function eingabe(hinweis) {
   offen = blatt({
     titel: 'Raus aus dem Kopf',
     inhalt: html`${hinweis ? html`<p class="hinweis">${hinweis}</p>` : ''}
-      <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do, Termin, Plan …" enterkeyhint="done"></textarea>
+      <form style="display:flex;flex-direction:column;gap:12px"><textarea class="eingabe" name="text" rows="3" placeholder="Idee, To-do, Termin, Plan …" enterkeyhint="done">${text}</textarea>
       <div class="knoepfe" style="margin:0">${kannSprache() ? html`<button type="button" class="knopf zweit" data-sprich>Halten &amp; sprechen</button>` : ''}<button class="knopf blau">Merken</button></div></form><div data-liste></div>`,
     beimZu: () => { offen = null; const t = text; text = ''; merke(t); },   // Getipptes geht nie verloren
   });
@@ -95,13 +95,14 @@ function eingabe(hinweis) {
   liste();
   const el = offen.el, feld = () => $('textarea', el), oben = () => [...document.querySelectorAll('.schleier:not(.geht)')].at(-1)?.contains(el);
   // Geht dabei ein anderes Fenster auf (Hausaufgaben, Plan), bekommt es den Platz
-  const ab = () => { const t = text; text = ''; feld().value = ''; merke(t); if (oben()) feld().focus(); else feld().blur(); };
-  el.addEventListener('input', e => { if (e.target.name === 'text') text = e.target.value; });
+  const ab = () => { const t = text; text = ''; feld().value = ''; verwirf(); merke(t); if (oben()) feld().focus(); else feld().blur(); };
+  el.addEventListener('input', e => { if (e.target.name === 'text') { text = e.target.value; sichere('inbox', { text }); } });
   el.addEventListener('submit', e => { e.preventDefault(); if (text.trim()) ab(); else feld().focus(); });
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.name === 'text') { e.preventDefault(); if (text.trim()) ab(); } });
   feld().focus(); // direkt im Antippen, sonst öffnet iOS keine Tastatur
 }
 aktionen.inboxListe = () => eingabe();
+oeffner.inbox = d => eingabe('', d.text);
 
 // ── Halten & reinsprechen (Kachel, Mikro-Knopf oben, Knopf im Fenster) ──
 let auf = null;

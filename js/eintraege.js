@@ -3,10 +3,13 @@
 import { html } from './hilfe.js';
 import { hole, entferne } from './speicher.js';
 import { gehalten } from './akt.js';
-import { menue, meldung } from './blatt.js';
+import { menue, meldung, setzeFort } from './blatt.js';
+import { oeffner } from './entwurf.js';
 
 export const arten = {};
 export const finde = (art, id) => hole(arten[art].datei)[arten[art].feld].find(e => e.id === id);
+
+oeffner.formular = d => setzeFort((art, e) => arten[art].bearbeite(e.id ? finde(art, e.id) ?? { ...e, id: undefined } : e), d);
 
 /** Attribute für eine Zeile: langes Drücken und (außer wischen = false) nach links wischen. */
 export const zeile = (art, id, wischen = true) => html`data-halten="eintrag" data-art="${art}" data-id="${id}" ${wischen ? 'data-wisch' : ''}`;

@@ -55,7 +55,7 @@ export async function lade(erzwingen) {
 function form(p = {}) {
   const neu = !p.id;
   formular({
-    titel: neu ? 'Neues Projekt' : 'Projekt',
+    titel: neu ? 'Neues Projekt' : 'Projekt', entwurf: ['projekt', p],
     felder: [
       { name: 'name', text: 'Name' }, { name: 'naechster', text: 'Nächster Schritt' },
       { name: 'farbe', text: 'Farbe', art: 'farbe' },

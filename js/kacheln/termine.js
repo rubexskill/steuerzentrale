@@ -43,7 +43,7 @@ export function zeichne() {
 export function terminForm(t = {}) {
   const neu = !t.id;
   formular({
-    titel: neu ? 'Neuer Termin' : 'Termin',
+    titel: neu ? 'Neuer Termin' : 'Termin', entwurf: ['termin', t],
     felder: [
       { name: 'titel', text: 'Was?', platz: 'z. B. Zahnarzt' },
       [{ name: 'datum', text: 'Tag', art: 'date' }],

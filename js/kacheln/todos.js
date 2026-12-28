@@ -56,7 +56,7 @@ aktionen.todo = el => {
 arten.todo = {
   datei: 'todos', feld: 'todos', name: 'To-do', titel: t => t.titel,
   bearbeite: t => formular({
-    titel: 'To-do',
+    titel: 'To-do', entwurf: ['todo', t],
     felder: [{ name: 'titel', text: 'To-do' }, { name: 'wann', text: 'Wann?', art: 'wahl', optionen: [['heute', 'Heute'], ['irgendwann', 'Irgendwann']] }],
     werte: { ...t, wann: wannTodo(t) },
     speichern: w => (w.titel ? void speichere('todos', 'todos', { ...t, ...w }) : 'Das Feld ist leer.'),

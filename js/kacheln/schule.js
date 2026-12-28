@@ -51,7 +51,7 @@ aktionen.aufgabeFertig = el => {
 export function aufgabeForm(h = {}) {
   const neu = !h.id;
   formular({
-    titel: neu ? 'Neue Hausaufgabe' : 'Hausaufgabe',
+    titel: neu ? 'Neue Hausaufgabe' : 'Hausaufgabe', entwurf: ['aufgabe', h],
     felder: [[{ name: 'fach', text: 'Fach' }, { name: 'bis', text: 'Bis', art: 'date' }], { name: 'aufgabe', text: 'Was ist auf?', platz: 'z. B. Aufgaben S. 12' }, { name: 'minuten', text: 'Dauer in Minuten', zahl: true, platz: '20' },
       { name: 'link', text: 'Whiteboard-Link (leer = Standard)', platz: 'https://… oder App-Link' }],
     werte: h,

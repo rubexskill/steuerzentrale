@@ -116,7 +116,7 @@ export const oeffneBlock = b => (b.art === 'lernen' ? lernBlatt(b.id) : blockFor
 export function klausurForm(k = {}) {
   const neu = !k.id;
   formular({
-    titel: neu ? 'Neue Klausur' : k.fach || 'Klausur',
+    titel: neu ? 'Neue Klausur' : k.fach || 'Klausur', entwurf: ['klausur', k],
     felder: [{ name: 'fach', text: 'Fach' }, { name: 'art', text: 'Art', art: 'wahl', optionen: Object.entries(ARTEN) },
       [{ name: 'datum', text: 'Wann?', art: 'date' }, { name: 'zeit', text: 'Uhrzeit', art: 'time' }],
       { name: 'themen', text: 'Themen (eins pro Zeile)', art: 'lang', zeilen: 4 },

@@ -55,7 +55,7 @@ arten.gewohnheit = {
 function form(g = {}) {
   const neu = !g.id;
   formular({
-    titel: neu ? 'Neue Gewohnheit' : 'Gewohnheit',
+    titel: neu ? 'Neue Gewohnheit' : 'Gewohnheit', entwurf: ['gewohnheit', g],
     felder: [{ name: 'name', text: 'Name', platz: 'z. B. Lesen' }, { name: 'ziel', text: 'Ziel', platz: '15 Min' }, { name: 'farbe', text: 'Farbe', art: 'farbe' },
       { name: 'tage', text: 'Serie bis gestern (Tage)', zahl: true, platz: '0' }],
     werte: { farbe: 'gruen', ...g, tage: g.id ? serie({ ...g, erledigt: (g.erledigt ?? []).filter(t => t < tag()) }) || '' : '' },

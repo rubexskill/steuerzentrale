@@ -6,6 +6,7 @@ import { px, proBild, beginnt, endet } from './geste.js';
 import { Feder, bewege, ruhig } from './feder.js';
 import { tasten, beiTasten, aktivesFeld } from './tastatur.js';
 import { schluckeKlick } from './akt.js';
+import { sichere, verwirf } from './entwurf.js';
 
 const offen = [];
 export const istOffen = () => offen.length > 0;
@@ -38,6 +39,7 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
       s.classList.add('geht');
       b.fahrt.zu(() => s.remove());
       ab();
+      verwirf();
       beimZu?.();
       if (vorher?.isConnected && !vorher.matches('input,textarea')) vorher.focus?.({ preventScroll: true });
     },
@@ -264,11 +266,15 @@ function gruppen(felder, werte) {
  * Formular in einem Fenster: oben „Abbrechen“ und „Fertig“. felder: [{ name, text, art, platz }], [[feld, feld]] geht auch.
  * speichern(werte) darf einen Fehlertext zurückgeben, dann bleibt das Fenster offen.
  * Fängt das Formular leer an, ist die Tastatur sofort da.
+ * entwurf: [art, eintrag] sichert Angefangenes, bis das Fenster zugeht (js/entwurf.js).
  */
-let formNr = 0;
-export function formular({ titel, felder, werte = {}, speichern, loeschen, text = 'Fertig', oben = '', extra = [] }) {
+let formNr = 0, weiter = null;
+/** wieder(art, eintrag) öffnet das Formular zum Bearbeiten, danach stehen die gesicherten Werte darin. */
+export const setzeFort = (wieder, { art, eintrag, werte }) => { weiter = werte; try { wieder(art, eintrag); } finally { weiter = null; } };
+export function formular({ titel, felder, werte = {}, speichern, loeschen, text = 'Fertig', oben = '', extra = [], entwurf }) {
   const nr = 'form' + ++formNr;
-  let anders = false;
+  let anders = !!weiter;
+  if (weiter) werte = { ...werte, ...weiter };
   const b = blatt({
     titel, abbruch: true, geaendert: () => anders,
     rechts: html`<button class="fertigknopf" data-fertig form="${nr}">${text}</button>`,
@@ -277,20 +283,21 @@ export function formular({ titel, felder, werte = {}, speichern, loeschen, text 
       ${loeschen ? html`<div class="gruppe"><button type="button" class="gzl tat rot" data-weg>Löschen</button></div>` : ''}</form>`,
   });
   const form = $('form', b.el);
-  form.addEventListener('input', () => { anders = true; });
   const erstes = $('.eintrag1 input', form);
   if (erstes && !erstes.value) erstes.focus({ preventScroll: true });   // direkt im Antippen, sonst öffnet iOS keine Tastatur
   const lies = () => ({
     ...Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])),
     ...Object.fromEntries($$('[data-feld]', form).map(d => [d.dataset.feld, d.dataset.wert])),
   });
+  const halteFest = () => { anders = true; if (entwurf) sichere('formular', { art: entwurf[0], eintrag: entwurf[1], werte: lies() }); };
+  form.addEventListener('input', halteFest);
   form.addEventListener('click', e => {
     const k = e.target.closest('[data-farbe],[data-wahl]');
     if (k) {
       const box = k.closest('[data-feld]');
-      anders = true;
       box.dataset.wert = k.dataset.farbe ?? k.dataset.wahl;
       $$('button', box).forEach(x => x.setAttribute('aria-pressed', x === k));
+      halteFest();
     }
     if (e.target.closest('[data-weg]')) { b.zu(); loeschen(); }
     const x = e.target.closest('[data-extra]');

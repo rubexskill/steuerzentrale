@@ -10,6 +10,7 @@ import { istOffen, meldung } from './blatt.js';
 import { zeichneFuss } from './einstellungen.js';
 import { raeumeAuf } from './pool.js';
 import { pflege } from './planwunsch.js';
+import { stelleWiederHer } from './entwurf.js';
 import './woche.js';
 import './wischen.js';
 import './rand.js';
@@ -76,6 +77,7 @@ document.fonts?.ready.then(() => passend($('#raster')));
 
 beiZustand(z => { if (z.art === 'gut') setTimeout(ordnung); });
 ordnung();
+stelleWiederHer();
 starteSync().then(() => { projekte.lade(); zentrale.lade(); });
 wetter.lade();
 

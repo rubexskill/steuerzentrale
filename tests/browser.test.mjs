@@ -1659,6 +1659,29 @@ test('Drehen: Das erste Bild sitzt, danach rückt nichts mehr nach', async () =>
   return p;
 });
 
+test('iOS beendet die App im Hintergrund: Angefangenes steht beim nächsten Start wieder da', async () => {
+  const p = await oeffne({ touch: true, groesse: [393, 852], rand: IPHONE }), feld = '.blatt textarea';
+  const neu = async () => { await p.reload(); await p.clock.runFor(1200); await p.waitForTimeout(400); };
+  const zu = async () => { for (let i = 0; i < 3 && await p.locator('.schleier').count(); i++) { await p.locator('.blatt [data-zu]').last().tap(); await p.clock.runFor(700); await p.waitForTimeout(400); } };
+  // Freitext
+  await p.locator('#mikro').tap(); await p.clock.runFor(500); await p.locator(feld).fill('eine halbe Idee'); await neu();
+  assert.equal(await p.locator(feld).inputValue(), 'eine halbe Idee');
+  await p.locator('.blatt .blau').tap(); await p.clock.runFor(700); await zu();
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('sz.daten.inbox')).eintraege.filter(e => e.text === 'eine halbe Idee').length), 1);
+  await neu(); assert.equal(await p.locator('.schleier').count(), 0, 'nach dem Merken geht nichts mehr von selbst auf');
+  // Plan per Sprache
+  await p.locator('.planmikro').tap(); await p.clock.runFor(500); await p.locator(feld).fill('Heute nicht ins Gym'); await neu();
+  assert.equal(await p.locator('.blatt h2').textContent(), 'Plan ändern'); assert.equal(await p.locator(feld).inputValue(), 'Heute nicht ins Gym'); await zu();
+  // Formular: ein bestehender Termin mit geändertem Namen und neuer Farbe
+  await p.locator('#termine .termin').first().tap(); await p.clock.runFor(700); await p.locator('.blatt [name=titel]').fill('Umbenannt'); await p.locator('.blatt [data-farbe]').nth(3).tap();
+  const farbe = await p.locator('.blatt [data-feld=farbe]').getAttribute('data-wert'), n = await p.evaluate(() => JSON.parse(localStorage.getItem('sz.daten.termine')).termine.length); await neu();
+  assert.equal(await p.locator('.blatt [name=titel]').inputValue(), 'Umbenannt'); assert.equal(await p.locator('.blatt [data-feld=farbe]').getAttribute('data-wert'), farbe);
+  await p.locator('.fertigknopf').tap(); await p.clock.runFor(700);
+  assert.deepEqual(await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('sz.daten.termine')).termine; return [l.length, l.filter(t => t.titel === 'Umbenannt').length]; }), [n, 1], 'geändert, nicht doppelt');
+  await neu(); assert.equal(await p.locator('.schleier').count(), 0);
+  return p;
+});
+
 // ── Tagesplan per Sprache ────────────────────────────────
 const FREI = () => { const d = daten(), z = (start, ende, titel) => ({ start, ende, titel }); d.termine.termine = []; d.einstellungen.ferien = [{ name: 'Ferien', von: '2027-03-01', bis: '2027-03-20' }]; d.einstellungen.vorlagen.ferien.bloecke = [z('09:00', '09:30', 'Aufstehen'), z('09:30', '10:00', 'Frühstück'), z('15:00', '16:00', 'Klavier üben'), z('16:15', '17:15', 'Gym'), z('19:15', '19:45', 'Abendessen'), z('22:00', '22:30', 'Schlafen')]; d.plan.bloecke = d.plan.bloecke.filter(b => ['b4', 'l1'].includes(b.id)); return d; };
 const sprich = async (p, text) => { const f = await finger(p), [x, y] = await mitte(p, '#mikro'); await p.evaluate(t => { window.sagt = t; }, text); await f.ab(x, y); await p.clock.runFor(400); await f.auf(); await p.clock.runFor(500); await steht(p); };
