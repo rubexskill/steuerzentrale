@@ -158,17 +158,20 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .pspur{position:relative;border-radius:.625rem;background:rgba(255,255,255,.03);transition:background .2s}
 .pspur.ziel{background:rgba(10,132,255,.12)}
 /* Tagesvorlage: feste Zeiten, nur angedeutet */
-.vorlage{display:flex;flex-direction:column;justify-content:center;position:absolute;top:0;bottom:0;border-radius:.5rem;background:repeating-linear-gradient(135deg,rgba(255,255,255,.055) 0 .25rem,rgba(255,255,255,.02) .25rem .5rem);font-weight:500;color:#9A9AA2;padding:0 .4375rem;pointer-events:none;white-space:nowrap}
+.vorlage{display:flex;flex-direction:column;justify-content:center;position:absolute;top:0;bottom:0;border-radius:.5rem;background:repeating-linear-gradient(135deg,rgba(255,255,255,.055) 0 .25rem,rgba(255,255,255,.02) .25rem .5rem);font-weight:500;color:#9A9AA2;padding:0 .4375rem;white-space:nowrap;cursor:pointer}
+/* Routinen haben Schritte: ein eigener Block in ruhigem Lila */
+.vroutine{background:color-mix(in srgb,#B9B6FF 20%,#1B1B1E);color:#D9D7FF}.vroutine>.schild{background:#3A3950!important;color:#E4E2FF!important}
+.vorlage:active,.freizeit:active,.block:not(.gewaehlt):active{filter:brightness(1.25)}
 .vorlage>b{font-size:var(--t11);line-height:1.14;font-weight:600;overflow:hidden}
 .vorlage small,.pspur small{font-size:max(9.5px,.625rem);line-height:1.14;opacity:.85;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .vtermin{background:color-mix(in srgb,var(--f) 16%,transparent);color:#C7C7CC}
 .vtermin::before{content:"";position:absolute;left:0;top:.1875rem;bottom:.1875rem;width:.1875rem;border-radius:9px;background:var(--f)}
 /* Leere Zeit */
-.freizeit{display:flex;align-items:center;position:absolute;top:0;bottom:0;border-radius:.5rem;background:rgba(48,209,88,.075);pointer-events:none}
+.freizeit{display:flex;align-items:center;position:absolute;top:0;bottom:0;border-radius:.5rem;background:rgba(48,209,88,.075);cursor:pointer}
 .freizeit b{padding-left:.4375rem;font-size:var(--t11);line-height:1.15;font-weight:500;color:#79B388;white-space:nowrap}
 /* Kurzer Eintrag: Das Schild mit Name und Uhrzeit ist breiter als seine Zeit, der kräftige Teil zeigt die echte Länge */
-.mitschild{z-index:2}
-.schild{position:absolute;top:0;bottom:0;left:0;border-radius:inherit;padding:0 .4375rem;display:flex;flex-direction:column;justify-content:center;color:inherit;background:color-mix(in srgb,var(--f) 74%,#000);pointer-events:none;text-align:left}
+.mitschild{z-index:2}.vorlage.mitschild,.block.mitschild{padding-left:0;padding-right:0}   /* sonst wäre ein 10-Minuten-Eintrag breiter als seine Zeit und das Schild daran auch */
+.schild{position:absolute;top:0;bottom:0;left:0;border-radius:inherit;padding:0 .4375rem;display:flex;flex-direction:column;justify-content:center;color:inherit;background:color-mix(in srgb,var(--f) 74%,#000);text-align:left}
 .schild.links{left:auto;right:0}
 .block.mitschild::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;background:var(--f)}
 .schild>*{position:relative;z-index:2;white-space:nowrap}
@@ -365,7 +368,7 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 .figur img{width:100%;height:100%;max-height:11.125rem;object-fit:cover;border-radius:.875rem}
 
 /* ── Blätter (Fenster) ──────────────────────────────── */
-.schleier{position:fixed;inset:0 0 auto;height:var(--hoehe);z-index:50;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:end center;padding:calc(var(--oben) + .75rem) 0 0;overflow:hidden;overflow:clip}
+.schleier{position:fixed;inset:0 0 auto;height:var(--hoehe);z-index:50;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:start center;padding:calc(var(--oben) + .75rem) 0 0;overflow:hidden;overflow:clip}   /* Das Fenster hängt oben, wo es steht, bestimmt allein transform: Unten ausgerichtet rückt WebKit es nicht nach, wenn es mit der Tastatur wächst, und das Feld läge darunter */
 /* Nur abdunkeln, nicht weichzeichnen: Ein Weichzeichner über dem ganzen Dashboard müsste bei jedem Bild neu gerechnet werden und flackert */
 .dunkel{position:absolute;inset:0;background:rgba(0,0,0,.6);opacity:0;will-change:opacity}
 /* Fenster wie in iOS: gleitet von unten hoch, oben rund, mit Griff */
@@ -438,6 +441,12 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .auswahl button{min-height:44px;padding:0 16px;border-radius:99px;background:var(--karte2);font-size:16px;font-weight:500}
 .auswahl button[aria-pressed=true]{background:var(--blau);color:#fff;font-weight:600}
 .knoepfe{display:flex;gap:10px;margin-top:4px;flex-wrap:wrap}
+/* Info-Fenster zu einem Eintrag im Plan */
+.infozeit{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;padding:0 4px}.infozeit b{font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.infozeit span{color:var(--grau2);font-size:16px}
+.infozeilen .links small{margin:0 0 2px}.notiztext{white-space:pre-line}
+.schrittz time{font-size:16px;font-weight:600;color:var(--grau2);font-variant-numeric:tabular-nums;flex:none;min-width:46px}.schrittz.fertig time{color:var(--grau3)}
+.schrittz.jetztdran{background:rgba(10,132,255,.14)}.schrittz.jetztdran time{color:#5EB0FF}
+.knoepfe.umbruch .knopf{flex:1 1 auto;padding:0 1rem}.knoepfe.umbruch .knopf.zweit.rot{color:#FF6961;background:transparent}
 .blatt .knopf{height:50px;font-size:17px;flex:1}
 .auswahl.gleich{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.auswahl.gleich button{padding:0;text-align:center}
 .blatt .knopf.kurz{flex:none}
@@ -454,7 +463,9 @@ textarea.eingabe{resize:none;line-height:1.4;min-height:96px}
 .menuefang{position:fixed;inset:0;z-index:69}
 
 #meldung{position:fixed;left:50%;width:max-content;max-width:calc(100vw - 2rem);bottom:calc(1.625rem + max(env(safe-area-inset-bottom),var(--tasten,0px)));transform:translate(-50%,160%);background:rgba(44,44,46,.97);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:4px 6px 4px 20px;min-height:48px;font-size:15px;font-weight:500;display:flex;align-items:center;gap:12px;z-index:80;transition:transform .4s var(--weich),visibility .4s;box-shadow:0 .75rem 2.5rem rgba(0,0,0,.5);max-width:calc(100vw - 1.5rem);visibility:hidden}
+#meldung.obenan{bottom:auto;top:calc(var(--oben) + .75rem);transform:translate(-50%,-220%)}
 #meldung.da{transform:translate(-50%,0);visibility:visible}
+#meldung{pointer-events:none}#meldung.da button{pointer-events:auto}   /* nur ihr Knopf fängt Tipps ab, nie das, was darunter liegt */
 #meldung span{padding-right:14px}
 #meldung span:has(+button){padding-right:0}#meldung span:has(+button)::after{content:"·";color:var(--grau);margin-left:12px}
 #meldung button{color:#5EB0FF;font-weight:600;min-height:40px;padding:0 14px;white-space:nowrap}
@@ -504,7 +515,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 .wtagkopf b{font-size:18px;font-weight:600;line-height:30px;min-width:30px;border-radius:15px;text-align:center;font-variant-numeric:tabular-nums}
 .wtagkopf.heute b{background:var(--rot);color:#fff}
 .wganz>div{display:flex;flex-direction:column;gap:2px;padding:0 2px 4px;min-width:0}.wganz button{border-radius:6px;padding:3px 7px;font-size:12px;text-align:left}
-.woche{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));flex:1 0 auto;min-height:900px;position:relative;margin:10px 0 12px}
+.woche{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));flex:1 0 auto;min-height:calc(var(--std,15)*60px);position:relative;margin:10px 0 12px}
 .wtag{position:relative;min-width:0;border-left:1px solid rgba(255,255,255,.07)}.wtag.heute{background:rgba(255,255,255,.035)}
 .wspur{position:absolute;inset:0}
 .wlinien{position:absolute;inset:0 0 0 52px;pointer-events:none}.wlinien i{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.075)}
@@ -518,7 +529,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
 .wspur>.schmal{padding-left:4px!important;padding-right:2px!important;font-size:11px!important}.wspur>.schmal small{font-size:10px}
 .wspur>.schmal.eine-zeile small{display:none}
 .wt{background:color-mix(in srgb,var(--f) 26%,#1C1C1E);color:color-mix(in srgb,var(--f) 40%,#fff);box-shadow:inset 3px 0 0 var(--f)}.wspur>.wt{padding-left:9px!important}
-.wv{color:#8E8E96;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 4px,rgba(255,255,255,.018) 4px 8px);pointer-events:none}.wv b{font-weight:550}
+.wv{color:#8E8E96;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 4px,rgba(255,255,255,.018) 4px 8px)}.wv b{font-weight:550}.wv.routine{background:color-mix(in srgb,#B9B6FF 18%,#1C1C1E);color:#D9D7FF;--hof:#383752}
 /* Wie im Tagesplan: Schrift liegt über der roten Linie, ein Hof in Blockfarbe hält sie frei */
 .wspur>button>*,.wspur>.wv>*{position:relative;z-index:4;text-shadow:0 0 .1875rem var(--hof,#1C1C1E),0 0 .1875rem var(--hof,#1C1C1E),0 0 .125rem var(--hof,#1C1C1E)}.wspur>.wt{--hof:color-mix(in srgb,var(--f) 26%,#1C1C1E)}
 .wjetzt{position:absolute;left:0;right:0;height:2px;margin-top:-1px;background:var(--rot);z-index:3;pointer-events:none}.wjetzt::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--rot)}
@@ -624,7 +635,7 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   /* Namen bleiben neben „Heute“ und „Morgen“ stehen, solange von ihrem Block noch etwas zu sehen ist */
   .freizeit b,.block:not(.lane,.mitschild)>b,.block:not(.lane,.mitschild)>small,.vorlage:not(.lane,.mitschild)>b,.vorlage:not(.lane,.mitschild)>small{position:sticky;left:calc(var(--links) + .25rem);align-self:flex-start;max-width:100%}
   .freizeit b{align-self:center;max-width:none}
-  .pfeld{min-width:76rem;touch-action:pan-x pan-y}
+  .pfeld{min-width:calc(var(--std,15)*5.0667rem);touch-action:pan-x pan-y}
   .pzeile{height:3.25rem}.pzeile.hoeher{height:3.75rem}.pzeile.flacher{height:2.75rem}.pzeile>b{position:sticky;left:-1.25rem;z-index:6;height:100%;margin-left:-1.25rem;padding-left:1.25rem;display:flex;align-items:center;background:linear-gradient(90deg,#17181B 82%,transparent)}
   :root{--luft:1.625rem}
   #kopf{flex-wrap:wrap;gap:.875rem}#gruss{flex:1}#kopfrechts{display:contents}
@@ -668,11 +679,11 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   #plan .phoch{height:auto;position:sticky;top:-.25rem;z-index:8;margin:0 -1.125rem .125rem -.75rem;padding:.875rem .875rem .75rem 1.125rem;background:#17181B;border-radius:1.375rem 1.375rem 0 0;box-shadow:0 1px 0 rgba(255,255,255,.06)}
   .phoch small{display:block;white-space:nowrap;margin-top:.25rem;font-size:.8125rem;color:var(--grau2);font-weight:500}
   #plan .phoch .reiter button{padding:.5rem .8125rem;font-size:.875rem}
-  .pfeld.hoch{--links:2.75rem;display:block;min-width:0;height:52.5rem;margin:1rem 0 .5rem;touch-action:pan-y}
+  .pfeld.hoch{--links:2.75rem;display:block;min-width:0;height:calc(var(--std,15)*3.5rem);margin:1rem 0 .5rem;touch-action:pan-y}
   .hoch .plinien{inset:0;left:0;top:0}
   .hoch .plinien i{left:var(--links);right:0;top:auto;bottom:auto;width:auto;height:1px}
   .hoch .plinien span{position:absolute;right:calc(100% + .4375rem);top:-.5rem;font-style:normal;font-size:.75rem;line-height:1rem;color:var(--grau3);font-variant-numeric:tabular-nums}
-  .hoch .vorlage:not(.lang)>b,.hoch .vorlage:not(.lang)>small{position:relative}
+  .hoch .vorlage:not(.lang)>b,.hoch .vorlage:not(.lang)>small{position:relative;left:auto}
   .hoch .vorlage{left:0;right:2px;bottom:auto;padding:.3125rem .625rem;justify-content:flex-start}
   .hoch .vorlage>b{font-size:.875rem;line-height:1.125rem}.hoch .vorlage small{font-size:.75rem;line-height:.9375rem}
   .hoch .vorlage.kurz{flex-direction:row;align-items:center;justify-content:flex-start;gap:.5rem;padding:0 .625rem}

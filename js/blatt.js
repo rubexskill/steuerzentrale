@@ -9,6 +9,8 @@ import { schluckeKlick } from './akt.js';
 import { sichere, verwirf } from './entwurf.js';
 
 const offen = [];
+let tipp = [-99, -99];      // wo der Finger zuletzt aufkam
+addEventListener('pointerdown', e => { tipp = [e.clientX, e.clientY]; }, true);
 export const istOffen = () => offen.length > 0;
 
 /**
@@ -52,6 +54,9 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
     },
   };
   const ab = beiAenderung(n => { if (dateien.includes(n)) b.sanft(); });
+  // Der zweite Tipp eines Doppeltipps landet schon im neuen Fenster: Er soll es nicht gleich wieder schließen oder darin etwas auslösen.
+  const seit = Date.now(), [tx, ty] = tipp, echt = e => e.detail && Date.now() - seit < 400 && Math.hypot(e.clientX - tx, e.clientY - ty) < 30;
+  s.addEventListener('click', e => { if (echt(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
   let unten = null;
   s.addEventListener('pointerdown', e => { unten = e.target; });
   s.addEventListener('click', e => { if (e.target.closest('[data-zu]')) b.zu(); else if (e.target === dunkel && unten === dunkel) b.beiseite(); });
@@ -62,6 +67,7 @@ export function blatt({ titel, inhalt, art = '', kopf = '', abbruch = false, rec
   document.body.append(s);
   passend(s);
   offen.push(b);
+  platziere();
   b.fahrt.auf();
   return b;
 }
@@ -80,7 +86,7 @@ function fahrt({ s, el, flaeche, dunkel }) {
   const mitte = () => rand + Math.round((H - rand) * .45);
   const setzeHalb = v => { halb = v; el.classList.toggle('halb', v); };     // halb hoch rollt die Liste nicht, da zieht jeder Wisch das Fenster
   const zeichne = () => {
-    el.style.transform = `translate3d(0,${px(oben.x - (H - h))}px,0)`;
+    el.style.transform = `translate3d(0,${px(oben.x - rand)}px,0)`;
     dunkel.style.opacity = licht.x.toFixed(3);
   };
   const setzePlatz = v => { if (v !== platz) { platz = v; flaeche.style.setProperty('--platz', v + 'px'); } };
@@ -249,10 +255,17 @@ export function menue(x, y, titel, punkte, beiZu) {
   return weg;
 }
 
+/** Unten liegen im Fenster die Knöpfe. Ist eins offen, kommt die Meldung deshalb von oben. */
+const platziere = (m = $('#meldung')) => {
+  const oben = offen.length > 0;
+  if (m.classList.contains('obenan') === oben || (m.classList.contains('da') && !oben)) return;
+  m.style.transition = 'none'; m.classList.toggle('obenan', oben); void m.offsetWidth; m.style.transition = '';
+};
 let mUhr;
 /** Kurze Meldung unten, optional mit Knopf: { text: 'Rückgängig', tu() } */
 export function meldung(text, knopf, dauer = knopf ? 6000 : 2600) {
   const m = $('#meldung');
+  platziere(m);
   m.innerHTML = String(html`<span>${text}</span>${knopf ? html`<button>${knopf.text}</button>` : ''}`);
   if (knopf) $('button', m).onclick = () => { m.classList.remove('da'); knopf.tu(); };
   m.classList.add('da');
@@ -288,7 +301,7 @@ function gruppen(felder, werte) {
 /**
  * Formular in einem Fenster: oben „Abbrechen“ und „Fertig“. felder: [{ name, text, art, platz }], [[feld, feld]] geht auch.
  * speichern(werte) darf einen Fehlertext zurückgeben, dann bleibt das Fenster offen.
- * Fängt das Formular leer an, ist die Tastatur sofort da.
+ * Die Tastatur kommt erst, wenn Ruben ein Feld antippt: Käme sie von selbst, spränge das Fenster beim Öffnen.
  * entwurf: [art, eintrag] sichert Angefangenes, bis das Fenster zugeht (js/entwurf.js).
  */
 let formNr = 0, weiter = null;
@@ -306,8 +319,6 @@ export function formular({ titel, felder, werte = {}, speichern, loeschen, text 
       ${loeschen ? html`<div class="gruppe"><button type="button" class="gzl tat rot" data-weg>Löschen</button></div>` : ''}</form>`,
   });
   const form = $('form', b.el);
-  const erstes = $('.eintrag1 input', form);
-  if (erstes && !erstes.value && !weiter) erstes.focus({ preventScroll: true });   // direkt im Antippen, sonst öffnet iOS keine Tastatur
   const lies = () => ({
     ...Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])),
     ...Object.fromEntries($$('[data-feld]', form).map(d => [d.dataset.feld, d.dataset.wert])),

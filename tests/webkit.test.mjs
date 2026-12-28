@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { webkitSeite, daDriver } from './webkit.mjs';
-import { daten, ZEIT } from './platzhalter.mjs';
+import { daten, ZEIT, HEUTE, routinen, gymplan, gymstand } from './platzhalter.mjs';
 
 if (!daDriver()) { console.error('WebKit fehlt: apt-get install -y webkit2gtk-driver xvfb'); process.exit(2); }
 const tests = [], test = (n, f) => tests.push([n, f]), warte = ms => new Promise(r => setTimeout(r, ms));
-const QUER = [1180, 820], HOCH = [820, 1180], HANDY = [393, 852], TASTEN = { quer: 420, hoch: 336 };
+const QUER = [1180, 820], HOCH = [820, 1180], HANDY = [450, 880] /* schmaler lässt sich das Fenster hier nicht ziehen */, TASTEN = { quer: 420, hoch: 336 };
 const bis = async (s, f, was, ms = 30e3, ...a) => { for (const t = Date.now(); Date.now() - t < ms; await warte(150)) { const w = await s.js(f, ...a); if (w) return w; } throw new Error('Nicht eingetreten: ' + was); };
 
 // ── 1. Spracherkennung laden ─────────────────────────────
@@ -75,6 +75,110 @@ test('Sprache laden: kein Platz auf dem Gerät wird so gesagt, sofort und ohne E
   await oeffneSprechen(s); await tippeHoer(s, 'lade');
   assert.match(await bis(s, () => { const t = document.querySelector('[data-hoergruppe]')?.innerText ?? ''; return /Tippen macht/.test(t) && t; }, 'Fehler'), /Kein Platz/);
   return s;
+});
+
+// ── 2. Alles antippbar ───────────────────────────────────
+/** Punkt, an dem das Element wirklich obenauf liegt */
+const punktAuf = (s, sel, i) => s.js((sel, i) => {
+  const e = document.querySelectorAll(sel)[i]; if (!e) return null; e.scrollIntoView({ block: 'center', inline: 'center' });
+  const r = [e, ...e.querySelectorAll('*')].map(x => x.getBoundingClientRect()).filter(r => r.width > 1);
+  for (const q of r) for (const fy of [.5, .25, .75, .1, .9]) for (const fx of [.5, .2, .8, .05, .95]) { const x = q.left + q.width * fx, y = q.top + q.height * fy; if (x > 1 && y > 1 && x < innerWidth - 1 && y < innerHeight - 1 && [[0, 0], [-2, 0], [2, 0]].every(([d, f]) => document.elementFromPoint(x + d, y + f)?.closest(sel) === e)) return [x, y]; }
+  return null;
+}, sel, i);
+const oben = s => s.js(() => { const b = [...document.querySelectorAll('.schleier:not(.geht) .blatt')].at(-1); return b && { titel: b.querySelector('h2').textContent, text: b.innerText.replace(/\s+/g, ' ') }; });
+const weg = async (s, sel = '[data-zu]') => { await s.js(() => { for (const b of [...document.querySelectorAll('.schleier:not(.geht)')].reverse()) b.querySelector('[data-zu]').click(); }); await bis(s, () => !document.querySelector('.schleier'), 'Fenster ist zu', 5000); };
+const planSeite = (groesse, o) => seite({ groesse, daten: routinen(), zeit: ZEIT, ...o });
+for (const [name, groesse] of [['iPad quer', QUER], ['iPad hochkant', HOCH], ['iPhone', HANDY]]) {
+  test(`Antippen (${name}): Jeder Eintrag im Tagesplan öffnet sein eigenes Info-Fenster`, async () => {
+    const s = await planSeite(groesse), fehlt = [];
+    for (const tag of name === 'iPhone' ? ['0', '1'] : ['0']) {
+      await s.js(n => { document.querySelector(`[data-akt=planTag][data-n="${n}"]`).click(); }, tag);
+      const sel = '#plan [data-block],#plan [data-flaeche]', namen = await s.js(sel => [...document.querySelectorAll(sel)].map(e => (e.classList.contains('freizeit') ? 'Freizeit' : e.getAttribute('aria-label').replace(/, \d+:\d\d–\d+:\d\d$/, ''))), sel);
+      assert.ok(namen.length > 10);
+      for (const [i, n] of namen.entries()) {
+        const p = await punktAuf(s, sel, i);
+        if (!p) { if (n !== 'Freizeit') fehlt.push(`${n}: ganz verdeckt`); continue; }      // unter dem Schild eines Eintrags gilt der Tipp dem Eintrag
+        await s.tippe(...p); const b = await oben(s);
+        if (b?.titel !== n) fehlt.push(`${n}: ${b ? 'öffnet ' + b.titel : 'nichts passiert'}`); else if (!/\d+:\d\d–\d+:\d\d|\d+:\d\d Uhr/.test(b.text)) fehlt.push(n + ': ohne Uhrzeit');
+        await weg(s);
+      }
+      if (tag === '0') for (const n of ['Morgenroutine', 'Schulweg', 'Schule', 'Puffer', 'Hockeytraining', 'Anfahrt', 'Heimweg', 'Sporttasche packen', 'Bettfertig', 'Schlafen', 'Freizeit', 'Testtermin am Abend', 'Block Eins']) assert.ok(namen.includes(n), n + ' fehlt im Plan');
+    }
+    assert.deepEqual(fehlt, []); return s;
+  });
+  test(`Antippen (${name}): Kein Tipp in den Plan geht ins Leere`, async () => {
+    const s = await planSeite(groesse), leer = [];
+    const stellen = await s.js(() => [...document.querySelectorAll('.pspur')].flatMap((e, i) => { const r = e.getBoundingClientRect(), hoch = r.height > r.width; return Array.from({ length: hoch ? 18 : 12 }, (_, n) => [i, hoch ? .4 : (n + .37) / 12, hoch ? (n + .37) / 18 : [.2, .5, .8][n % 3]]); }));
+    for (const [i, fx, fy] of stellen) {
+      const p = await s.js((i, fx, fy) => { const e = document.querySelectorAll('.pspur')[i], rolle = document.querySelector('.prollen'); let r = e.getBoundingClientRect(); if (rolle) rolle.scrollLeft += r.left + r.width * fx - innerWidth / 2; const box = document.querySelector('#raster'); r = e.getBoundingClientRect(); box.scrollTop += r.top + r.height * fy - innerHeight / 2; r = e.getBoundingClientRect(); const x = Math.round(r.left + r.width * fx), y = Math.round(r.top + r.height * fy); return [x, y, !!document.elementFromPoint(x, y).closest('[data-block],[data-flaeche]')]; }, i, fx, fy);
+      await s.tippe(p[0], p[1]); const b = await oben(s);
+      if (!b) leer.push([i, fx, fy]); else if (p[2] === (b.titel === 'Neuer Block')) leer.push(['Neuer Block', i, fx, fy]);
+      await weg(s);
+    }
+    assert.deepEqual(leer, []); return s;
+  });
+}
+test('Antippen: Freie Zeit → Block anlegen, Bearbeiten, Verschieben, Löschen und Haken an Schritten gehen', async () => {
+  const s = await planSeite(QUER), plan = () => s.js(() => JSON.parse(localStorage.getItem('sz.daten.plan') ?? '{}'));
+  const auf = async sel => { const p = await punktAuf(s, sel, 0); assert.ok(p, sel); await s.tippe(...p); };
+  await auf('[data-block=b4]'); let b = await oben(s); assert.equal(b.titel, 'Block Vier'); assert.match(b.text, /14:00–15:30 Heute · 1 Std 30 Min/); assert.match(b.text, /Eigener Block/);
+  await s.tippe('.blatt [data-form]'); await s.ruhe(500); assert.equal((await oben(s)).titel, 'Block'); await weg(s);
+  await auf('[data-block=b2]'); await s.tippe('.blatt [data-schritt="1"]'); assert.deepEqual((await plan()).bloecke.find(x => x.id === 'b2').schritte.map(x => !!x.erledigt), [false, true]); await weg(s);
+  await auf('[data-block=b4]'); await s.tippe('.blatt [data-schieb]'); await bis(s, () => !document.querySelector('.schleier'), 'zu'); assert.equal(await s.js(() => document.querySelector('.gewaehlt')?.dataset.block), 'b4');
+  await auf('[data-flaeche][aria-label^="Morgenroutine"]'); await s.ruhe(200); assert.match((await oben(s)).text, /6:30 Zähne putzen.*6:33 Gesicht waschen.*6:35 Anziehen/); assert.equal(await s.js(() => document.querySelector('.gewaehlt')), null);
+  await s.tippe('.blatt [data-schritt="0"]'); assert.deepEqual(Object.keys((await plan()).tage.find(t => t.id === HEUTE).haken.morgenroutine), ['zähne putzen']); await weg(s);
+  await auf('[data-flaeche][aria-label^="Puffer"]'); await s.tippe('.blatt [data-weg]'); await bis(s, () => !document.querySelector('.pspur').querySelector('[aria-label^="Puffer"]') && !document.querySelector('.schleier'), 'Puffer heute weg'); assert.ok(await s.js(() => !!document.querySelectorAll('.pspur')[1].querySelector('[aria-label^="Puffer"]')), 'morgen bleibt er');
+  await s.tippe('#meldung button'); await bis(s, () => !!document.querySelector('.pspur').querySelector('[aria-label^="Puffer"]'), 'Rückgängig'); assert.ok((await plan()).tage[0].haken.morgenroutine, 'Haken bleiben beim Rückgängig');
+  await auf('[data-flaeche][aria-label^="Schlafen"]'); await s.tippe('.blatt [data-form]'); await s.ruhe(500); await s.js(() => { const f = document.querySelectorAll('.blatt form'); const x = f[f.length - 1]; x.elements.start.value = '22:30'; }); await s.tippe('.blatt [data-fertig]'); await bis(s, () => !!document.querySelector('.pspur [aria-label^="Schlafen, 22:30"]'), 'neue Zeit nur an diesem Tag');
+  await weg(s).catch(() => {}); await auf('.freizeit'); await s.tippe('.blatt [data-neu]'); await s.ruhe(500); assert.equal((await oben(s)).titel, 'Neuer Block'); await weg(s);
+  await auf('[data-block=b4]'); await s.tippe('.blatt [data-weg]'); await bis(s, () => !document.querySelector('[data-block=b4]'), 'gelöscht'); return s;
+});
+test('Halten und ziehen verschiebt direkt, nur halten öffnet das Menü, Doppeltipp schließt nichts', async () => {
+  const s = await planSeite(QUER), start = () => s.js(() => { const b = JSON.parse(localStorage.getItem('sz.daten.plan')).bloecke.find(x => x.id === 'b4'); return [b.start, b.ende]; });
+  let [x, y] = await punktAuf(s, '[data-block=b4]', 0); const std = await s.js(() => document.querySelector('.pspur').getBoundingClientRect().width / 17);
+  await s.ziehe([x, y], [x + std, y], { halten: 620, schritte: 12 }); await s.ruhe(300); assert.deepEqual(await start(), ['15:00', '16:30']); assert.equal(await s.js(() => document.querySelectorAll('.menue,.schleier').length), 0);
+  await s.tippe('#wetter .titel'); await s.ruhe(200); await weg(s).catch(() => {});
+  [x, y] = await punktAuf(s, '[data-block=b4]', 0); await s.tippe(x, y, { halten: 700 }); assert.match(await s.js(() => document.querySelector('.menue')?.innerText ?? ''), /Bearbeiten[^]*Löschen/); await s.ruhe(300); await s.js(() => { document.querySelector('.menuefang').click(); });
+  await s.tippe(x, y, { mal: 2 }); await s.ruhe(400); assert.equal((await oben(s))?.titel, 'Block Vier', 'nach einem Doppeltipp steht das Fenster noch'); return s;
+});
+for (const [name, groesse] of [['iPad quer', QUER], ['iPad hochkant', HOCH], ['iPhone', HANDY]]) test(`Antippen (${name}): Kalender, jeder Eintrag öffnet sein Info-Fenster`, async () => {
+  const s = await planSeite(groesse); await s.js(() => { document.querySelector('#termine [data-akt=woche]').click(); }); await s.ruhe(200); await bis(s, () => !document.querySelector('.faehrt'), 'Kalender steht');
+  const sel = '.woche [data-wb],.woche [data-wt],.woche [data-wv]', namen = await s.js(sel => [...document.querySelectorAll(sel)].map(e => e.getAttribute('aria-label').replace(/, \d+:\d\d$/, '')), sel), fehlt = [];
+  assert.ok(namen.includes('Schulweg') && namen.includes('Morgenroutine'));
+  const erste = namen.map((n, i) => [n, i]).filter(([n, i]) => namen.indexOf(n) === i || i % 5 === 0);
+  for (const [n, i] of erste) { const p = await punktAuf(s, sel, i); if (!p) { fehlt.push(n + ' verdeckt'); continue; } await s.tippe(...p); const b = await oben(s); if (b?.titel !== n) fehlt.push(`${n}: ${b?.titel}`); if (b?.titel !== 'Kalender') { await s.js(() => { [...document.querySelectorAll('.schleier:not(.geht)')].at(-1).querySelector('[data-zu]').click(); }); await bis(s, () => document.querySelectorAll('.schleier').length === 1, 'zu', 5000); } }
+  assert.deepEqual(fehlt, []); return s;
+});
+
+// ── 3. Tastatur nur auf Antippen ─────────────────────────
+/** Oberkante des obersten Fensters Bild für Bild, während f läuft */
+const fahrtVon = async (s, sel) => s.js(async sel => {
+  const e = [...document.querySelectorAll(sel)].findLast(e => e.getBoundingClientRect().width), l = [], t = performance.now();
+  return new Promise(ok => { let geklickt = false; const n = () => { const b = [...document.querySelectorAll('.schleier:not(.geht) .blatt')].at(-1); if (b) l.push(Math.round(b.getBoundingClientRect().top)); if (!geklickt) { geklickt = true; e.click(); } if (performance.now() - t < 1500) requestAnimationFrame(n); else ok(l); }; requestAnimationFrame(n); });
+}, sel);
+const zuck = l => l.slice(1).reduce((n, y, i) => n + (y > l[i] + 1 ? y - l[i] : 0), 0);   // wie weit es zwischendurch wieder herunterfährt
+for (const [name, groesse] of [['iPad quer', QUER], ['iPad hochkant', HOCH], ['iPhone', HANDY]]) test(`Tastatur (${name}): Kein Fenster holt sie von selbst, beim Antippen bleibt das Feld frei`, async () => {
+  const s = await planSeite(groesse, { tastatur: TASTEN }), fehlt = [], gesehen = new Set();
+  const wege = await s.js(() => [...new Set([...document.querySelectorAll('#app [data-akt]')].map(e => e.dataset.akt))]);
+  for (const akt of wege) {
+    if (!await s.js(a => !![...document.querySelectorAll(`#app [data-akt="${a}"]`)].find(e => e.getBoundingClientRect().width), akt)) continue;
+    const l = await fahrtVon(s, `#app [data-akt="${akt}"]`), z = await s.js(() => ({ titel: [...document.querySelectorAll('.schleier:not(.geht) .blatt h2')].at(-1)?.textContent, tasten: tastatur.hoehe(), feld: document.activeElement?.matches('.blatt input,.blatt textarea') ?? false, felder: document.querySelectorAll('.blatt input:not([type=checkbox]):not([type=file]):not([type=range]):not([type=time]):not([type=date]),.blatt textarea').length }));
+    if (z.titel) {
+      gesehen.add(z.titel);
+      if (z.tasten || z.feld) fehlt.push(`${akt} (${z.titel}): Tastatur geht von selbst auf`);
+      if (zuck(l) > 2) fehlt.push(`${akt} (${z.titel}): wackelt um ${zuck(l)} px beim Öffnen`);
+      if (z.felder) {
+        await s.tippe('.blatt input:not([type=checkbox]):not([type=file]):not([type=range]):not([type=time]):not([type=date]),.blatt textarea'); await bis(s, () => tastatur.hoehe() > 0, akt + ': Tastatur nach dem Antippen', 3000); await s.ruhe(900);
+        const f = await s.js(() => { const r = document.activeElement.getBoundingClientRect(), k = [...document.querySelectorAll('.schleier:not(.geht) .blattkopf')].at(-1).getBoundingClientRect(); return [r.top - k.bottom, innerHeight - tastatur.hoehe() - r.bottom, k.top]; });
+        if (f[0] < 0 || f[1] < 0 || f[2] < 0) fehlt.push(`${akt} (${z.titel}): Feld oder Kopf verdeckt ${f.map(Math.round)}`);
+      }
+    }
+    await s.js(() => { document.activeElement?.blur(); document.querySelector('.menuefang')?.click(); }); await s.ruhe(320);
+    await weg(s); await s.js(() => { for (const m of document.querySelectorAll('.menuefang')) m.click(); });
+    await s.js(() => { document.querySelector('.aufnahme [data-mikro=weg],.aufnahme [data-mikro=zu]')?.click(); });
+  }
+  console.log('      Fenster:', [...gesehen].join(', '));
+  assert.ok(gesehen.size >= 8, [...gesehen].join()); assert.deepEqual(fehlt, []); return s;
 });
 
 // ── Ablauf ───────────────────────────────────────────────

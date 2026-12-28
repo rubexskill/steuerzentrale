@@ -37,7 +37,7 @@ export function hausaufgabenBlatt({ text = '', inbox = '' } = {}) {
   };
   const eintragen = () => {
     const L = gut();
-    if (!L.length) return feld.focus();
+    if (!L.length) return;
     const V = plan ? vorschlag() : [];
     fertig = true;
     b.zu();
@@ -84,7 +84,6 @@ export function hausaufgabenBlatt({ text = '', inbox = '' } = {}) {
     meldung('Bleibt als Idee in der Inbox');
   });
   setze(text);
-  if (!text) feld.focus();   // direkt im Antippen, sonst öffnet iOS keine Tastatur
   return b;
 }
 

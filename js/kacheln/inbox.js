@@ -84,10 +84,12 @@ let offen = null;
 function schreibfeld(b, text = '', danach = () => {}) {
   const el = b.el, feld = () => $('textarea', el), oben = () => [...document.querySelectorAll('.schleier:not(.geht)')].at(-1)?.contains(el);
   // Geht dabei ein anderes Fenster auf (Hausaufgaben, Plan), bekommt es den Platz
-  const ab = () => { const t = text; text = ''; feld().value = ''; verwirf(); merke(t); if (oben()) feld().focus(); else feld().blur(); danach(feld()); };
+  const ab = () => { const t = text; text = ''; feld().value = ''; verwirf(); merke(t); if (!oben()) feld().blur(); else if (schrieb) feld().focus(); danach(feld()); };   // Tastatur bleibt, wie sie ist: offen beim Tippen, zu beim Sprechen
+  let schrieb = false;
+  for (const art of ['pointerdown', 'keydown']) el.addEventListener(art, () => { schrieb = document.activeElement === feld(); }, true);
   el.addEventListener('input', e => { if (e.target.name === 'text') { text = e.target.value; sichere('inbox', { text }); danach(e.target); } });
-  el.addEventListener('diktat', e => { text = [text.trim(), e.detail].filter(Boolean).join(' '); feld().value = text; ab(); });
-  el.addEventListener('submit', e => { e.preventDefault(); if (text.trim()) ab(); else feld().focus(); });
+  el.addEventListener('diktat', e => { schrieb = false; text = [text.trim(), e.detail].filter(Boolean).join(' '); feld().value = text; ab(); });
+  el.addEventListener('submit', e => { e.preventDefault(); if (text.trim()) ab(); else meldung('Schreib oder sprich zuerst etwas'); });
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.name === 'text') { e.preventDefault(); if (text.trim()) ab(); } });
   return { zu: () => { const t = text; text = ''; merke(t); } };
 }
@@ -102,7 +104,6 @@ function eingabe(hinweis, text = '') {
     beimZu: () => { offen = null; s.zu(); },
   });
   s = schreibfeld(offen, text);
-  if (!text) $('textarea', offen.el).focus(); // direkt im Antippen, sonst öffnet iOS keine Tastatur
 }
 oeffner.inbox = d => eingabe('', d.text);
 

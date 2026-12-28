@@ -119,10 +119,10 @@ function patzer(a, fehler) {
   // Geht hier nicht (vom System gesperrt, oder das Modell auf dem Gerät klappt nicht): gleich zum Diktieren mit der Tastatur
   if (fehler === 'service-not-allowed' || fehler === 'geraet' || fehler === 'fehlt') {
     if (fehler === 'service-not-allowed') merkeOhneSprache();
-    const { knopf, feld } = a, fenster = knopf?.closest('.blatt');
+    const { knopf } = a, fenster = knopf?.closest('.blatt');
     schliesse(a);
     if (!knopf) return schreibe();
-    knopf.replaceWith(zuDom(DIKTATHILFE())); fenster?.querySelectorAll('[data-sprich]').forEach(k => k.remove()); feld?.focus();
+    knopf.replaceWith(zuDom(DIKTATHILFE())); fenster?.querySelectorAll('[data-sprich]').forEach(k => k.remove());
     return;
   }
   setze(a, 'fehler', { titel: fehler === 'zeit' ? 'Keine Antwort' : 'Das hat nicht geklappt', hilfe: FEHLER[fehler] ?? 'Die Spracherkennung geht gerade nicht.', gesperrt: false });

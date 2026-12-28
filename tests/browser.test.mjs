@@ -80,9 +80,11 @@ for (const [w, h, touch, rand] of [[1366, 1024], [1180, 820], [1366, 940], [1194
 }
 
 // ── Tagesplan ────────────────────────────────────────────
-/** Block antippen: wählt ihn aus. Danach lässt er sich ziehen. */
-const waehle = async (p, f, x, y) => { await f.ab(x, y); await f.auf(x, y); await p.clock.runFor(450); };
-const doppelt = async (p, f, x, y) => { await f.ab(x, y); await f.auf(x, y); await p.clock.runFor(90); await f.ab(x, y); await f.auf(x, y); await p.clock.runFor(450); };
+/** Block antippen → Info-Fenster → „Verschieben“: Der Block leuchtet und lässt sich ziehen. */
+const info = async (p, f, x, y) => { await f.ab(x, y); await f.auf(x, y); await p.clock.runFor(450); };
+const waehle = async (p, f, x, y) => { await info(p, f, x, y); await p.locator('.blatt [data-schieb]').click(); await p.clock.runFor(700); };
+/** Block antippen → „Bearbeiten“ */
+const formularVon = async (p, f, x, y) => { await info(p, f, x, y); await p.locator('.blatt [data-form]').click(); await p.clock.runFor(700); };
 const proStunde = async p => (await p.locator('.pspur').first().boundingBox()).width / 15;
 for (const [art, mach] of [['Finger', finger], ['Apple Pencil', stift]]) {
   test(`Plan (${art}): antippen und ziehen verschiebt, 15-Min-Raster, andere Zeile`, async () => {
@@ -125,7 +127,7 @@ for (const [art, mach] of [['Finger', finger], ['Apple Pencil', stift]]) {
     return p;
   });
 }
-test('Plan: einmal tippen leuchtet, daneben hebt auf, zwei langsame Tipps öffnen nichts', async () => {
+test('Plan: „Verschieben“ leuchtet, daneben tippen hebt auf und legt nichts an', async () => {
   const p = await oeffne({ touch: true }), f = await finger(p), [x, y] = await mitte(p, '[data-block=b4]'), an = () => p.locator('.gewaehlt').count(), s = await p.locator('.pspur').first().boundingBox();
   await waehle(p, f, x, y); assert.equal(await an(), 1); assert.match(await p.locator('.gewaehlt').evaluate(e => getComputedStyle(e).boxShadow), /px/); assert.ok(await p.locator('.gewaehlt .griff').first().isVisible());
   await waehle(p, f, x, y); assert.equal(await an(), 1); assert.equal(await p.locator('.schleier').count(), 0);
@@ -170,8 +172,8 @@ test('Plan: kurzes Wischen verschiebt nichts, Ränder des Tages halten', async (
   assert.deepEqual(await block(p, 'b6').then(e => [e.start, e.ende]), ['21:00', '23:00']);
   return p;
 });
-test('Plan: Doppeltipp öffnet Details, ändern, löschen, rückgängig', async () => {
-  const p = await oeffne({ touch: true }), f = await finger(p), zwei = async () => { const [x, y] = await mitte(p, '[data-block=b4]'); await doppelt(p, f, x, y); };
+test('Plan: Antippen zeigt Infos, Bearbeiten, löschen, rückgängig', async () => {
+  const p = await oeffne({ touch: true }), f = await finger(p), zwei = async () => { const [x, y] = await mitte(p, '[data-block=b4]'); await formularVon(p, f, x, y); };
   await zwei();
   assert.equal(await p.locator('.blatt [name=titel]').inputValue(), 'Block Vier');
   await p.locator('.blatt [name=titel]').fill('Neu benannt'); await p.locator('.blatt [name=ende]').fill('16:00');
@@ -187,6 +189,7 @@ test('Plan: Doppeltipp öffnet Details, ändern, löschen, rückgängig', async 
 test('Plan: freie Stelle antippen legt neuen Block an (bis zum nächsten Block)', async () => {
   const p = await oeffne({ touch: true }), std = await proStunde(p), r = await p.locator('.pspur').first().boundingBox();
   await p.touchscreen.tap(r.x + std * 8.6, r.y + r.height / 2); await p.clock.runFor(400);
+  assert.match(await p.locator('.blatt').innerText(), /Freizeit[^]*16:30–17:30[^]*Davor\s+Beispiel Essen, bis 16:30/); await p.locator('.blatt [data-neu]').tap(); await p.clock.runFor(700);
   assert.deepEqual([await p.locator('.blatt [name=start]').inputValue(), await p.locator('.blatt [name=ende]').inputValue()], ['16:30', '17:30']);
   await p.locator('.blatt [data-fertig]').tap();
   assert.match(await p.locator('.blatt [data-fehler]').textContent(), /heißt/);
@@ -283,9 +286,9 @@ test('Fenster wie in iOS: von unten, Fertig und Abbrechen, Herunterziehen, Nachf
     const r = await p.locator('.blatt').boundingBox(); assert.ok(Math.abs(r.y + r.height - groesse[1]) < 2, 'sitzt unten'); assert.deepEqual(await p.locator('.blattkopf button').allTextContents(), ['', 'Fertig']);
     let [x, y] = await kopf(); await f.ab(x, y); await f.zu(x, y + 60, [x, y], 6); await p.clock.runFor(200); await f.zu(x, y + 61, [x, y + 60], 1); await p.clock.runFor(200); await p.waitForTimeout(150); await f.auf(); await p.clock.runFor(400); assert.equal(await da(), 1, 'kurz gezogen: federt zurück');
     [x, y] = await kopf(); await f.ab(x, y); await f.zu(x, y + r.height * .6, [x, y], 8); await f.auf(); await p.clock.runFor(400); assert.equal(await da(), 0, 'weit gezogen: zu');
-    // neue Gewohnheit: Liste bleibt darunter, Tastatur sofort, Angefangenes geht nicht verloren
+    // neue Gewohnheit: Liste bleibt darunter, Tastatur erst beim Antippen, Angefangenes geht nicht verloren
     await auf(); await p.locator('.blattkopf [data-neu]').tap(); await p.clock.runFor(400); assert.equal(await da(), 2);
-    assert.equal(await p.evaluate(() => document.activeElement.name), 'name'); assert.deepEqual(await p.locator('.blatt').last().locator('.blattkopf button').allTextContents(), ['Abbrechen', 'Fertig']);
+    assert.equal(await p.evaluate(() => !!document.activeElement.name), false, 'keine Tastatur von selbst'); await p.locator('.blatt [name=name]').last().tap(); assert.deepEqual(await p.locator('.blatt').last().locator('.blattkopf button').allTextContents(), ['Abbrechen', 'Fertig']);
     await p.keyboard.type('Neu'); [x, y] = await kopf(); const h = (await p.locator('.blatt').last().boundingBox()).height;
     await f.ab(x, y); await f.zu(x, y + h * .6, [x, y], 8); await f.auf(); await p.clock.runFor(400);
     assert.equal(await da(), 2); assert.deepEqual(await p.locator('.menue button').allTextContents(), ['Weiter bearbeiten', 'Verwerfen']); await p.locator('.menue button').first().tap(); await p.clock.runFor(400); await steht(p);
@@ -418,7 +421,7 @@ test('Inbox: Spracherkennung nicht erlaubt öffnet das Textfeld mit Diktat-Hinwe
   assert.equal((await datei(p, 'inbox')).eintraege.at(-1).text, 'Getippte Idee');
   assert.match(await p.evaluate(() => localStorage.getItem('sz.geraet.protokoll')), /Mikro: service-not-allowed/);
   await p.locator('.blatt [data-zu]').tap(); await p.clock.runFor(700); await steht(p);
-  await p.locator('#mikro').tap(); assert.equal(await p.locator('.blatt textarea').evaluate(e => e === document.activeElement), true, 'beim nächsten Mal sofort die Tastatur');
+  await p.locator('#mikro').tap(); assert.equal(await p.locator('.aufnahme').count(), 0); assert.equal(await p.locator('.blatt textarea').evaluate(e => e === document.activeElement), false, 'beim nächsten Mal gleich das Textfeld, die Tastatur erst beim Antippen');
   return p;
 });
 test('Inbox: „Lieber schreiben“ öffnet das Textfeld, Etikett wechselt', async () => {
@@ -426,7 +429,7 @@ test('Inbox: „Lieber schreiben“ öffnet das Textfeld, Etikett wechselt', asy
   await p.locator('#inbox .etikett').first().tap();
   assert.equal((await datei(p, 'inbox')).eintraege[0].art, 'termin');
   await zumSchreiben(p, '#mikro'); await p.clock.runFor(300);
-  assert.ok(await p.locator('.blatt textarea').evaluate(e => e === document.activeElement), 'Tastatur geht direkt auf');
+  assert.equal(await p.locator('.blatt textarea').evaluate(e => e === document.activeElement), false, 'Tastatur erst beim Antippen');
   return p;
 });
 
@@ -1169,9 +1172,10 @@ test('Lernblock im Tagesplan: eigene Farbe, verschieben, Menü, Formular behält
 test('Nächster Schritt zeigt Aufgabe und Thema eines Lernblocks', async () => {
   const d = daten(); d.plan.bloecke = [{ ...d.plan.bloecke.find(b => b.id === 'l1'), datum: HEUTE, start: '11:30', ende: '12:30' }];
   const p = await oeffne({ daten: d });
-  assert.match(await p.locator('#schritt').textContent(), /Fach C: Thema Zwei.*Beispielaufgabe A lösen.*bis 12:30 · Schritt 1 von 2/s);
+  assert.match(await p.locator('#schritt').textContent(), /Fach C: Thema Zwei.*Ohne Heft erklären.*danach 14:00 Testtermin 3 · Schritt 2 von 2.*noch 40 Min/s, 'nach der Uhr läuft um 11:50 schon der zweite Schritt');
   await p.click('[data-akt=schrittFertig]');
-  assert.match(await p.locator('.klausur').first().textContent(), /%/); assert.equal((await block(p, 'l1')).schritte[0].erledigt, true);
+  assert.match(await p.locator('.klausur').first().textContent(), /%/); assert.deepEqual((await block(p, 'l1')).schritte.map(s => !!s.erledigt), [false, true]);
+  assert.match(await p.locator('#schritt').textContent(), /Beispielaufgabe A lösen.*bis 12:30 · Schritt 1 von 2/s, 'was offen blieb, kommt danach');
   return p;
 });
 // ── Lern-Pool ────────────────────────────────────────────
@@ -1349,7 +1353,7 @@ test('Freizeit: Lücken im Plan grün mit Dauer, antippen legt Block an, in den 
   const p = await oeffne({ touch: true, groesse: [1366, 1024], rand: IPAD }), z = p.locator(`.pspur[data-tag="${MORGEN}"] .freizeit`);
   assert.ok((await z.allTextContents()).includes('Freizeit · 5 h'));
   assert.equal((await datei(p, 'plan')).bloecke.some(b => /Freizeit/.test(b.titel)), false, 'keine echten Blöcke');
-  const r = await z.last().boundingBox(); await p.touchscreen.tap(r.x + r.width * .53, r.y + r.height / 2); await p.clock.runFor(400);
+  const r = await z.last().boundingBox(); await p.touchscreen.tap(r.x + r.width * .53, r.y + r.height / 2); await p.clock.runFor(400); await p.locator('.blatt [data-neu]').tap(); await p.clock.runFor(700);
   assert.equal(await p.locator('.blatt [name=start]').inputValue(), '20:30'); await p.keyboard.press('Escape'); await p.clock.runFor(500);
   await p.locator('#fuss button').tap(); await p.clock.runFor(500); await p.locator('.schalter').tap(); await p.clock.runFor(300);
   assert.equal(await p.locator('.freizeit').count(), 0);
@@ -1373,7 +1377,7 @@ test('Tagesplan: 15-Min-Block zeigt Name und Uhrzeit, lässt sich antippen und z
   const p = await oeffne({ groesse: [1180, 820], rand: IPAD, touch: true, daten: d }), f = await finger(p), b = p.locator('#plan [data-block=kurz]');
   assert.equal(await b.locator('b').innerText().then(s => s.replace(/\s+/g, ' ').trim()), 'Anruf bei der Werkstatt 15:00');
   assert.ok(await b.locator('.schild').evaluate(e => e.offsetWidth > e.parentElement.offsetWidth * 2), 'Schild ist breiter als die Viertelstunde');
-  { const [x, y] = await mitte(p, '#plan [data-block=kurz]'); await doppelt(p, f, x, y); } assert.equal(await p.locator('.blatt h2').textContent(), 'Block'); await p.keyboard.press('Escape'); await p.clock.runFor(400);
+  { const [x, y] = await mitte(p, '#plan [data-block=kurz]'); await formularVon(p, f, x, y); } assert.equal(await p.locator('.blatt h2').textContent(), 'Block'); await p.keyboard.press('Escape'); await p.clock.runFor(400);
   const [x, y] = await mitte(p, '#plan [data-block=kurz]'), std = (await p.locator('.pspur').first().boundingBox()).width / 15;
   await waehle(p, f, x, y); await f.ab(x, y); await f.zu(x + std, y, [x, y]); await f.auf(); await p.clock.runFor(400);
   assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['sz.daten.plan']).bloecke.map(b => [b.start, b.ende])), [['16:00', '16:15']]);
@@ -1484,7 +1488,7 @@ test('iPhone-Plan: Heute/Morgen, Tag wechseln übers Menü, freie Stelle, Übers
   await p.locator('[data-akt=planTag][data-n="1"]').tap(); await p.clock.runFor(100);
   assert.ok(await p.locator('[data-block=b4]').count() && !await p.locator('[data-block=b5]').count()); assert.equal(await p.locator('.jetzt').isVisible(), false);
   const s = await p.locator('.pspur').boundingBox();
-  await p.touchscreen.tap(s.x + 100, s.y + 56 * 5.6); await p.clock.runFor(400);
+  await p.touchscreen.tap(s.x + 100, s.y + 56 * 5.6); await p.clock.runFor(400); await p.locator('.blatt [data-neu]').tap(); await p.clock.runFor(700);
   assert.deepEqual([await p.locator('.blatt [name=start]').inputValue(), await p.locator('.blatt [name=datum]').inputValue()], ['13:30', MORGEN]);
   await p.locator('.blatt [data-zu]').first().tap(); await p.clock.runFor(400);
   return p;
@@ -1589,7 +1593,8 @@ for (const [geraet, groesse] of Object.entries(GERAETE)) for (const last of [1, 
   const p = await mitTasten(groesse), H = groesse[1];
   if (last > 1) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: last });
   const ms = last > 1 ? 2200 : 1200, tipp = sel => () => p.locator(sel).last().tap();
-  await tipp('#inbox .sprich')(); await p.locator('[data-mikro=schreiben]').waitFor(); ruhigeFahrt(await verlauf(p, tipp('[data-mikro=schreiben]'), ms), 'Inbox auf', H); await feldFrei(p, 'Inbox');
+  await tipp('#inbox .sprich')(); await p.locator('[data-mikro=schreiben]').waitFor(); ruhigeFahrt(await verlauf(p, tipp('[data-mikro=schreiben]'), ms), 'Inbox auf', H); assert.equal(await p.evaluate(() => tastatur.hoehe()), 0, 'keine Tastatur von selbst');
+  ruhigeFahrt(await verlauf(p, () => p.locator('.blatt textarea').tap(), ms), 'erste Tastatur', H); await feldFrei(p, 'Inbox');
   ruhigeFahrt(await verlauf(p, () => p.evaluate(() => document.activeElement.blur()), ms), 'Tastatur zu', H);
   ruhigeFahrt(await verlauf(p, () => p.locator('.blatt textarea').tap(), ms), 'Tastatur auf', H); await feldFrei(p, 'Inbox wieder');
   await p.keyboard.type('Eine Beispielidee');
@@ -1630,11 +1635,11 @@ test('Tastatur: Drehen, Tastatur zum Anstecken und langer Text', async () => {
   // Angesteckte Tastatur: Es kommt keine, das vorsorglich hochgefahrene Fenster geht wieder herunter
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   await p.evaluate(() => { tastatur.an = false; });
-  await zumSchreiben(p); await p.waitForTimeout(1900);
+  await zumSchreiben(p); await p.locator('.blatt textarea').tap(); await p.waitForTimeout(1900);
   assert.ok(await p.evaluate(() => Math.abs(document.querySelector('.blatt').getBoundingClientRect().bottom - innerHeight) < 1), 'Fenster liegt unten');
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   // Beim nächsten Mal rechnet es gar nicht erst mit ihr
-  await p.locator('#inbox .sprich').tap(); await p.locator('[data-mikro=schreiben]').waitFor(); const l = await verlauf(p, () => p.locator('[data-mikro=schreiben]').tap()); ruhigeFahrt(l, 'mit angesteckter Tastatur', 820);
+  await p.locator('#inbox .sprich').tap(); await p.locator('[data-mikro=schreiben]').waitFor(); await p.locator('[data-mikro=schreiben]').tap(); await p.waitForTimeout(900); const l = await verlauf(p, () => p.locator('.blatt textarea').tap()); ruhigeFahrt(l, 'mit angesteckter Tastatur', 820);
   assert.ok(Math.min(...l.map(x => x[0])) > l.at(-1)[0] - 2, 'schießt nicht über das Ziel hinaus');
   return p;
 });
@@ -2119,10 +2124,10 @@ test('Am Gerät: laden mit Erklärung und Fortschritt, aus dem Tastatur-Hinweis 
   return p;
 });
 
-for (const [geraet, groesse, rand] of [['iPhone', [393, 852], IPHONE], ['iPad', [1210, 834], IPAD]]) test(`Als App (${geraet}): jedes Mikro öffnet die Tastatur zum Diktieren, Fenster ganz zu sehen und ruhig`, async () => {
+for (const [geraet, groesse, rand] of [['iPhone', [393, 852], IPHONE], ['iPad', [1210, 834], IPAD]]) test(`Als App (${geraet}): jedes Mikro führt zum Textfeld mit Diktat-Hinweis, Fenster ganz zu sehen und ruhig`, async () => {
   const p = await oeffne({ zeit: undefined, touch: true, groesse, rand, tastatur: { quer: 420, hoch: 336 }, vorher: ALSAPP(groesse) });
   const pruefe = async wo => {
-    await p.waitForTimeout(900); await feldFrei(p, wo);
+    await p.waitForTimeout(900); assert.equal(await p.evaluate(() => tastatur.hoehe()), 0, wo + ': keine Tastatur von selbst'); await p.locator('.blatt textarea').tap(); await p.waitForTimeout(900); await feldFrei(p, wo);
     const m = await p.evaluate(() => { const b = [...document.querySelectorAll('.blatt')].at(-1), d = b.querySelector('.diktat').getBoundingClientRect(), a = document.querySelector('#app').offsetHeight; return { unten: d.bottom, frei: a - tastatur.hoehe(), blatt: b.getBoundingClientRect().bottom, app: a, zahl: document.querySelectorAll('.blatt').length, start: window.gestartet, karte: document.querySelectorAll('.aufnahme').length }; });
     assert.ok(m.unten <= m.frei + 1, `${wo}: Hinweis steht über der Tastatur ${JSON.stringify(m)}`); assert.ok(m.blatt <= m.app + 1, wo); assert.deepEqual([m.zahl, m.start, m.karte], [1, 0, 0], wo);
   };

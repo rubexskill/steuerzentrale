@@ -1,5 +1,5 @@
 // Tagesplan: zwei Zeilen (iPad) oder ein Tag als senkrechte Zeitleiste (iPhone, schmal.matches).
-// Antippen wählt aus, dann ziehen oder an den Griffen die Länge ändern. Doppeltipp öffnet.
+// Antippen zeigt, was es ist (info.js), bei jedem Eintrag und auch in freier Zeit. Halten und ziehen verschiebt, an den Griffen ändert sich die Länge.
 import { html, roh, zeige, $, $$, klemme, vibriere, schmal } from '../hilfe.js';
 import { hole, speichere, aendere } from '../speicher.js';
 import { tag, plusTage, inMinuten, alsZeit, kurzZeit, jetztMinuten, uhr, istTag, TAGE_LANG, datumVon } from '../zeit.js';
@@ -10,15 +10,19 @@ import { arten, loesche, eintragMenue } from '../eintraege.js';
 import { blockWischen, schliesstNur } from '../wischen.js';
 import { schrittInfo, blockUm, istLernen } from '../lernen.js';
 import { lage as lernLage } from '../pool.js';
-import { klausurBlatt, oeffneBlock } from '../klausur.js';
+import { klausurBlatt } from '../klausur.js';
+import { blockBlatt, festBlatt, terminBlatt, freiBlatt } from '../info.js';
 import { festeZeiten } from '../ablaeufe.js';
 import { planZeichen, planKnopf } from '../planwunsch.js';
 import { schiebKnopf } from '../schieben.js';
 import { px, proBild, beginnt, endet } from '../geste.js';
 
 export const dateien = ['plan', 'einstellungen', 'termine', 'schule', 'plan-wuensche'];
-export const VON = 8 * 60, BIS = 23 * 60, RASTER = 15;
-const SPANNE = BIS - VON;
+/** Der Tag geht von 8 bis 23 Uhr. Steht früher etwas im Plan (Morgenroutine vor der Schule), fängt er mit dieser Stunde an. */
+export const FRUEHSTENS = 8 * 60, BIS = 23 * 60, RASTER = 15;
+export let VON = FRUEHSTENS;
+let SPANNE = BIS - VON;
+export const anfangVon = zeiten => Math.max(0, Math.floor(Math.min(FRUEHSTENS, ...zeiten) / 60) * 60);
 const HALTEN_MS = 480;                  // stillhalten öffnet das Menü
 
 /** Einen Block von Hand verschieben. Lernblöcke merken sich das (`fest`), dann lässt sie das Neuverteilen in Ruhe. */
@@ -35,10 +39,10 @@ const spanne = (a, e) => `${kurzZeit(alsZeit(a))}–${kurzZeit(alsZeit(e))}`;
 const raste = m => Math.round(m / RASTER) * RASTER;
 
 /** Blöcke eines Tages mit Lage; was sich zeitlich überschneidet, kommt in eigene Spuren. */
-export function anordnen(bloecke, t) {
+export function anordnen(bloecke, t, von = VON) {
   const liste = bloecke.filter(b => b.datum === t)
     .map(b => ({ b, a: inMinuten(b.start), e: inMinuten(b.ende) }))
-    .filter(x => x.a != null && x.e != null && x.e > x.a && x.e > VON && x.a < BIS)
+    .filter(x => x.a != null && x.e != null && x.e > x.a && x.e > von && x.a < BIS)
     .sort((x, y) => x.a - y.a || y.e - x.e);
   let gruppe = [], ende = -1;
   const schliesse = () => {
@@ -182,6 +186,8 @@ function verteileSchilder(alle, belegt, hoehe, f) {
       if (ort) setze(x, kurz, ort);
       else if (n === texte.length - 1) { const [viel, wo] = eng(x, kurz); if (x.b || viel < 12) setze(x, kurz, wo); }   // Rubens eigene Blöcke haben immer Vorrang vor der Vorlage
     }
+    // Ganz ohne Namen bleibt nichts, was dafür breit genug ist: dann eben ohne Uhrzeit und zur Not gekappt
+    if (!x.name.wo) { const W = x.e - x.a - f.rem(x.e - x.a < 35 ? .375 : .875) - f.px(1), s = gekuerzt(w.join(' '), t => f(t) <= W) || vorne(w[0]).slice(w.length > 1 ? 0 : 1).find(t => f(t) <= W); if (s) x.name = { wo: 'innen', zeilen: [s], zeit: '' }; }
   }
   // Verdeckt ein späteres Schild trotzdem ein früheres, endet dessen Text sauber davor
   for (const s of schilder) {
@@ -189,8 +195,8 @@ function verteileSchilder(alle, belegt, hoehe, f) {
     if (!Number.isFinite(bis)) continue;
     const W = bis - s.a - f.rem(.6), n = s.x.name, titel = String(s.x.titel ?? '').trim(), zeit = kurzZeit(alsZeit(s.x.a));
     const text = platz => gekuerzt(titel, t => f(t) <= platz) || (vorne(titel.split(/\s+/)[0]).slice(/\s/.test(titel) ? 0 : 1).find(t => f(t) <= platz) ?? '');
-    const mit = text(W - f(zeit, true) - f.px(5)), ohne = text(W);
-    Object.assign(n, mit ? { zeilen: [mit], zeit, dahinter: true } : { zeilen: [ohne || zeit], zeit: '', dahinter: false }, { breite: Math.max(bis - s.a - f.px(1), s.x.e - (n.wo === 'mitte' ? s.a : s.x.a)) });
+    const woerter = s.x.spuren > 1 ? '' : gekuerzt(titel, t => f(t) <= W), mit = text(W - f(zeit, true) - f.px(5)), ohne = text(W);
+    Object.assign(n, woerter && f(zeit, true) <= W ? { zeilen: [woerter], zeit, dahinter: false } : mit ? { zeilen: [mit], zeit, dahinter: true } : { zeilen: [ohne || zeit], zeit: '', dahinter: false }, { breite: Math.max(bis - s.a - f.px(1), s.x.e - (n.wo === 'mitte' ? s.a : s.x.a)) });
     s.e = s.a + n.breite;
   }
   return { schilder, nochmal: false };
@@ -220,11 +226,12 @@ export function benenne(liste, vorlagen, f) {
   });
   return { liste, vorlagen, frei };
 }
-/** Leere Zeit zwischen Einträgen, ab 30 Minuten */
+/** Leere Zeit zwischen Einträgen, ab 30 Minuten. Früh vor 8 zählt sie erst ab dem Aufstehen, davor schläft Ruben. */
 export function luecken(eintraege, ab = 30) {
   const aus = [];
-  let bis = VON;
-  for (const x of [...eintraege].sort((p, q) => p.a - q.a)) { if (x.a - bis >= ab) aus.push({ a: bis, e: x.a }); bis = Math.max(bis, x.e); }
+  const l = [...eintraege].sort((p, q) => p.a - q.a);
+  let bis = VON < FRUEHSTENS && l.length ? Math.max(VON, Math.min(FRUEHSTENS, l[0].a)) : VON;
+  for (const x of l) { if (x.a - bis >= ab) aus.push({ a: bis, e: x.a }); bis = Math.max(bis, x.e); }
   if (BIS - bis >= ab) aus.push({ a: bis, e: BIS });
   return aus;
 }
@@ -232,7 +239,7 @@ const freiText = m => (m < 60 ? `${m} Min` : `${Math.floor(m / 60)} h${m % 60 ? 
 const zeigtFrei = () => hole('einstellungen').anzeige?.freizeit !== false;
 function freizeit(l, f) {
   const lang = `Freizeit · ${freiText(l.e - l.a)}`, W = l.bis - l.von - f.rem(.75), text = f(lang) <= W ? lang : f('Freizeit') <= W ? 'Freizeit' : '';
-  return html`<span class="freizeit" style="${lage(l.a, l.e)}">${text ? html`<b style="margin-left:${((l.von - l.a) / (l.e - l.a) * 100).toFixed(2)}%">${text}</b>` : ''}</span>`;
+  return html`<span class="freizeit" ${merkeFlaeche({ frei: l })} style="${lage(l.a, l.e)}">${text ? html`<b style="margin-left:${((l.von - l.a) / (l.e - l.a) * 100).toFixed(2)}%">${text}</b>` : ''}</span>`;
 }
 
 const inhalt = n => html`<b class="${n.zeilen.length > 1 || n.dahinter ? 'zwei' : ''}">${n.zeilen.map((z, i) => html`${i ? roh(' <br>') : ''}${z}`)}${n.dahinter ? html` <small>${n.zeit}</small>` : ''}</b>${n.zeit && !n.dahinter ? html`<small>${n.zeit}</small>` : ''}`;
@@ -242,25 +249,40 @@ const schild = (n, min) => html`<span class="schild ${n.wo}" style="width:calc($
 const einzugAussen = n => (n.wo === 'innen' && n.ab ? `;padding-left:calc(${(n.ab / SPANNE * 100).toFixed(2)}% + .4375rem);padding-right:0` : '');
 const beschriftet = (n, min) => (n.wo === 'innen' ? inhalt(n) : n.wo ? schild(n, min) : '');
 
+/** Alles, was kein eigener Block ist, lässt sich auch antippen: { t, fest | termin | frei } je Nummer. Wird bei jedem Zeichnen neu gefüllt. */
+let flaechen = [], zeichneTag = '';
+const merkeFlaeche = x => { flaechen.push({ t: zeichneTag, ...x }); return html`data-flaeche="${flaechen.length - 1}" role="button" tabindex="0"`; };
+const nameV = v => `${v.titel}, ${spanne(v.a, v.e)}`;
+const vMerk = v => html`${merkeFlaeche(v.termin ? { termin: v.id } : { fest: v.roh })} aria-label="${nameV(v)}"`;
+
 /** Feste Zeiten aus der Tagesvorlage und Termine ohne eigenen Block, schwach hinter den Blöcken. */
-const vorlagen = (t, bloecke) => {
+let merk = new Map();
+const rohe = (t, bloecke) => { if (!merk.has(t)) merk.set(t, roheVon(t, bloecke)); return merk.get(t); };
+const vorlagen = (t, bloecke) => rohe(t, bloecke).filter(v => v.e > VON && v.a < BIS).map(v => ({ ...v, a: Math.max(v.a, VON), e: Math.min(v.e, BIS) })).sort((x, y) => x.a - y.a);
+const roheVon = (t, bloecke) => {
   const V = festeZeiten(t, { einstellungen: hole('einstellungen'), tage: hole('plan').tage, termine: hole('termine').termine, bloecke }), B = bloecke.filter(b => b.datum === t).map(b => [inMinuten(b.start), inMinuten(b.ende)]);
-  const T = hole('termine').termine.filter(x => x.datum === t && inMinuten(x.zeit) != null).map(x => { const a = inMinuten(x.zeit); return { titel: x.titel, a, e: Math.max(a + 15, inMinuten(x.ende) ?? a + 30), farbe: x.farbe ?? 'grau', termin: true }; })
+  const T = hole('termine').termine.filter(x => x.datum === t && inMinuten(x.zeit) != null).map(x => { const a = inMinuten(x.zeit); return { id: x.id, titel: x.titel, a, e: Math.max(a + 15, inMinuten(x.ende) ?? a + 30), farbe: x.farbe ?? 'grau', termin: true }; })
     .filter(x => !B.some(([a, e]) => a < x.e && e > x.a) && !V.some(v => v.titel === x.titel && v.a < x.e && v.e > x.a));
-  return [...V.filter(v => !T.some(x => Math.min(x.e, v.e) - Math.max(x.a, v.a) >= (v.e - v.a) / 2)), ...T].filter(v => v.e > VON && v.a < BIS).map(v => ({ ...v, a: Math.max(v.a, VON), e: Math.min(v.e, BIS) })).sort((x, y) => x.a - y.a);
+  return [...V.filter(v => !T.some(x => Math.min(x.e, v.e) - Math.max(x.a, v.a) >= (v.e - v.a) / 2)).map(v => ({ ...v, roh: v })), ...T];
 };
+/** Mit welcher Stunde der Plan für diese Tage anfängt */
+function stelleAnfang(tage, bloecke) {
+  VON = anfangVon([...bloecke.filter(b => tage.includes(b.datum)).map(b => inMinuten(b.start)).filter(a => a != null), ...tage.flatMap(t => rohe(t, bloecke).map(v => v.a))]);
+  SPANNE = BIS - VON;
+}
 /** Überschneiden sich feste Zeiten, teilen sie sich die Höhe wie Blöcke. */
 const inSpuren = V => anordnen(V.map(v => ({ v, datum: 'x', start: alsZeit(v.a), ende: alsZeit(v.e) })), 'x').map(({ b, spur, spuren }) => ({ ...b.v, spur, spuren }));
-const klasseV = v => `vorlage ${v.termin ? 'vtermin' : ''}`, farbeV = v => (v.termin ? `;--f:${punkt(v.farbe)}` : '');
+const klasseV = v => `vorlage ${v.termin ? 'vtermin' : v.schritte?.length ? 'vroutine' : ''}`, farbeV = v => (v.termin ? `;--f:${punkt(v.farbe)}` : '');
 const spurHoehe = (spur, spuren) => (spuren > 1 ? `;top:calc(2px + (100% - 4px) * ${spur} / ${spuren});bottom:auto;height:calc((100% - 4px) / ${spuren} - 1px)` : '');
-const vorlage = v => html`<span class="${klasseV(v)} ${v.spuren > 1 ? 'lane' : ''} ${v.name.wo && v.name.wo !== 'innen' ? 'mitschild' : ''}" style="${lage(v.a, v.e)}${spurHoehe(v.spur, v.spuren)}${farbeV(v)}${roh(einzugAussen(v.name))}">${beschriftet(v.name, v.e - v.a)}</span>`;
-const vorlageHoch = l => v => html`<span class="${klasseV(v)} ${v.e - v.a < 50 ? 'kurz' : v.e - v.a >= 90 ? 'lang' : ''} ${v.e - v.a < 25 ? 'winzig' : v.spuren > 1 && v.e - v.a < 60 ? 'schmal2' : ''}" style="${lageHoch(v.a, v.e)}${v.spuren > 1 ? roh(`;left:calc(${v.spur / v.spuren * 100}% + 1px);right:auto;width:calc(${100 / v.spuren}% - 3px)`) : ''}${farbeV(v)}">${l.some(x => x.a < v.e && x.e > v.a) ? '' : html`<b>${v.titel}</b><small>${v.e - v.a < (v.spuren > 1 ? 60 : 45) ? kurzZeit(alsZeit(v.a)) : spanne(v.a, v.e)}</small>`}</span>`;
-const freizeitHoch = l => html`<span class="freizeit" style="${lageHoch(l.a, l.e)}"><b>Freizeit · ${freiText(l.e - l.a)}</b></span>`;
+const vorlage = v => html`<span ${vMerk(v)} class="${klasseV(v)} ${v.spuren > 1 ? 'lane' : ''} ${v.name.wo && v.name.wo !== 'innen' ? 'mitschild' : ''}" style="${lage(v.a, v.e)}${spurHoehe(v.spur, v.spuren)}${farbeV(v)}${roh(einzugAussen(v.name))}">${beschriftet(v.name, v.e - v.a)}</span>`;
+const vorlageHoch = l => v => html`<span ${vMerk(v)} class="${klasseV(v)} ${v.e - v.a < 50 ? 'kurz' : v.e - v.a >= 90 ? 'lang' : ''} ${v.e - v.a < 25 ? 'winzig' : v.spuren > 1 && v.e - v.a < 60 ? 'schmal2' : ''}" style="${lageHoch(v.a, v.e)}${v.spuren > 1 ? roh(`;left:calc(${v.spur / v.spuren * 100}% + 1px);right:auto;width:calc(${100 / v.spuren}% - 3px)`) : ''}${farbeV(v)}">${l.some(x => x.a < v.e && x.e > v.a) ? '' : html`<b>${v.titel}</b><small>${v.e - v.a < (v.spuren > 1 ? 60 : 45) ? kurzZeit(alsZeit(v.a)) : spanne(v.a, v.e)}</small>`}</span>`;
+const freizeitHoch = l => html`<span class="freizeit" ${merkeFlaeche({ frei: l })} style="${lageHoch(l.a, l.e)}"><b>Freizeit · ${freiText(l.e - l.a)}</b></span>`;
 const zeilen = (tage, bloecke, f) => {
+  flaechen = [];
   const nenne = (t, f) => benenne(anordnen(bloecke, t), inSpuren(vorlagen(t, bloecke)), f), alle = tage.map(t => nenne(t, f)), dicht = alle.map(({ liste, vorlagen: V }) => [...liste, ...V].some(x => x.spuren > 2));
   // Braucht nur ein Tag drei Reihen, bekommt er etwas Höhe vom anderen
   const klasse = i => (dicht[0] === dicht[1] ? '' : dicht[i] ? 'hoeher' : 'flacher');
-  return tage.map((t, i) => { const k = klasse(i); return { t, k, inhalt: zeileVon(k === 'flacher' ? nenne(t, Object.assign((...a) => f(...a), f, { zeilen: 2 })) : alle[i], f) }; });
+  return tage.map((t, i) => { const k = klasse(i); zeichneTag = t; return { t, k, inhalt: zeileVon(k === 'flacher' ? nenne(t, Object.assign((...a) => f(...a), f, { zeilen: 2 })) : alle[i], f) }; });
 };
 const zeileVon = ({ liste, vorlagen: V, frei }, f) => { return html`${zeigtFrei() ? frei.map(l => freizeit(l, f)) : ''}${V.map(vorlage)}${liste.map(block)}`; };
 
@@ -291,13 +313,15 @@ export function zeichne() {
   const { bloecke } = hole('plan'), tage = [versatz, versatz + 1].map(n => plusTage(tag(), n));
   if (gewaehlt && !bloecke.some(b => b.id === gewaehlt)) gewaehlt = null;
   const { stoss } = lernLage();
+  merk = new Map();
+  stelleAnfang(schmal.matches ? tage.slice(0, 1) : tage, bloecke);
   if (schmal.matches) return zeichneHoch(bloecke, stoss);
   const el = $('#plan'), rollen = $('.prollen', el)?.scrollLeft;
   const stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i);
   const spur = $('.pspur', el)?.clientWidth || breiteZuletzt || 1000, f = messer(spur);
-  const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p>${stoss.length ? stossKnopf(stoss.length) : ''}${planZeichen(tage)}${stoss.length || planZeichen(tage) ? '' : html`<span class="tipps eine">Antippen, dann ziehen · Doppeltipp = bearbeiten</span>`}</div>
+  const neu = zeige(el, html`<div class="kopfzeile"><div class="reihe" style="gap:.75rem"><p class="titel">Tagesplan</p>${stoss.length ? stossKnopf(stoss.length) : ''}${planZeichen(tage)}${stoss.length || planZeichen(tage) ? '' : html`<span class="tipps eine">Antippen = Infos · Halten und ziehen = verschieben</span>`}</div>
     <div class="reiter">${versatz === 0 ? schiebKnopf() : ''}${planKnopf()}<button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
-    <div class="prollen"><div class="pfeld">
+    <div class="prollen"><div class="pfeld" style="--std:${SPANNE / 60}">
       <div class="pstunden" aria-hidden="true">${stunden.slice(0, -1).map(i => html`<span style="left:${pct(i * 60)}">${i + VON / 60}:00</span>`)}</div>
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="left:${pct(i * 60)}"></i>${i * 60 < SPANNE ? html`<i class="halb" style="left:${pct(i * 60 + 30)}"></i>` : ''}`)}</div>
       ${zeilen(tage, bloecke, f).map(({ t, k, inhalt }) => html`<div class="pzeile ${k}"><b>${zeilenName(t)}</b><div class="pspur" data-tag="${t}">${inhalt}</div></div>`)}
@@ -312,13 +336,14 @@ export function zeichne() {
 }
 
 function zeichneHoch(bloecke, stoss) {
-  // Der Griff hängt an der Jetzt-Linie. Vor 8 Uhr gibt es sie nicht, dann steht er oben.
+  // Der Griff hängt an der Jetzt-Linie. Vor dem ersten Eintrag gibt es sie nicht, dann steht er oben.
   const m = jetztMinuten(), schiebe = versatz === 0 ? schiebKnopf() : '', linie = m >= VON && m <= BIS;
   const t = plusTage(tag(), versatz), stunden = Array.from({ length: SPANNE / 60 + 1 }, (_, i) => i), l = anordnen(bloecke, t), V = inSpuren(vorlagen(t, bloecke)), d = datumVon(t);
+  flaechen = []; zeichneTag = t;
   zeige($('#plan'), html`<div class="kopfzeile phoch"><div><p class="titel">Tagesplan</p><small>${TAGE_LANG[d.getDay()].slice(0, 2)}, ${d.getDate()}.${d.getMonth() + 1}.</small></div>
     <div class="reiter">${planKnopf()}<button data-akt="planTag" data-n="0" aria-pressed="${String(versatz === 0)}">Heute</button><button data-akt="planTag" data-n="1" aria-pressed="${String(versatz === 1)}">Morgen</button><button data-akt="woche" aria-pressed="false">Woche</button></div></div>
     ${stoss.length || planZeichen([t]) || (schiebe && !linie) ? html`<div class="stosszeile">${linie ? '' : schiebe}${stoss.length ? stossKnopf(stoss.length) : ''}${planZeichen([t])}</div>` : ''}
-    <div class="pfeld hoch">
+    <div class="pfeld hoch" style="--std:${SPANNE / 60}">
       <div class="plinien" aria-hidden="true">${stunden.map(i => html`<i style="top:${pct(i * 60)}"><span>${i + VON / 60}:00</span></i>`)}</div>
       <div class="pspur" data-tag="${t}">${zeigtFrei() ? luecken([...l, ...V]).map(freizeitHoch) : ''}${V.map(vorlageHoch(l))}${l.map(blockHoch)}</div>
       <span class="jetzt" hidden><b></b>${linie ? schiebe : ''}</span>
@@ -368,12 +393,11 @@ $('#plan').addEventListener('pointerdown', e => {
 aktionen.planTag = el => { versatz = Number(el.dataset.n); gewaehlt = null; zeichne(); };
 
 // ── Gesten ───────────────────────────────────────────────
-// Antippen wählt aus (leuchtet), dann ziehen oder an den Griffen die Länge ändern. Doppeltipp öffnet, daneben tippen hebt auf.
+// Antippen öffnet das Info-Fenster. Halten hebt den Block an: loslassen = Menü, ziehen = verschieben. Danach bleibt er ausgewählt (leuchtet),
+// lässt sich gleich weiterziehen und hat Griffe für die Länge. Daneben tippen hebt das auf.
 // Während des Ziehens ändern sich nur transform und die Zahl in der Blase. Gemessen wird einmal am Anfang, gespeichert beim Loslassen.
 const feld = $('#plan');
 const el = id => $(`[data-block="${CSS.escape(id)}"]`, feld);
-const DOPPEL_MS = 380;
-let tipp = null;        // letzter Tipp auf einen Block, für den Doppeltipp
 
 function waehle(id) {
   gewaehlt = id;
@@ -512,10 +536,9 @@ addEventListener('pointermove', e => {
   if (z.wisch) return blockWischen.ziehe(z.wisch, dx + 9);
   if (z.rollt) { $('.prollen', feld).scrollLeft = z.roll0 - dx; return; }
   const weit = Math.hypot(dx, dy);
-  if (z.art === 'frei') { if (weit > 4) { hebeAn(); z.lx = e.clientX; z.ly = e.clientY; } return; }
+  if (z.art === 'frei' || z.menue) { if (weit > (z.menue ? 9 : 4)) { hebeAn(); z.lx = e.clientX; z.ly = e.clientY; } return; }
   if (weit <= 9) return;
   clearTimeout(z.menueUhr);
-  if (z.menue) return;
   // Nicht ausgewählt: verschiebt sich nie. Nach links wischen löscht, nach rechts rollt der Plan (iPad hochkant).
   if (z.art !== 'warten' || Math.abs(dx) < Math.abs(dy) * 1.2 || (z.hoch && dx > 0)) { zug = null; return; }
   gezogen = true;
@@ -546,16 +569,12 @@ function ende(e, abbruch) {
   if (!z.aktiv) {
     if (abbruch) return z.menue?.();
     if (z.menue) return schluckeKlick();   // Loslassen schließt das Menü nicht
-    if (z.art === 'tippen') return neuAn(z);
+    if (z.art === 'tippen') return tippe(z);
     schluckeKlick();
-    const doppelt = tipp?.id === z.b.id && Date.now() - tipp.zeit < DOPPEL_MS;
-    tipp = doppelt ? null : { id: z.b.id, zeit: Date.now() };
-    if (!doppelt) { if (gewaehlt !== z.b.id) vibriere(8); return waehle(z.b.id); }
     waehle(null);
-    return oeffneBlock(z.b);
+    return oeffne(z.b.id);
   }
   gezogen = false;
-  tipp = null;
   schluckeKlick();
   const alt = z.el.getBoundingClientRect(), altB = z.aktiv === 'laenge' ? z.w : z.masse, datum = z.spur.dataset.tag;
   const neu = !abbruch && (z.a !== z.a0 || z.e !== z.e0 || datum !== z.b.datum);
@@ -583,14 +602,15 @@ addEventListener('pointercancel', e => ende(e, true));
 addEventListener('blur', () => zug && ende(null, true));
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (zug?.aktiv) ende(null, true); else if (gewaehlt) waehle(null); } });
 // Während des Ziehens darf iOS nicht scrollen. Muss nicht-passiv sein.
-document.addEventListener('touchmove', e => { if ((zug?.aktiv || zug?.art === 'frei' || zug?.wisch || zug?.rollt) && e.cancelable) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if ((zug?.aktiv || zug?.menue || zug?.art === 'frei' || zug?.wisch || zug?.rollt) && e.cancelable) e.preventDefault(); }, { passive: false });
 document.addEventListener('pointerdown', e => { if (gewaehlt && !e.target.closest('#plan,.menue,.menuefang')) waehle(null); });
 
 // Tastatur: Enter öffnet, Pfeile verschieben, Umschalt+Pfeile ändern die Länge
 feld.addEventListener('keydown', e => {
+  if (['Enter', ' '].includes(e.key) && e.target.dataset?.flaeche) { e.preventDefault(); return oeffneFlaeche(flaechen[e.target.dataset.flaeche]); }
   const id = e.target.dataset?.block, b = id && hole('plan').bloecke.find(x => x.id === id);
   if (!b) return;
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return oeffneBlock(b); }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return oeffne(id); }
   const r = (schmal.matches ? { ArrowUp: -RASTER, ArrowDown: RASTER } : { ArrowLeft: -RASTER, ArrowRight: RASTER })[e.key];
   if (!r) return;
   e.preventDefault();
@@ -602,12 +622,23 @@ feld.addEventListener('keydown', e => {
 });
 
 // ── Anlegen und Bearbeiten ───────────────────────────────
-function neuAn(z) {
-  if (gewaehlt) return waehle(null);
+const oeffne = id => blockBlatt(id, { waehle });
+/** f = Eintrag aus `flaechen`. um = wo in der freien Zeit getippt wurde */
+function oeffneFlaeche(f, um) {
+  if (!f) return;
+  if (f.termin) return terminBlatt(f.termin);
+  if (f.fest) return festBlatt(f.t, f.fest);
+  freiBlatt(f.t, f.frei, () => freierBlock(f.t, klemme(um ?? f.frei.a, f.frei.a, f.frei.e - RASTER)));
+}
+/** Tipp auf alles, was kein eigener Block ist. Ist noch ein Block ausgewählt, hebt ein Tipp ins Freie das nur auf. */
+function tippe(z) {
+  const f = flaechen[z.ziel.closest?.('[data-flaeche]')?.dataset.flaeche];
+  if (gewaehlt) { waehle(null); if (!f || f.frei) return; }
   const r = z.spur.getBoundingClientRect(), datum = z.spur.dataset.tag;
   const m = VON + klemme(schmal.matches ? (z.y - r.top) / r.height : (z.x - r.left) / r.width, 0, 1) * SPANNE;
   const a = klemme(Math.floor(m / 30) * 30, VON, BIS - RASTER);
   schluckeKlick();
+  if (f) return oeffneFlaeche(f, a);
   freierBlock(datum, a);
 }
 /** Neuer Block ab a, höchstens bis zum nächsten Block. */

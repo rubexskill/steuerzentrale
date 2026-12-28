@@ -90,12 +90,12 @@ export async function webkitSeite({ url, groesse = [1180, 820], zeit, daten, tok
       // Wie ein Mensch: erst tippen, wenn nichts mehr fährt und das Ziel zu sehen ist
       let p = null;
       for (let i = 0, vor; i < 50; i++) {
-        p = await s.js(sel => { const e = [...document.querySelectorAll(sel)].findLast(e => e.getBoundingClientRect().width); if (!e) return null; let q = e.getBoundingClientRect(); if (q.top < 0 || q.bottom > innerHeight) { e.scrollIntoView({ block: 'center' }); q = e.getBoundingClientRect(); } return [q.left + q.width / 2, q.top + q.height / 2]; }, x);
-        if (p && vor && Math.hypot(p[0] - vor[0], p[1] - vor[1]) < .5) break;
+        p = await s.js(sel => { const e = [...document.querySelectorAll(sel)].findLast(e => e.getBoundingClientRect().width); if (!e) return null; let q = e.getBoundingClientRect(); if (q.top < 0 || q.bottom > innerHeight) { e.scrollIntoView({ block: 'center' }); q = e.getBoundingClientRect(); } return [q.left + q.width / 2, q.top + q.height / 2, document.querySelector('.faehrt') ? 1 : 0]; }, x);
+        if (p && vor && !p[2] && Math.hypot(p[0] - vor[0], p[1] - vor[1]) < .5) break;
         vor = p; await warte(60);
       }
       if (!p) throw new Error('Nicht da: ' + x);
-      return p.map(Math.round);
+      return p.slice(0, 2).map(Math.round);
     },
     /** Echter Fingertipp */
     async tippe(x, y, { halten = 40, mal = 1 } = {}) {

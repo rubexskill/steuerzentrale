@@ -36,7 +36,7 @@ export const tagText = (t, heute) => ['heute', 'morgen'][tageBis(t, heute)] ?? T
 
 // ── Der Tag, wie er ohne Änderungen aussieht ─────────────
 const eintragVon = {
-  vorlage: v => ({ titel: v.titel, a: v.a, e: v.e, ...(v.von && { von: v.von }) }),
+  vorlage: v => ({ titel: v.titel, a: v.a, e: v.e, ...(v.von && { von: v.von }), ...(v.schritte && { schritte: v.schritte }) }),
   block: b => ({ titel: b.titel, a: inMinuten(b.start), e: inMinuten(b.ende), b }),
   termin: t => { const a = inMinuten(t.zeit); return { titel: t.titel, a, e: Math.max(a + 15, inMinuten(t.ende) ?? a + 60), t }; },
 };
@@ -516,7 +516,7 @@ function schiebePlan(t, w, { jetzt, um, plus = 0, verschlafen = false, behalte =
 /** Tag schieben und in die Arbeitskopie schreiben. Gibt die anderen Tage zurück, auf denen jetzt etwas liegt. */
 function schiebeTag(t, w, b, hinweis) {
   const P = schiebePlan(t, w, b), alt = w.tage.find(x => x.id === t), vorher = new Map(w.bloecke.map(x => [x.id, x])), ziele = new Set(), weg = [], neu = [], fort = [];
-  const lege = (x, d, start, ende) => { ziele.add(d); if (x.b) w.bloecke = w.bloecke.map(y => (y.id === x.b.id ? { ...y, datum: d, start, ende, von: t } : y)); else { const id = neueId(); neu.push(id); w.bloecke.push({ id, datum: d, start, ende, titel: x.titel, farbe: 'blau', schritte: [], notiz: '', erledigt: null, von: t }); } };
+  const lege = (x, d, start, ende) => { ziele.add(d); if (x.b) w.bloecke = w.bloecke.map(y => (y.id === x.b.id ? { ...y, datum: d, start, ende, von: t } : y)); else { const id = neueId(); neu.push(id); w.bloecke.push({ id, datum: d, start, ende, titel: x.titel, farbe: 'blau', schritte: x.schritte ?? [], notiz: '', erledigt: null, von: t }); } };
   for (const x of P.liegt) if (x.b) w.bloecke = w.bloecke.map(y => (y.id === x.b.id ? { ...y, start: alsZeit(x.a), ende: alsZeit(x.e) } : y));
   w.tage = w.tage.filter(x => x.id !== t);
   const gymWeg = P.raus.some(istGym);

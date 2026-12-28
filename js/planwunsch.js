@@ -70,7 +70,9 @@ const frageHtml = f => html`<p class="phinweis">${f.text}</p><div class="pwahl">
 const LISTEN = [['bloecke', 'bloeckeWeg', 'plan', 'bloecke'], ['termine', 'termineWeg', 'termine', 'termine'], ['tage', 'tageWeg', 'plan', 'tage']];
 /** Tage werden nie gelöscht, nur geleert: Ihre Kennung ist das Datum und muss wieder benutzbar bleiben. */
 const leererTag = id => ({ id, befehle: [], vorlage: null, bloecke: [], weg: [] });
-const mitKlausel = (feld, l, weg) => (feld === 'tage' ? [[...l, ...weg.map(leererTag)], []] : [l, weg]);
+/** Abgehakte Schritte (`haken`) gehören nicht zum Plan: Ansagen und Zurücknehmen lassen sie stehen. */
+const mitHaken = d => { const { haken: _, ...r } = d, h = hole('plan').tage.find(x => x.id === d.id)?.haken; return h ? { ...r, haken: h } : r; };
+const mitKlausel = (feld, l, weg) => (feld === 'tage' ? [[...l, ...weg.map(leererTag)].map(mitHaken), []] : [l, weg]);
 
 /** Änderung aus planer.js speichern. Gibt zurück, was für „Rückgängig“ nötig ist. */
 function schreibe(a) {
@@ -89,7 +91,7 @@ function rueckgaengig() {
   if (!u) return;
   geraet.setze('planUndo', null);
   for (const { datei, feld, alt, neu } of u.schritte) {
-    if (feld === 'tage') { speichereAlle(datei, feld, [...alt, ...neu.map(leererTag)]); continue; }
+    if (feld === 'tage') { speichereAlle(datei, feld, [...alt, ...neu.map(leererTag)].map(mitHaken)); continue; }
     neu.forEach(id => entferne(datei, feld, id));
     speichereAlle(datei, feld, alt);
   }
@@ -200,7 +202,7 @@ function fenster({ text = '', inbox, hoer } = {}) {
     else if (d.beispiel) offen.setze(d.beispiel);
   });
   rechne();
-  if (text) halteFest(); else if (!hoer || !hoerGleich(el)) { if (hoer) feld().focus(); }
+  if (text) halteFest(); else if (hoer) hoerGleich(el);   // geht Sprechen nicht, steht der Hinweis da; die Tastatur kommt erst beim Antippen
 }
 // Beim ersten Satz werden alle Suchmuster gebaut. Das kurz nach dem Start erledigen, damit „Merken“ sofort zugeht.
 if (globalThis.document) setTimeout(() => { try { verstehe('Morgen um 10 Uhr Mathe S. 3 bis Freitag und nicht ins Gym'); } catch { /* nur zum Aufwärmen */ } }, 2500);

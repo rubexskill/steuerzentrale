@@ -65,12 +65,12 @@ export const materialAus = text => text.split('\n').map(z => z.trim()).filter(Bo
 /** Haken an einem Schritt umlegen. Sind alle weg, ist der Block erledigt. */
 export function schrittUm(b, i, jetzt = new Date().toISOString()) {
   const alt = schritteVon(b).map(s => (b.erledigt ? { ...s, erledigt: true } : s));
-  const schritte = alt.map((s, j) => (j === i ? { ...s, erledigt: !s.erledigt } : s));
+  const schritte = alt.map((s, j) => (j === i ? (({ um, ...r }) => ({ ...r, erledigt: !s.erledigt, ...(!s.erledigt && { um: jetzt }) }))(s) : s));
   return { schritte, erledigt: schritte.every(s => s.erledigt) ? jetzt : null, begonnen: null };
 }
 /** Ganzen Block abhaken oder wieder öffnen. Waren alle Schritte fertig, fangen sie beim Öffnen neu an. */
 export function blockUm(b, jetzt = new Date().toISOString()) {
   if (!b.erledigt) return { erledigt: jetzt, begonnen: null };
   const l = schritteVon(b);
-  return { erledigt: null, begonnen: null, ...(l.length && l.every(s => s.erledigt) && { schritte: l.map(s => ({ ...s, erledigt: false })) }) };
+  return { erledigt: null, begonnen: null, ...(l.length && l.every(s => s.erledigt) && { schritte: l.map(({ um, ...s }) => ({ ...s, erledigt: false })) }) };
 }

@@ -1,11 +1,11 @@
 // Klausur-Ansicht mit Lernstand, Themen, Material und Lernblöcken – und die Ansicht eines einzelnen Lernblocks.
-import { html, ICON, PFEIL, zahl, vibriere, $ } from './hilfe.js';
+import { html, ICON, PFEIL, zahl, vibriere } from './hilfe.js';
 import { hole, speichere, aendere, entferne } from './speicher.js';
 import { tag, tageBis, istTag, datumVon, kurzZeit, kurzesDatum, dauerText, TAGE, MONATE } from './zeit.js';
 import { blatt, formular, meldung } from './blatt.js';
 import { loesche, zeile } from './eintraege.js';
-import { ARTEN, lernstand, themen, material, materialText, materialAus, schrittInfo, schritteVon, schrittUm, blockUm, verpasst, laenge } from './lernen.js';
-import { blockForm } from './kacheln/plan.js';
+import { ARTEN, lernstand, themen, material, materialText, materialAus, schritteVon, blockUm, verpasst, laenge } from './lernen.js';
+import { blockBlatt } from './info.js';
 import { lage, poolListe, einfuegeBlatt, verteilBlatt, aufgabeForm } from './pool.js';
 
 const klausur = id => hole('schule').klausuren.find(k => k.id === id);
@@ -54,7 +54,7 @@ export function klausurBlatt(id) {
     if (!k || !z) return;
     const d = z.dataset;
     if (d.um) return umschalten(d.um);
-    if (d.lblock) return lernBlatt(d.lblock, true);
+    if (d.lblock) return blockBlatt(d.lblock, { ohneKlausur: true });
     if ('bearbeiten' in d) return klausurForm(k);
     if (d.pool) return aufgabeForm(hole('lernpool').aufgaben.find(a => a.id === d.pool));
     if ('neu' in d) return verteilBlatt({ stoss: true });
@@ -83,35 +83,6 @@ function umschalten(id) {
   if (!x.erledigt) vibriere(12);
   aendere('plan', 'bloecke', id, blockUm(x));
 }
-
-/** Ein Lernblock: Schritte abhaken. ausKlausur = die Klausur ist schon darunter offen. */
-export function lernBlatt(id, ausKlausur = false) {
-  const x = block(id);
-  if (!x) return;
-  const b = blatt({
-    titel: x.titel, dateien: ['plan', 'schule'],
-    inhalt: () => {
-      const x = block(id);
-      if (!x) return html`<p class="hinweis">Den Lernblock gibt es nicht mehr.</p>`;
-      const k = klausur(x.klausur), d = datumVon(x.datum), l = schritteVon(x);
-      return html`<p class="hinweis">${[k && `${k.fach} ${inTagen(tageBis(k.datum))}`, `${TAGE[d.getDay()]}, ${kurzesDatum(x.datum)}`, `${kurzZeit(x.start)}–${kurzZeit(x.ende)}`, dauerText(laenge(x))].filter(Boolean).join(' · ')}</p>
-        ${l.length ? html`<div class="gruppe">${l.map((s, i) => { const f = schrittInfo(s), an = s.erledigt || x.erledigt; return html`<button class="gzl ${an ? 'fertig' : ''}" data-schritt="${i}" aria-pressed="${an ? 'true' : 'false'}"><span class="kreis">${ICON.haken}</span><span class="links text">${f.titel}<small>${[f.hinweis, f.minuten && `${f.minuten} Min`].filter(Boolean).join(' · ')}</small></span></button>`; })}</div>` : ''}
-        ${x.notiz ? html`<p class="hinweis" style="white-space:pre-line">${x.notiz}</p>` : ''}
-        ${x.fest && !x.erledigt ? html`<p class="hinweis">Du hast diesen Block selbst gelegt. Beim Neuverteilen bleibt er hier.</p>` : ''}
-        <div class="knoepfe"><button class="knopf ${x.erledigt ? 'zweit' : 'gruen'}" data-fertig>${x.erledigt ? 'Wieder offen' : 'Erledigt ✓'}</button><button class="knopf zweit" data-form>Bearbeiten</button>${k && !ausKlausur ? html`<button class="knopf zweit" data-klausur>Zur Klausur</button>` : ''}</div>`;
-    },
-  });
-  b.el.addEventListener('click', e => {
-    const x = block(id), z = e.target.closest('[data-schritt],[data-fertig],[data-form],[data-klausur]');
-    if (!x || !z) return;
-    if (z.dataset.schritt) { vibriere(8); return void aendere('plan', 'bloecke', id, schrittUm(x, Number(z.dataset.schritt))); }
-    if ('fertig' in z.dataset) { umschalten(id); if (!x.erledigt) { b.zu(); meldung('Stark, Lernblock geschafft!', { text: 'Rückgängig', tu: () => aendere('plan', 'bloecke', id, x) }); } return; }
-    b.zu();
-    if ('form' in z.dataset) blockForm(x); else klausurBlatt(x.klausur);
-  });
-}
-/** Antippen eines Blocks im Tagesplan oder in der Woche */
-export const oeffneBlock = b => (b.art === 'lernen' ? lernBlatt(b.id) : blockForm(b));
 
 export function klausurForm(k = {}) {
   const neu = !k.id;

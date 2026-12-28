@@ -67,3 +67,12 @@ export const gymplan = (extra = {}) => {
 };
 export const gymstand = (extra = {}) => ({ wochenInFolge: 3, einheitenDieseWoche: 1, letzteEinheiten: [], uebungen: [{ uebung: 'Bankdrücken', trendProzent: 4.2 }, { uebung: 'Kniebeugen', trendProzent: -1 }], ...extra });
 export const gymziele = () => ({ prioritaeten: [{ id: 'a', name: 'Beispielziel A' }, { id: 'b', name: 'Sprungkraft' }], ziele: [{ id: 'z', titel: 'Sprungkraft', start: 41, ziel: 50, einheit: 'cm', bis: '2027-05-31' }] });
+/** Ein Schultag mit Routinen, Schule, Weg, Puffer, Hockey, Ablauf vor dem Hockey, Termin mit Notiz, eigenem Block und Lernblock. Alles erfunden. */
+export const routinen = () => {
+  const d = daten(), v = (start, ende, titel, schritte) => ({ start, ende, titel, ...(schritte && { schritte: schritte.map(([titel, minuten]) => ({ titel, minuten })) }) });
+  d.einstellungen.vorlagen.schultag.bloecke = [v('06:30', '07:15', 'Morgenroutine', [['Zähne putzen', 3], ['Gesicht waschen', 2], ['Anziehen', 4]]), v('07:15', '07:35', 'Schulweg'), v('07:45', '09:30', 'Schule'), v('15:40', '15:55', 'Puffer'),
+    v('17:00', '18:15', 'Hockeytraining'), v('21:30', '22:00', 'Bettfertig', [['Tasche packen', 5], ['Zähne putzen', 3]]), v('22:00', '23:00', 'Schlafen')];
+  d.einstellungen.ablaeufe = [{ id: 'hockey', name: 'Hockeytraining', weg: 15, schritte: [{ id: 's1', titel: 'Sporttasche packen', dauer: 10, lage: 'vor' }] }];
+  d.plan.bloecke = d.plan.bloecke.filter(b => !['b5', 'b6'].includes(b.id)); d.termine.termine = [{ id: 'arzt', datum: HEUTE, zeit: '19:30', ende: '20:15', titel: 'Testtermin am Abend', farbe: 'orange', notiz: 'Beispielnotiz' }, { id: 'tm', datum: MORGEN, zeit: '19:30', titel: 'Testtermin morgen', farbe: 'blau' }];
+  return d;
+};
