@@ -284,7 +284,7 @@ export function formular({ titel, felder, werte = {}, speichern, loeschen, text 
   });
   const form = $('form', b.el);
   const erstes = $('.eintrag1 input', form);
-  if (erstes && !erstes.value) erstes.focus({ preventScroll: true });   // direkt im Antippen, sonst öffnet iOS keine Tastatur
+  if (erstes && !erstes.value && !weiter) erstes.focus({ preventScroll: true });   // direkt im Antippen, sonst öffnet iOS keine Tastatur
   const lies = () => ({
     ...Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])),
     ...Object.fromEntries($$('[data-feld]', form).map(d => [d.dataset.feld, d.dataset.wert])),

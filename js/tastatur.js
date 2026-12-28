@@ -28,6 +28,7 @@ const gemessen = () => { const z = Math.round(app.offsetHeight - v.height - luec
 
 function schau() {
   if (!v || v.scale > 1.05) return;
+  if (innerHeight >= app.offsetHeight) luecke = 0;           // inzwischen auf den ganzen Bildschirm gewachsen
   if (v.offsetTop > 0 || scrollY > 0) scrollTo(0, 0);       // iOS schiebt sonst die ganze Seite hoch
   if (!aktivesFeld()) { const l = app.offsetHeight - v.height; if (!hoehe && l >= 0 && l < 100) luecke = l; return; }
   const m = gemessen();

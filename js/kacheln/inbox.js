@@ -99,7 +99,7 @@ function eingabe(hinweis, text = '') {
   el.addEventListener('input', e => { if (e.target.name === 'text') { text = e.target.value; sichere('inbox', { text }); } });
   el.addEventListener('submit', e => { e.preventDefault(); if (text.trim()) ab(); else feld().focus(); });
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.name === 'text') { e.preventDefault(); if (text.trim()) ab(); } });
-  feld().focus(); // direkt im Antippen, sonst öffnet iOS keine Tastatur
+  if (!text) feld().focus(); // direkt im Antippen, sonst öffnet iOS keine Tastatur
 }
 aktionen.inboxListe = () => eingabe();
 oeffner.inbox = d => eingabe('', d.text);

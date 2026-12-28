@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 13, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 14, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -112,7 +112,8 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
 - Körpermodell vorne und hinten, Werte im Athlytic-Stil
 - Notiz-Netz klein und groß, Notizen lesen
 - Abgleich mit der Zentrale: Start, alle 5 Minuten, nach jeder Änderung. Gleichzeitige Änderungen werden zusammengeführt.
-- **Neu in Version 13 – Tagesplan per Sprache, Wetter, ruhige Fenster:**
+- **Neu in Version 14 – Politur** (Auftrag `auftraege/nacht-politur.md`, Liste unten unter „Politur“)**:** Leiste am iPhone ganz unten, Namen im Tagesplan bleiben stehen, Drehen ohne Nachrücken, Angefangenes geht nie verloren.
+- **Version 13 – Tagesplan per Sprache, Wetter, ruhige Fenster:**
   - **Tagesplan per Sprache:** Mikro oben oder „Ändern“ am Tagesplan. „Bis 10 schlafen“, „heute nicht ins Gym“, „Samstag Spiel um 14 Uhr“ → Vorschau → „Übernehmen“. Rückgängig geht direkt danach und später über „Angepasst“.
     - Läuft komplett im Gerät (`js/planbefehl.js` versteht, `js/planer.js` ordnet), ohne API und ohne Kosten.
     - Schule, Termine und Training bleiben. Der Rest rutscht, wird kürzer oder fällt weg. Lernblöcke ziehen auf einen anderen Tag um.
@@ -195,10 +196,34 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Einstellungen → „Beispiel- und Testdaten löschen“: zeigt vorher, was wegkommt. Einzelnes lässt sich abwählen.
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 
-## Als Erstes testen (auf dem echten iPad)
-App einmal ganz schließen und neu öffnen. Unten muss „Version 13“ stehen.
+## Politur (Version 14)
 
-**Neu in Version 13**
+| Vorher | Nachher |
+|---|---|
+| **iPhone:** schwarzer Streifen unter der Leiste, Leiste zu hoch | Leiste sitzt ganz unten, mit genau einem Abstand zum Home-Balken. Ursache: iOS startet Apps vom Home-Bildschirm um die Statusleiste zu kurz und lässt sie nur wachsen, wenn die Seite von Anfang an `100vh` hoch ist (vorher `100dvh`). Klappt das einmal nicht, hat der Streifen die Farbe der Leiste, und nichts ist abgeschnitten. |
+| **Tagesplan:** großer grüner Block ohne Namen | Der Name wandert mit, solange vom Block etwas zu sehen ist („Freizeit · 9 h“). Gilt auch für lange Termine und Blöcke, auf dem iPhone und auf dem iPad hochkant. |
+| **„Merken“** hing beim ersten Mal kurz (169 ms bei sechsfach gebremster CPU) | 66 ms, auf einem echten Gerät nicht mehr zu merken. |
+| **Drehen (iPad):** volle Listen rückten nach 0,1 s sichtbar nach | Schon das erste Bild sitzt. |
+| **3D-Gehirn (iPhone):** hakte beim ersten Hinrollen (350 ms bei fünffach gebremster CPU) | Wird gleich nach dem Start vorbereitet, kein Haken mehr. |
+| **App-Wechsel:** Hatte iOS die App im Hintergrund beendet, war Getipptes weg | Dasselbe Fenster geht mit demselben Text wieder auf (Inbox, Plan, Hausaufgaben, Lernplan und alle Formulare). Der Entwurf liegt nur auf dem Gerät und verschwindet beim Schließen des Fensters. |
+| **Zurück aus dem Hintergrund** | Höhe, Ränder und Rollstand werden sofort und noch dreimal danach geprüft. |
+| **Kalender:** rote Linie lief durch Uhrzeiten | Schrift liegt darüber und bleibt lesbar. |
+| **To-do-Fenster:** lange Namen gekürzt, obwohl Platz ist | Umbrechen, ganz zu lesen. |
+| **Kleine iPhones:** „Guten Morgen, Rub…“, Hinweis im Eingabefeld brach um | Name und Datum stehen ganz da, der Hinweis passt in eine Zeile. |
+
+**Womit geprüft:** iPhone SE, 15, 16 Pro und Pro Max, iPad 11 und 13 Zoll (je zwei Bildschirmgrößen), quer und hoch, mit Rändern wie in der App vom Home-Bildschirm; volle, leere, normale und sehr lange Einträge; alle Fenster; Seitenwechsel, Ziehen und Wischen mit fünffach gebremster CPU (Gesten durchgehend 17 ms pro Bild).
+**Nicht prüfbar von hier:** ein echtes iPhone. Dass iOS die App wirklich wachsen lässt, ist nach Messungen anderer mit demselben Fehler gebaut, nicht selbst auf dem Gerät gemessen.
+
+## Als Erstes testen (auf dem echten iPad und iPhone)
+App einmal ganz schließen und neu öffnen. Unten muss „Version 14“ stehen.
+
+**Neu in Version 14**
+1. **iPhone:** App ganz schließen, hochkant neu öffnen. Sitzt die Leiste nach etwa einer Sekunde ganz unten, ohne Streifen? Wenn nicht: Einstellungen ganz unten, die Zeile mit „Bildschirm … Fenster …“ abfotografieren.
+2. **iPhone → „Plan“** am Abend: Steht im grünen Block „Freizeit“?
+3. **iPad drehen,** auch mit offenem Fenster und mit Tastatur. Springt etwas?
+4. Einen Satz in die Inbox tippen, App ganz schließen, neu öffnen. Steht er noch da?
+
+**Aus Version 13**
 1. Mikro halten, „Morgen bis 10 schlafen“ sagen. Kommt „So sieht dein Tag jetzt aus“? „Übernehmen“, dann „Rückgängig“.
 2. „Samstag Spiel um 14 Uhr“ sagen. Stehen Termin, Anfahrt und Heimweg im Plan, und ist das Gym weg?
 3. Inbox und Hausaufgaben öffnen und schließen, quer und hoch. Gleitet das Fenster in einem Zug mit der Tastatur?

@@ -172,6 +172,8 @@ function fenster({ text = '', inbox } = {}) {
   rechne();
   if (text) halteFest(); else feld().focus();
 }
+// Beim ersten Satz werden alle Suchmuster gebaut. Das kurz nach dem Start erledigen, damit „Merken“ sofort zugeht.
+if (globalThis.document) setTimeout(() => { try { verstehe('Morgen um 10 Uhr Mathe S. 3 bis Freitag und nicht ins Gym'); } catch { /* nur zum Aufwärmen */ } }, 2500);
 aktionen.planAendern = () => fenster();
 oeffner.plan = d => fenster(d);
 

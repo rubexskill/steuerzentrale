@@ -10,7 +10,8 @@ const FAECHER = {
   Ethik: 'ethik', Religion: 'reli(?:gion)?', Philosophie: 'philosophie', Psychologie: 'psychologie', Pädagogik: 'pädagogik', BK: 'bk|bildende kunst', Kunst: 'kunst', Musik: 'musik', Sport: 'sport', Informatik: 'informatik|info', NwT: 'nwt', Technik: 'technik',
 };
 const VOR = '(?<![\\p{L}\\d])', NACH = '(?![\\p{L}\\d])';
-const wort = (muster, f = 'giu') => new RegExp(`${VOR}(?:${muster})${NACH}`, f);
+const muster = new Map();   // Suchmuster zu bauen kostet mehr als das Suchen: jedes nur einmal
+const wort = (m, f = 'giu') => muster.get(f + m) ?? muster.set(f + m, new RegExp(`${VOR}(?:${m})${NACH}`, f)).get(f + m);
 const TAGE = TAGE_LANG.map(t => t.toLowerCase());
 const TAG = `${TAGE.join('|')}|mo|di|mi|do|fr`;
 const DATUM = `\\d{1,2}\\.\\s?(?:\\d{1,2}\\.?(?:\\s?\\d{2,4})?|(?:${MONATE.join('|')}))`;

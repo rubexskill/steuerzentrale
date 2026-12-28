@@ -20,7 +20,10 @@ Jeder Agent liest diese Datei zuerst, danach `FORTSCHRITT.md`.
 - **Kein Gummiband:** Die Seite selbst rollt nie, beim Wischen bewegt sich nur, was rollen soll (`js/rand.js` und die Regeln oben in `css/app.css`). Neue Rollbereiche dort eintragen.
 - **Eingabefeld nie verdeckt:** Das aktive Feld ist immer ganz über der Tastatur zu sehen, in jedem Fenster, in jeder Kachel, nach dem Drehen und mit angesteckter oder schwebender Tastatur. Geregelt in `js/tastatur.js` und `js/blatt.js`, neue Fenster nur über `blatt()` bauen. Gilt genauso für die Schul-App.
 - **Fenster wie in iOS:** genau eine Bewegung, nur `transform`. Kein Höhenwechsel, kein Neuaufbau, kein Weichzeichnen, keine zweite CSS-Animation während der Fahrt. Die Seite dahinter steht still. Test: „Fenster fahren ruhig“.
-- **Ränder:** Höhe und sichere Bereiche nur über `--hoehe`, `--oben` und `--unten` (`js/hoehe.js`), nie direkt `100vh` oder `env(…)`.
+- **Ränder:** Höhe und sichere Bereiche nur über `--hoehe`, `--oben` und `--unten` (`js/hoehe.js`), nie direkt `100vh` oder `env(…)`. Einzige Ausnahme ist `--schirm` in `css/app.css`: In der App vom Home-Bildschirm muss `html` `100vh` hoch sein, sonst bleibt auf dem iPhone unten ein leerer Streifen.
+- **Namen bleiben zu sehen:** Rollt der Tagesplan, wandert der Name eines langen Blocks mit. Nie eine große Farbfläche ohne Namen.
+- **Nach dem Drehen** sitzt schon das erste Bild, nichts rückt nach.
+- **Angefangenes geht nie verloren:** Jedes Fenster mit Texteingabe sichert beim Tippen einen Entwurf (`js/entwurf.js`) und geht nach einem Neustart damit wieder auf. Nie für Passwörter und Zugangsschlüssel.
 - Immer mit Rändern für Notch und Home-Balken testen (`rand` in `tests/hilfen.mjs`): iPad oben 24 und 32, unten 20.
 - **Volle Kacheln:** Listen mit `data-passend` verstecken nie etwas. Passt nicht alles, rollt die Liste in der Kachel mit weichem Rand. `data-passend="eng"` rückt vorher zusammen (Gewohnheiten: bis 6 ganz zu sehen, ab 7 in normaler Größe rollen). Nie so klein machen, dass Namen unlesbar werden. Prüfdaten dafür: `stress()` in `tests/platzhalter.mjs`.
 - **iOS 26 legt oben einen Schleier** über Apps vom Home-Bildschirm, bis gut 40 px unter die Statusleiste. Dort steht nie etwas Wichtiges (`--luft` in `css/app.css`).
