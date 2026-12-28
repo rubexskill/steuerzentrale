@@ -227,7 +227,7 @@ const freiText = m => (m < 60 ? `${m} Min` : `${Math.floor(m / 60)} h${m % 60 ? 
 const zeigtFrei = () => hole('einstellungen').anzeige?.freizeit !== false;
 function freizeit(l, f) {
   const lang = `Freizeit · ${freiText(l.e - l.a)}`, W = l.bis - l.von - f.rem(.75), text = f(lang) <= W ? lang : f('Freizeit') <= W ? 'Freizeit' : '';
-  return html`<span class="freizeit" style="${lage(l.a, l.e)}">${text ? html`<b style="left:${((l.von - l.a) / (l.e - l.a) * 100).toFixed(2)}%">${text}</b>` : ''}</span>`;
+  return html`<span class="freizeit" style="${lage(l.a, l.e)}">${text ? html`<b style="margin-left:${((l.von - l.a) / (l.e - l.a) * 100).toFixed(2)}%">${text}</b>` : ''}</span>`;
 }
 
 const inhalt = n => html`<b class="${n.zeilen.length > 1 || n.dahinter ? 'zwei' : ''}">${n.zeilen.map((z, i) => html`${i ? roh(' <br>') : ''}${z}`)}${n.dahinter ? html` <small>${n.zeit}</small>` : ''}</b>${n.zeit && !n.dahinter ? html`<small>${n.zeit}</small>` : ''}`;

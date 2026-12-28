@@ -1623,6 +1623,25 @@ test('iPhone-Tagesplan: Der Name langer Blöcke bleibt beim Rollen zu sehen', as
   return p;
 });
 
+test('iPad hochkant: Namen im Tagesplan bleiben beim Rollen zu sehen', async () => {
+  const d = daten(); d.termine.termine = []; d.plan.bloecke = [{ id: 'x1', datum: HEUTE, start: '09:00', ende: '16:00', titel: 'Langer Block', farbe: 'blau' }]; d.einstellungen.vorlagen.schultag.bloecke = [];
+  const p = await oeffne({ touch: true, groesse: [834, 1194], rand: IPAD, daten: d });
+  const l = await p.evaluate(() => [['[data-block=x1]', 90], ['.freizeit', 130]].map(([sel, rest]) => {
+    const r = document.querySelector('.prollen'), e = document.querySelectorAll(sel)[sel === '.freizeit' ? document.querySelectorAll('.pzeile')[0].querySelectorAll(sel).length - 1 : 0], name = document.querySelector('.pzeile>b');
+    r.scrollLeft = 0; r.scrollLeft = sel === '.freizeit' ? 1e4 : e.getBoundingClientRect().right - r.getBoundingClientRect().left - 90 - rest;
+    const n = e.querySelector('b').getBoundingClientRect(), b = e.getBoundingClientRect();
+    return { frei: n.left >= name.getBoundingClientRect().right - 12, drin: n.right <= b.right + 1, text: e.querySelector('b').textContent.length > 3 };
+  }));
+  assert.deepEqual(l, Array(2).fill({ frei: true, drin: true, text: true }));
+  return p;
+});
+test('Kleines iPhone: Begrüßung und Datum stehen ganz da', async () => {
+  const d = daten(); d.einstellungen.name = 'Rubina';
+  const p = await oeffne({ touch: true, groesse: [375, 667], rand: { top: 20, bottom: 0 }, daten: d, zeit: '2027-03-10T07:30:00+01:00' });
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#gruss h1,#gruss p')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent)), []);
+  return p;
+});
+
 // ── Tagesplan per Sprache ────────────────────────────────
 const FREI = () => { const d = daten(), z = (start, ende, titel) => ({ start, ende, titel }); d.termine.termine = []; d.einstellungen.ferien = [{ name: 'Ferien', von: '2027-03-01', bis: '2027-03-20' }]; d.einstellungen.vorlagen.ferien.bloecke = [z('09:00', '09:30', 'Aufstehen'), z('09:30', '10:00', 'Frühstück'), z('15:00', '16:00', 'Klavier üben'), z('16:15', '17:15', 'Gym'), z('19:15', '19:45', 'Abendessen'), z('22:00', '22:30', 'Schlafen')]; d.plan.bloecke = d.plan.bloecke.filter(b => ['b4', 'l1'].includes(b.id)); return d; };
 const sprich = async (p, text) => { const f = await finger(p), [x, y] = await mitte(p, '#mikro'); await p.evaluate(t => { window.sagt = t; }, text); await f.ab(x, y); await p.clock.runFor(400); await f.auf(); await p.clock.runFor(500); await steht(p); };
