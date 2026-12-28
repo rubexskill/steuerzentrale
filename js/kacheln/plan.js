@@ -11,7 +11,7 @@ import { blockWischen, schliesstNur } from '../wischen.js';
 import { schrittInfo, blockUm, istLernen } from '../lernen.js';
 import { lage as lernLage } from '../pool.js';
 import { klausurBlatt, oeffneBlock } from '../klausur.js';
-import { vorlageFuer } from '../vorlage.js';
+import { festeZeiten } from '../ablaeufe.js';
 import { planZeichen, planKnopf } from '../planwunsch.js';
 import { schiebKnopf } from '../schieben.js';
 import { px, proBild, beginnt, endet } from '../geste.js';
@@ -244,7 +244,7 @@ const beschriftet = (n, min) => (n.wo === 'innen' ? inhalt(n) : n.wo ? schild(n,
 
 /** Feste Zeiten aus der Tagesvorlage und Termine ohne eigenen Block, schwach hinter den Blöcken. */
 const vorlagen = (t, bloecke) => {
-  const V = vorlageFuer(t, hole('einstellungen'), hole('plan').tage), B = bloecke.filter(b => b.datum === t).map(b => [inMinuten(b.start), inMinuten(b.ende)]);
+  const V = festeZeiten(t, { einstellungen: hole('einstellungen'), tage: hole('plan').tage, termine: hole('termine').termine, bloecke }), B = bloecke.filter(b => b.datum === t).map(b => [inMinuten(b.start), inMinuten(b.ende)]);
   const T = hole('termine').termine.filter(x => x.datum === t && inMinuten(x.zeit) != null).map(x => { const a = inMinuten(x.zeit); return { titel: x.titel, a, e: Math.max(a + 15, inMinuten(x.ende) ?? a + 30), farbe: x.farbe ?? 'grau', termin: true }; })
     .filter(x => !B.some(([a, e]) => a < x.e && e > x.a) && !V.some(v => v.titel === x.titel && v.a < x.e && v.e > x.a));
   return [...V.filter(v => !T.some(x => Math.min(x.e, v.e) - Math.max(x.a, v.a) >= (v.e - v.a) / 2)), ...T].filter(v => v.e > VON && v.a < BIS).map(v => ({ ...v, a: Math.max(v.a, VON), e: Math.min(v.e, BIS) })).sort((x, y) => x.a - y.a);

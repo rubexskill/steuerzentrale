@@ -1,10 +1,12 @@
 // Versteht gesprochene Änderungen am Tagesplan: „bis 10 schlafen“, „heute doch nicht ins Gym“, „Samstag Spiel um 14 Uhr“.
 // Nur feste Regeln, ohne KI, ohne Netz, ohne Oberfläche. Was der Plan daraus macht, steht in planer.js.
 //
-// versteh(text, k) → { befehle, rest, wunsch }
-//   k = { heute: 'JJJJ-MM-TT', jetzt: Minuten seit 0 Uhr, namen(tag) → [Titel im Plan], aufstehen(tag) → Minuten, hausaufgabe: text → bool }
+// versteh(text, k) → { befehle, rest, wunsch, frage? }
+//   k = { heute: 'JJJJ-MM-TT', jetzt: Minuten seit 0 Uhr, namen(tag) → [Titel im Plan], aufstehen(tag) → Minuten, hausaufgabe: text → bool,
+//         schlafen?(tag) → Minuten, mitWeg?(befehle) → befehle mit Weg zu Terminen }
 //   befehle = [{ art, tag, … }], alle Zeiten in Minuten. `annahme` = Text, wenn die App etwas selbst festgelegt hat.
 //   rest = Satzteile, die nicht verstanden wurden. wunsch = klingt nach dem Plan, aber die Regeln reichen nicht: Das übernimmt Claude.
+//   frage = { text, wahl: [{ text, satz }] }: eine Angabe fehlt oder klingt verhört („um 30“). satz = der ganze Satz mit dieser Antwort.
 import { plusTage, datumVon, montag, TAGE_LANG, istTag } from './zeit.js';
 import { datumAus } from './lernplantext.js';
 
@@ -19,16 +21,17 @@ const VERHOERT = {
   gimm: 'gym', gim: 'gym', gymn: 'gym', gymmi: 'gym', tschym: 'gym', gymm: 'gym', jym: 'gym', dschim: 'gym', dschimm: 'gym', chim: 'gym', gyn: 'gym', jimm: 'gym', gums: 'gym', fitnessstudio: 'gym', 'fitness-studio': 'gym', fitnesstudio: 'gym', fitness: 'gym', krafttraining: 'gym', mcfit: 'gym', fitx: 'gym',
   hokey: 'hockey', hocke: 'hockey', hoki: 'hockey', hockei: 'hockey', hockay: 'hockey', okey: 'okey', ur: 'uhr', uhrs: 'uhr', urh: 'uhr', h: 'stunde', std: 'stunde', stunden: 'stunde', stuendchen: 'stunde', stuendle: 'stunde', min: 'minuten', minute: 'minuten', mins: 'minuten', minuetchen: 'minuten',
   spaetr: 'spaeter', speter: 'spaeter', spaehter: 'spaeter', frueer: 'frueher', langer: 'laenger', laenge: 'laenger', kuerzr: 'kuerzer', daheim: 'zuhause', zuhaus: 'zuhause', heimkommen: 'heim', ne: 'eine', ner: 'einer', nen: 'einen', n: 'ein', lern: 'lernen', lernn: 'lernen', leren: 'lernen', lerne: 'lernen',
+  guem: 'gym', guehm: 'gym', guemm: 'gym', desshalb: 'deshalb', deshalbt: 'deshalb', bed: 'bett', bet: 'bett', baet: 'bett', frueeh: 'frueh', fruh: 'frueh', frisoertermin: 'friseurtermin', frisoehrtermin: 'friseurtermin', friseuer: 'friseur', baskettball: 'basketball', basketbal: 'basketball', basketballl: 'basketball',
 };
 const VOR_GYM = new Set(['ins', 'in', 'im', 'ims', 'zum', 'kein', 'das', 'dem', 'den', 'vom', 'fuers', 'aufs', 'auf', 'heute', 'morgen', 'doch', 'nicht', 'mit', 'noch', 'abend', 'mein', 'der', 'die', 'statt']);
 const NAMEN_GYM = new Set(['jim', 'gin', 'tim', 'dim', 'john', 'chin', 'gemm', 'gem', 'gam', 'schim', 'jam', 'gm', 'tschim', 'team', 'gum']);
 const um = s => s.toLowerCase().replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss');
-const TRENNT = new Set(['dann', 'danach', 'aber', 'ausserdem', 'deswegen', 'deshalb', 'weil', 'denn', 'sondern', 'dafuer', 'stattdessen', 'anschliessend']);
+const TRENNT = new Set(['dann', 'danach', 'aber', 'ausserdem', 'deswegen', 'deshalb', 'weil', 'denn', 'sondern', 'dafuer', 'stattdessen', 'anschliessend', 'darum', 'daher', 'drum']);
 const MONAT = /^(?:jan|feb|maerz|april|mai|juni|juli|aug|sep|okt|nov|dez)/;
 
 /** Text → Wörter mit Original und bereinigter Form. `bruch`: davor beginnt ein neuer Satzteil ('hart' oder 'und'). */
-function woerter(text) {
-  const roh = String(text ?? '').replace(/[„“”"»«()]/g, ' ').replace(/[’`´]/g, "'").replace(/(\d)\s*uhr/gi, '$1 Uhr').replace(/\bUhr(?=\d)/g, 'Uhr ').replace(/(\d)(min|h|std)\b/gi, '$1 $2').replace(/\s[–-]\s/g, ' , ').split(/\s+/).filter(Boolean);
+export function woerter(text) {
+  const roh = String(text ?? '').replace(/[„“”"»«()]/g, ' ').replace(/[’`´]/g, "'").replace(/(\d)\s*uhr/gi, '$1 Uhr').replace(/\bUhr(?=\d)/g, 'Uhr ').replace(/(\d)(min|h|std)\b/gi, '$1 $2').replace(/\s[–-]\s/g, ' , ').replace(/\bkiefer[ -]orthop/gi, 'Kieferorthop').replace(/\b(basket|fuß|fuss|volley|hand)[ -]ball/gi, '$1ball').replace(/\bhalb(eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)\b/gi, 'halb $1').split(/\s+/).filter(Boolean);
   const aus = [];
   let bruch = 'hart';
   roh.forEach((o, i) => {
@@ -42,6 +45,9 @@ function woerter(text) {
     if (NAMEN_GYM.has(n) && vor && VOR_GYM.has(vor) && !(vor === 'mit' && n !== 'gym')) n = 'gym';
     if (n === 'und' || n === 'plus' || n === '&' || n === '+') { bruch = bruch || 'und'; aus.und = true; if (ende) bruch = 'hart'; else bruch = 'und'; return; }
     if (TRENNT.has(n) && !(n === 'dann' && !aus.length)) bruch = 'hart';
+    if (n === 'also' && aus.length > 2 && /^(?:muss|will|ich|heute|morgen|gehe|frueh|frueher)$/.test(um(roh[i + 1] ?? ''))) bruch = 'hart';
+    // „Weil ich morgen früh ein Spiel habe will ich …“: ohne Komma gesprochen
+    if (!bruch && aus.length > 3 && /^(?:will|muss|moechte|gehe|sollte)$/.test(n) && /^(?:ich|wir)$/.test(um(roh[i + 1] ?? '')) && /^(?:weil|wenn|da)$/.test(aus.findLast(x => x.bruch === 'hart')?.n)) bruch = 'hart';
     aus.push({ o: w, n, bruch: bruch || '' });
     bruch = ende ? 'hart' : '';
   });
@@ -56,6 +62,9 @@ const STUNDEN = { ein: 1, eine: 1, einer: 1, einen: 1, anderthalb: 1.5, eineinha
 const RE_DAUER = /\b(?:(?:um|fuer|noch|nur|so|ca|circa|etwa|ungefaehr) )*(?:(?:eine[rn]? )?(viertelstunde|dreiviertelstunde)|(?:eine[rnms]? )?(anderthalb|eineinhalb|einenhalb|zweieinhalb|dreieinhalb|halbe|halben|halbes|viertel|dreiviertel|paar|eine[rn]?|ein|\d{1,3}(?:[.,]\d)?) (stunde|minuten)(?: (\d{1,2}) minuten)?)\b/g;
 const ZEITTEXT = '(?:(\\d{1,2})[:.](\\d{2})(?: uhr)?|(\\d{1,2}) uhr(?: ([0-5]\\d|5)(?! (?:minuten|stunde|uhr)))?|(halb|viertel|dreiviertel) (\\d{1,2})(?: uhr)?|(\\d{1,2}|viertel) (?:minuten )?(vor|nach) (halb )?(\\d{1,2})(?: uhr)?|(mitternacht|mittags?))';
 const NACKT = '(?:(\\d{1,2}) ([0-5]\\d)(?! (?:minuten|stunde|uhr))|(\\d{4})|(\\d{1,2}))(?! ?(?:minuten|stunde|kilo|kg|km|seiten|mal|x|prozent)\\b)';
+const WEG_DAUER = '(?:eine[rn]? )?(?:(viertelstunde|dreiviertelstunde)|(anderthalb|eineinhalb|halbe|halben|dreiviertel|eine[rn]?|ein|\\d{1,3}(?:[.,]\\d)?) (stunde|minuten))';
+const RE_WEG = [new RegExp(`\\b(?:(?:ich|wir|mit|brauche?|brauchen|fahre|fahren|laufe|sind|es|etwa|ca|circa|ungefaehr|so|noch|muss|dahin|dorthin|hin|bis|je) )*${WEG_DAUER} (?:zum |zur |bis )?(?:weg|fahrt|anfahrt|hinfahrt|fahrtzeit|fahrzeit|hinweg|fahren|hinfahren|hin|dahin|dorthin|hinzukommen|hinkommen|entfernt|busfahrt|zugfahrt|zum bahnhof|zur haltestelle|zur bushaltestelle|zum flughafen|zur halle|zum platz|in die stadt)\\b(?: (?:dahin|dorthin|hin|fahren|entfernt))?`, 'g'),
+  new RegExp(`\\b(?:der |die |mit )?(?:weg|fahrt|anfahrt|hinfahrt|fahrtzeit|fahrzeit|hinweg|dahin|dorthin|hin)(?: (?:dahin|dorthin|hin|ist|sind|dauert|brauche?|fahre|ich|wir|man|etwa|ca|circa|ungefaehr|so|von))* ${WEG_DAUER}`, 'g')];
 const VORWORT = '(um|bis|ab|von|gegen|zwischen|auf|vor|nach|seit)';
 const FUELLT = '(?:erst|schon|so|ungefaehr|circa|ca|etwa|spaetestens|fruehestens|genau|punkt|kurz|zirka|nur|um|gegen) ';
 const RE_ZEIT = new RegExp(`\\b(?:${VORWORT} )?(?:${FUELLT})*${ZEITTEXT}(?: (morgens|frueh|vormittags|nachmittags|mittags|abends|nachts))?\\b`, 'g');
@@ -108,6 +117,8 @@ function bausteine(t, k) {
   if (ganze || (!b.tage.length && /\bnaechste woche\b/.test(t.s))) { const ab = ganze ? k.heute : plusTage(montag(k.heute), 7), bis = plusTage(montag(ab), 6); b.woche = true; for (let d = ab; d <= bis; d = plusTage(d, 1)) b.tage.push(d); }
   t.alle(/\bnaechste woche\b/g);
   for (const m of t.alle(/\b(?:am )?(morgens|frueh|vormittags?|mittags|nachmittags?|abends?|nachts)\b(?! (?:ins|zu) bett)/g)) if (!/frueh/.test(m[1]) || !/bett|schlafen/.test(t.s)) setzeTeil(m[1]);
+  // „20 Minuten Weg“, „brauche 30 Minuten hin“, „Fahrt dauert 25 Minuten“: der Weg, nicht die Dauer
+  if (!(/\bbin\b/.test(t.s) && /\bweg\b/.test(t.s)) || TERMIN.test(t.s)) for (const re of RE_WEG) for (const m of t.alle(re)) b.weit ??= Math.round(m[1] ? STUNDEN[m[1]] * 60 : (STUNDEN[m[2]] ?? +m[2].replace(',', '.')) * (m[3] === 'stunde' ? 60 : 1));
   const inZeit = t.alle(/\bin (?=(?:einer |eine |einem )?(?:halben |viertel |dreiviertel )?(?:stunde|\d+ (?:stunde|minuten)|viertelstunde|dreiviertelstunde|paar minuten))/g).length > 0;
   for (const m of t.alle(RE_DAUER)) {
     const min = m[1] ? STUNDEN[m[1]] * 60 : (STUNDEN[m[2]] ?? +m[2].replace(',', '.')) * (m[3] === 'stunde' ? 60 : 1) * (m[2] === 'paar' && m[3] === 'minuten' ? 5 : 1) + +(m[4] ?? 0);
@@ -128,7 +139,7 @@ function tagsueber(z, b, k, tag, frueh = false) {
   if (!z) return null;
   if (z.sicher) return z.min;
   let m = z.min;
-  if (m < 8 * 60 && !(frueh && m >= 5 * 60)) m += 720;
+  if (m < 8 * 60 && !((frueh || (k.frueh && tag !== k.heute)) && m >= 5 * 60)) m += 720;
   if (tag === k.heute && m <= k.jetzt && m + 720 <= 23 * 60) m += 720;
   return m;
 }
@@ -142,17 +153,22 @@ const FRAGE = /^(?:wann|was|wie|warum|wieso|weshalb|wer|wo|welche\w*|wieviel|kan
 const TEAMSPIEL = /\bspielen wir\b|\bwir spielen\b|\bspielen\b.*\bgegen\b/;
 const SPIEL = /\b(?:\w*spiel(?:tag)?|match|turnier|wettkampf|punktspiel)\b/, KEIN_SPIEL = /\b(?:spielen|spiele|videospiel\w*|computerspiel\w*|brettspiel\w*|beispiel\w*|spielfilm)\b/;
 const TERMIN = /\b(?:\w*termin|\w*arzt|\w*aerztin|zahnarzt|kiefer\w*|orthopaed\w*|physio\w*|friseur|frisoer|treffen|treffe|verabred\w*|geburtstag\w*|party|feier|konzert|kino|theater|\w+unterricht|stadion|essen gehen|besuch\w*|nachhilfe|probe|fahrschule|fahrstunde|fahrpruefung|gespraech|interview|meeting|call|telefonat|abholen|flug|zug|bus|kommt|kommen|elternabend|gottesdienst|kirche|impf\w*|sprechstunde|vorstellung|praktikum|besprechung|ausflug|dinner|date)\b/;
-const TERMIN_DAUER = [[/spiel|match|turnier|wettkampf/, 120], [/kino|konzert|party|feier|geburtstag|stadion|theater|ausflug|treff|verabred|besuch/, 150], [/arzt|friseur|physio|impf|orthopaed/, 60]];
+const VEREINT = /\b(?:basketball|fussball|volleyball|handball|tennis|tischtennis|badminton|federball|padel|squash|schwimmen|schwimmbad|freibad|hallenbad|klettern|bouldern|bowling|bowlen|minigolf|eislaufen|schlittschuh\w*|skaten|reiten|ski)(?:spielen)?\b/;
+/** Macht man auch ohne Uhrzeit: „morgen früh joggen gehen“ */
+const AKTIV = /\b(?:joggen|laufen gehen|spazieren|radfahren|rad fahren|fahrrad fahren|wandern|yoga|dehnen|einkaufen|\w+en gehen)\b/;
+const FRUEHKETTE = /\b(?:frueher|frueh|zeitig|rechtzeitig) (?:\w+ ){0,2}?(?:schlafen|bett|aufstehen|raus)\b/;
+const TEILZEIT = { frueh: 540, mittag: 750, nach: 900, abend: 1140 };
+const TERMIN_DAUER = [[/spiel|match|turnier|wettkampf/, 120], [/basketball|fussball|volleyball|handball|tennis|badminton|federball|padel|squash|schwimm|freibad|hallenbad|kletter|boulder|bowl|eislauf|skaten|reiten/, 90], [/kino|konzert|party|feier|geburtstag|stadion|theater|ausflug|treff|verabred|besuch/, 150], [/arzt|friseur|physio|impf|orthopaed/, 60]];
 const HEIM = /\b(?:wieder da|bin (?:\w+ ){1,4}fertig|heim|zuhause|zu hause|nach hause|zurueck)\b/, WEG = /\b(?:weg|unterwegs|nicht da|ausser haus|nicht zuhause|beschaeftigt|in der stadt|verplant)\b/;
 const BETT = /\b(?:ins bett|in bett|zu bett|bettzeit|schlafen (?:gehen|gehe|legen)|geh\w* .*schlafen|einschlafen|schlafenszeit|pennen gehen|hinlegen|(?:ins|im) nest|im bett(?! bleib| lieg)|bett$)\b/;
 const WACH = /\b(?:wach (?:bleiben|bleibe|sein)|bleib\w* .*wach|aufbleiben|bleib\w* .*auf|aufbleibe)\b/;
-const AUF = /\b(?:(?:frueher|spaeter|zeitig) raus|aufstehen|aufwachen|aufgewacht|weck|wecke|wecker|geweckt|wecken|steh\w* .*auf|raus aus dem bett|aus dem bett|aufgestanden)\b/, SCHLAF = /\b(?:schlaf\w*|ausschlaf\w*|pennen|penne|ausgeschlafen|liegen bleiben|liegenbleiben|liegen|im bett bleiben|weiterschlafen|durchschlafen|doesen)\b/;
+const AUF = /\b(?:(?:frueher|frueh|spaeter|zeitig) raus|(?:muss|muessen|will|soll)(?: (?:ich|wir|morgen|uebermorgen|heute|um|schon|sehr|frueh|dafuer|also|gegen|uhr|halb|viertel|nach|vor|am|spaetestens|\w+tag|\d{1,2}|zu|punkt))* raus$|aufstehen|aufwachen|aufgewacht|weck|wecke|wecker|geweckt|wecken|steh\w* .*auf|raus aus dem bett|aus dem bett|aufgestanden)\b/, SCHLAF = /\b(?:schlaf\w*|ausschlaf\w*|pennen|penne|ausgeschlafen|liegen bleiben|liegenbleiben|liegen|im bett bleiben|weiterschlafen|durchschlafen|doesen)\b/;
 const LERNEN = /\b(?:lernen|lernblock\w*|lernbloecke\w*|lernzeit\w*|lernsachen|gelernt|schulsachen|lernplan|fuer die schule|pauken|bueffeln)\b/;
 const VERSCHIEB = /\b(?:verschieb\w*|verleg\w*|schieb\w*|leg\w*|pack\w*|setz\w*|mach\w*|aender\w*|zieh\w*|tausch\w*)\b/;
 const PLANIG = /\b(?:tagesplan|plan|plane|planen|einplanen|umplanen|verschieb\w*|verleg\w*|mein\w* tag|den tag|der tag|tagesablauf|entspannter|lockerer|voller tag|nach hinten|nach vorne|umstellen|einbauen|unterbringen|aufteilen|block|bloecke|zeitplan|freizeit|mehr zeit|weniger|pausen|durchziehen|produktiv\w*|(?:zweite|dritte|vierte|fuenfte|ersten?)[nr]? stunde|zur \d stunde|alles .*(?:auf|morgen|hinten|spaeter|verschieb\w*)|faellt .*aus|kein \w+ (?:heute|morgen)|(?:heute|morgen) kein \w+)\b/;
 const FLOSKEL = /^(?:ich|wir|du|es|mir|mich|uns|will|moechte|wuerde|gerne?|bitte|mal|also|ja|nein|nee|ne|aehm?|aeh|hm+|halt|eben|okay|ok|hey|hallo|so|einfach|dass?|ist|bin|habe?|hat|haben|muss|muessen|kann|koennen|koennte|soll|sollte|werde|wird|noch|auch|doch|heute|gehe?n?|jetzt|eigentlich|wahrscheinlich|vielleicht|glaube|denke|damit|deswegen|deshalb|dann|danach|aber|danke|siri|claude|kannst|mach|machen|mache|trag|eintragen|ein|eine|einen|einer|der|die|das|den|dem|zu|zum|zur|um|am|im|in|an|auf|fuer|von|ab|bis|gegen|dafuer|stattdessen|ausserdem|anschliessend|lieber|wieder|leider|nur|schon|erst|uhr|plane?|einplanen|einbauen|fest|steht|gibts?|naechste[nrs]?|diese[nrms]?|kommende[nrs]?|sondern|weil|denn|statt|sogar|ganz|naemlich|sein|waere)$/;
 /** Nur eine Begründung oder ein Füllsatz, darf wegfallen */
-const GRUND = /\b(?:muede|kaputt|erschoepft|fertig|kein lust|kein bock|kein zeit|kein kraft|stress\w*|anstrengend|viel zu tun|passt|danke|bitte|okay|gut|muskelkater|wetter|regnet|ferien|zu viel|egal|schaffe ich|wegen|lust|sonst|besser|ausruhen|erholen)\b/;
+const GRUND = /\b(?:muede|kaputt|erschoepft|fertig|kein lust|kein bock|kein zeit|kein kraft|stress\w*|anstrengend|viel zu tun|passt|danke|bitte|okay|gut|muskelkater|wetter|regnet|ferien|zu viel|egal|schaffe ich|wegen|lust|sonst|besser|ausruhen|erholen)\b|\bwird (?:es |das )?(?:\w+ ){0,3}?(?:spaet|spaeter|lang)\b/;
 
 const wortstamm = t => um(t).split(/[^a-z0-9]+/).filter(w => w.length > 3 && !/^(?:und|oder|mit|noch|fuer|eine[nr]?|zeit|heute|morgen|machen|uhr|teil|dann)$/.test(w));
 function abstand(a, b) {
@@ -172,7 +188,7 @@ function eintrag(t, titel, um0 = null) {
       let gut = 0;
       t.w.forEach((x, i) => {
         if (t.weg.has(i)) return;
-        const w = x.n, g = w === st ? 3 : GLEICH.some(([n, re]) => st.includes(n) && re.test(w)) ? 2.5 : w.length > 4 && (st.startsWith(w) || (w.startsWith(st) && /^(?:.{0,3}|training|block|zeit|stunde|einheit|session)$/.test(w.slice(st.length))) || st.endsWith(w)) ? 2 : w.length > 4 && st.length > 4 && w[0] === st[0] && abstand(w, st) <= (st.length > 7 ? 2 : 1) ? 1.5 : 0;
+        const w = x.n, g = w === st ? 3 : GLEICH.some(([n, re]) => st.includes(n) && re.test(w)) ? 2.5 : w.length > 4 && (st.startsWith(w) || (w.startsWith(st) && /^(?:.{0,3}|training|block|zeit|stunde|einheit|session)$/.test(w.slice(st.length))) || st.endsWith(w)) ? 2 : w.length > 4 && st.length > 4 && w !== 'schauen' && w[0] === st[0] && abstand(w, st) <= (st.length > 7 ? 2 : 1) ? 1.5 : 0;
         if (g) { treffer.add(i); gut = Math.max(gut, g); }
       });
       punkte += gut;
@@ -201,7 +217,7 @@ function titelAus(t) {
   const hinten = l.filter(x => /^(?:kommt|kommen)$/.test(x.n));
   while (l.length && weg(l[0]) && !/^(?:mit|bei|zu|zum|zur|ins|in|gegen)$/.test(l[0].n)) l.shift();
   while (l.length && weg(l.at(-1))) l.pop();
-  if (/^(?:zu|zum|zur|in|ins)$/.test(l[0]?.n ?? '')) l.shift();
+  if (/^(?:zu|zum|zur|in|ins|beim)$/.test(l[0]?.n ?? '')) l.shift();
   l = l.filter(x => !/^(?:noch|mal|halt|aehm?|aeh|bitte|eben|einfach|gerne?|will|moechte|heute|ich|mir)$/.test(x.n));
   if (hinten.length && l.length && !l.some(x => /^komm/.test(x.n))) l.push(hinten[0]);
   const s = l.map(x => x.o).join(' ').replace(/^(?:ein|eine|einen|der|die|das|den)\s+/i, '');
@@ -252,15 +268,19 @@ function satzteil(w, k, erbt) {
   if (/\bverschlafen\b|\b(?:gerade|jetzt|eben) (?:erst )?(?:aufgestanden|aufgewacht)\b/.test(s)) return aus({ art: 'aufstehen', tag: k.heute, um: z ? wachUm(z) : Math.ceil(k.jetzt / 5) * 5 });
   const bis = b.zeiten.find(x => x.vor === 'bis');
   const abends = BETT.test(s) || WACH.test(s) || (SCHLAF.test(s) && z && !bis && !AUF.test(s) && /^(?:um|ab|gegen|vor|)$/.test(z.vor)) || (/\b(?:frueher|frueh|spaeter) schlafen\b/.test(s) && !/\baus/.test(s));
+  // „… Spiel, will ich heute früher schlafen“: Der Tag aus der Begründung gehört nicht dazu
+  const zweiTage = b.tage.length > 1 && w.some((x, i) => i && x.bruch === 'hart');
   if ((AUF.test(s) || SCHLAF.test(s)) && !(abends && !AUF.test(s)) && !gym) {
-    const x = AUF.test(s) ? z : bis, nichtFrueh = /\bnicht (?:so |zu )?frueh/.test(s), frueher = !nichtFrueh && (FRUEHER.test(s) || /\bfrueh aufstehen\b/.test(s));
+    if (zweiTage || /\b(?:treffpunkt|abfahrt)\b/.test(s)) return null;
+    const x = AUF.test(s) ? z : bis, nichtFrueh = /\bnicht (?:so |zu )?frueh/.test(s), frueher = !nichtFrueh && (FRUEHER.test(s) || /\bfrueh (?:aufstehen|raus)\b/.test(s)), sehr = /\b(?:sehr|ganz|richtig|viel|extra) frueh/.test(s);
     if (x) { const u = wachUm(x); return aus({ art: 'aufstehen', tag: aufTag(u), um: u }); }
     if (nein && !nichtFrueh) return null;
     if (!frueher && !nichtFrueh && !b.dauer && !SPAETER.test(s) && !/\b(?:ausschlaf\w*|ausgeschlafen|ausgeschlaf\w*|liegen ?bleiben|im bett bleiben|weiterschlafen|durchschlafen|lange? (?:schlaf\w*|pennen?))\b/.test(s)) return null;
-    const plus = b.dauer ?? (frueher ? 30 : 60), d = aufTag(null);
-    return aus({ art: 'aufstehen', tag: d, plus: frueher ? -plus : plus, ...(!b.dauer && { annahme: frueher ? '30 Minuten früher' : '1 Stunde länger' }) });
+    const plus = b.dauer ?? (frueher && !sehr ? 30 : 60), d = aufTag(null);
+    return aus({ art: 'aufstehen', tag: d, plus: frueher ? -plus : plus, ...(!b.dauer && { annahme: frueher ? (sehr ? '1 Stunde früher' : '30 Minuten früher') : '1 Stunde länger' }) });
   }
   if (abends) {
+    if (zweiTage) return null;
     if (z) return aus({ art: 'bett', tag, um: bettUm(z) });
     const spaet = (SPAETER.test(s) || WACH.test(s)) && !/\bnicht (?:so |zu )?(?:spaet\w*|lange?)\b/.test(s), plus = b.dauer ?? 60;
     if (!spaet && !FRUEHER.test(s) && !/\b(?:frueh|rechtzeitig|puenktlich|zeitig|nicht (?:so |zu )?(?:spaet\w*|lange?))\b/.test(s)) return null;
@@ -286,25 +306,37 @@ function satzteil(w, k, erbt) {
 
   // Spiel und Termine (vor dem Gym: „Spiel um 14 Uhr, danach kein Gym“ sind zwei Teile)
   const wir = TEAMSPIEL.test(s) && !!z, spiel = wir || (SPIEL.test(s) && !KEIN_SPIEL.test(s)), vorhanden = name(b.ziel && !b.tage.length ? k.heute : tag);
-  if ((spiel || TERMIN.test(s)) && NEIN.test(s) && !gym) { const e = vorhanden ? { d: tag, name: vorhanden.name } : b.tage.length ? null : finde(); return e ? aus({ art: 'weg', tag: e.d, name: e.name }) : null; }
+  if ((spiel || TERMIN.test(s) || VEREINT.test(s)) && NEIN.test(s) && !gym) { const e = vorhanden ? { d: tag, name: vorhanden.name } : b.tage.length ? null : finde(); return e ? aus({ art: 'weg', tag: e.d, name: e.name }) : null; }
   if ((spiel || TERMIN.test(s)) && !gym && /\b(?:verschoben|verlegt|verschieb\w*|verleg\w*|doch erst|jetzt erst)\b/.test(s)) { const e = vorhanden && !b.ziel ? { d: tag, name: vorhanden.name } : finde(), u = tagsueber(zuerst, b, k, b.ziel || tag); if (e && (b.ziel || u != null)) return aus({ art: 'um', tag: e.d, name: e.name, ...(b.ziel && b.ziel !== e.d && { auf: b.ziel }), ...(u != null && { um: u }) }); if (!e) return null; }
   const verschiebt = b.ziel || (VERSCHIEB.test(s) && vorhanden) || (vorhanden && (z || b.dauer) && (SPAETER.test(s) || FRUEHER.test(s)));
-  let anfahrt = t.hat(/\b(?:anfahrt|fahrt|hinfahrt|weg dahin|fahren)\b/) && b.dauer ? b.dauer : null;
+  let anfahrt = b.weit ?? null;
+  if (anfahrt == null && t.hat(/\b(?:anfahrt|fahrt|hinfahrt|weg dahin|fahren)\b/) && b.dauer) anfahrt = b.dauer;
+  const TREFF = x => TERMIN.test(x) || VEREINT.test(x), begruendet = /^(?:weil|denn)$/.test(w[0].n);
+  // „Weil ich morgen ein Spiel habe“, und es steht schon da: nur die Begründung
+  if (begruendet && !zuerst && vorhanden && (spiel || TREFF(s))) return null;
   // „Spiel um elf, muss um halb zehn los“: Die zweite Uhrzeit ist die Abfahrt
   if (spiel && b.zeiten.length === 2 && !b.spanne && /\b(?:los|abfahrt|treffpunkt)\b/.test(s)) { const l = b.zeiten.map(x => tagsueber(x, b, k, tag, true)), d = Math.abs(l[0] - l[1]) % 720; if (d >= 15 && d <= 300) { anfahrt = d; b.zeiten.splice(l[0] > l[1] ? 1 : 0, 1); t.streicheWoerter(/^(?:muss|muessen|abfahrt|treffpunkt)$/); } }
-  if ((spiel || (TERMIN.test(s) && !gym && !LERNEN.test(s) && !HEIM.test(s))) && !verschiebt && !(vorhanden && !spiel && !TERMIN.test(um(vorhanden.name)) && !/\b(?:treff\w*|mit)\b/.test(s))) {
+  if ((spiel || ((TREFF(s) || (b.weit && z)) && !gym && !LERNEN.test(s) && !(HEIM.test(s) && !b.weit))) && !verschiebt && !(vorhanden && !spiel && !TERMIN.test(um(vorhanden.name)) && !/\b(?:treff\w*|mit)\b/.test(s))) {
     const [von, ende] = b.spanne ?? [b.zeiten.find(x => x.vor !== 'bis'), bis && z !== bis ? bis : null];
-    if (!von && (/^(?:weil|denn)$/.test(w[0].n) || (!ausdruecklich && !spiel))) return null;      // „weil morgen Spiel ist“ ist nur der Grund
+    // „Morgen früh Basketball“: eine übliche Uhrzeit annehmen, das Fenster fragt nach der genauen
+    const angenommen = !von && ausdruecklich && TEILZEIT[b.teil] ? TEILZEIT[b.teil] - (b.teil === 'frueh' && /\bsehr frueh\b/.test(s) ? 60 : 0) : null;
+    if (!von && angenommen == null && (begruendet || (!ausdruecklich && !spiel))) return null;      // „weil morgen Spiel ist“ ist nur der Grund
+    if (!von && !spiel && /\b(?:schuhe|sachen|karten|tickets?|video|gucken|schauen|im fernsehen)\b/.test(s)) return null;
     if (!von && !spiel && /\b(?:muss|noch|nicht vergessen|kaufen|besorgen|anrufen)\b/.test(s)) return null;
-    let d = tag, u = tagsueber(von, b, k, d);
-    if (u != null && d === k.heute && !b.tage.length && !erbt && u < k.jetzt - 30) { d = plusTage(k.heute, 1); u = tagsueber(von, b, k, d); }
+    let d = tag, u = von ? tagsueber(von, b, k, d) : angenommen;
+    if (angenommen != null && d === k.heute && u < k.jetzt) return null;
+    if (von && d === k.heute && !b.tage.length && !erbt && u < k.jetzt - 30) { d = plusTage(k.heute, 1); u = tagsueber(von, b, k, d); }
     t.streicheWoerter(/^(?:anfahrt|fahrt|hinfahrt|findet|statt|dauert|beginnt|anstoss|anpfiff|los|geht|auch)$/);
     if (wir) t.streicheWoerter(/^(?:spielen|wir)$/);
-    let titel = titelAus(t) || (spiel ? 'Spiel' : 'Termin');
+    if (VEREINT.test(s)) t.streicheWoerter(/^(?:spielen|spiele|gehen|gehe|sehr)$/);
+    t.streicheWoerter(/^(?:weil|denn|faehrt)$/);
+    if (nachGym) nachGym[0].split(' ').forEach(x => t.streicheWoerter(new RegExp(`^${x}$`)));
+    let titel = titelAus(t).replace(/^(\w*ball)spielen\b/i, '$1') || (spiel ? 'Spiel' : 'Termin');
     if (wir && titel !== 'Spiel') titel = `Spiel ${titel.charAt(0).toLowerCase()}${titel.slice(1)}`;
     if (/^Treffen?\b/.test(titel) === false && /\btreffe?\b/.test(s)) titel = `Treffen ${titel.charAt(0).toLowerCase() === 'm' ? titel.charAt(0).toLowerCase() + titel.slice(1) : titel}`;
     const e = ende ? (x => (u != null && x <= u ? x + 720 : x))(tagsueber(ende, b, k, d)) : null, dauer = e != null && u != null ? Math.max(15, e - u) : !anfahrt && b.dauer ? b.dauer : (TERMIN_DAUER.find(([re]) => re.test(um(titel)))?.[1] ?? 60);
-    return aus({ art: 'termin', tag: d, titel, um: u, dauer, ...(spiel && { spiel: true, anfahrt: anfahrt ?? 60 }), ...(!spiel && anfahrt && { anfahrt }), ...(e == null && (anfahrt || !b.dauer) && { annahme: `dauert ${dauer / 60 >= 1 ? String(dauer / 60).replace('.', ',') + ' Std' : dauer + ' Min'}${spiel && !anfahrt ? ', 1 Std Anfahrt und Aufwärmen' : ''}` }) });
+    const annahme = [angenommen != null && `${angenommen / 60 | 0}${angenommen % 60 ? ':30' : ''} Uhr`, e == null && (anfahrt || !b.dauer) && `dauert ${dauer / 60 >= 1 ? String(dauer / 60).replace('.', ',') + ' Std' : dauer + ' Min'}`, e == null && spiel && !anfahrt && '1 Std Anfahrt und Aufwärmen'].filter(Boolean).join(', ');
+    return aus({ art: 'termin', tag: d, titel, um: u, dauer, ...(spiel && { spiel: true, anfahrt: anfahrt ?? 60 }), ...(!spiel && anfahrt && { anfahrt }), ...(annahme && { annahme }), ...(angenommen != null && { ungefaehr: b.teil }) });
   }
 
   // Unterwegs, später heim
@@ -395,14 +427,16 @@ function satzteil(w, k, erbt) {
   if (nein || /\berinner\w*\b/.test(s)) return null;
   const von = b.spanne?.[0] ?? b.zeiten.find(x => x.vor !== 'bis' && x.vor !== 'vor' && x.vor !== 'nach'), einplanen = !!nachGym || /\b(?:einplanen|einbauen|plane?|unterbringen|eintragen|in den plan)\b/.test(s);
   if (nachGym) t.w.forEach((x, i) => { if (x.n === 'gym' || (t.w[i + 1]?.n === 'gym') || (t.w[i + 2]?.n === 'gym' && /^(?:nach|vor)$/.test(x.n))) t.weg.add(i); });
-  if (!von && !((b.dauer || einplanen) && (ausdruecklich || einplanen || /\bnoch\b/.test(s)))) return null;
+  const einfach = !von && ausdruecklich && !b.dauer && ((b.teil && AKTIV.test(s)) || (danach && !b.tage.length && /(?:[bcdfghklmnprstvwz]en|eln|ern)$/.test(w.at(-1).n) && !/\b(?:bin|ist|wird|war|kann|koennen|muessen)\b/.test(s)));
+  if (!von && !einfach && !((b.dauer || einplanen) && (ausdruecklich || einplanen || /\bnoch\b/.test(s)))) return null;
+  if (einfach && AKTIV.test(s)) t.streicheWoerter(/^gehen$/);
   t.streicheWoerter(/^(?:einplanen|einbauen|plane?|unterbringen|eintragen|lang|dauert|tagesplan|zeit|pack|packe|rein|dazu|setz|setze|mach|leg)$/);
   const titel = titelAus(t);
-  if (titel.length < 2 || !/[a-zäöü]{2}/i.test(titel) || /\b(?:tag|plan|tagesplan|mehr|weniger|irgendwie|irgendwas|sinnvoll|freizeit|pausen|besser|dass|damit)\b|^(?:an|hin|rueck)?fahrt$/.test(um(titel))) return null;
+  if (titel.length < 2 || !/[a-zäöü]{2}/i.test(titel) || /\b(?:tag|plan|tagesplan|mehr|weniger|irgendwie|irgendwas|sinnvoll|freizeit|pausen|besser|dass|damit)\b|^(?:an|hin|rueck)?fahrt$|^(?:treffpunkt|abfahrt|treffen wir uns)\b/.test(um(titel))) return null;
   let u = von ? tagsueber(von, b, k, tag, /^(?:joggen|laufen|fruehstueck)/i.test(um(titel))) : null, d = tag;
   if (u != null && d === k.heute && !b.tage.length && !erbt && u < k.jetzt - 30) d = plusTage(k.heute, 1);
   const e = b.spanne ? tagsueber(b.spanne[1], b, k, d) : null, dauer = e != null && e > u ? e - u : b.dauer ?? 60;
-  return aus({ art: 'neu', tag: d, titel, um: u, dauer, ...(e == null && !b.dauer && { annahme: '1 Stunde' }), ...(b.teil && u == null && { teil: b.teil }), ...(nachGym && u == null && { [nachGym[1]]: 'gym' }) });
+  return aus({ art: 'neu', tag: d, titel, um: u, dauer, ...(e == null && !b.dauer && { annahme: '1 Stunde' }), ...(b.teil && u == null && { teil: b.teil }), ...(nachGym && u == null && { [nachGym[1]]: 'gym' }), ...(u == null && !nachGym && !b.teil && danach) });
 }
 
 /**
@@ -436,7 +470,66 @@ function nurTag(w, k) {
 }
 
 const HART = /^\s*(?:idee|notiz|todo|to-do|to do|merk dir|merke|erinner\w* mich)\b/i;
+/** „um 30“ ist eine verhörte Uhrzeit. „halb vier“ kommt oft so an: 15:30 zuerst vorschlagen. */
+const HALBE = /\bum\s+(30|dreißig|dreissig|45|fünfundvierzig)\b(?!\s*(?:uhr|min|sek|std|stunde|[:.]\d))/i;
+function halbeStunde(text, k) {
+  const m = HALBE.exec(text);
+  if (!m || /\b(?:später|früher|länger|kürzer|verschieb|nach hinten|nach vorne)/i.test(text)) return null;
+  const min = /45|fünfund/i.test(m[1]) ? 45 : 30, T = bausteine(new Teil(woerter(text.replace(HALBE, ' '))), k), heute = !T.tage.some(t => t !== k.heute);
+  const ab = heute ? k.jetzt : 0, h = [15, 14, 16, 17, 18, 19, 20, 21].filter(h => h * 60 + min > ab).slice(0, 4);
+  if (T.zeiten.length || !h.length) return null;
+  return { text: `„${m[0]}“ ist wohl falsch angekommen. Wann genau?`, wahl: h.map(x => ({ text: `${x}:${min}`, satz: text.replace(HALBE, `um ${x}:${min} Uhr`) })) };
+}
+const TEILWORT = { frueh: /\b(?:sehr\s+)?(?:früh|vormittags?)\b/i, mittag: /\bmittags?\b/i, nach: /\bnachmittags?\b/i, abend: /\babends?\b/i };
+/** Uhrzeit nur angenommen: genaue zur Wahl stellen */
+function genauer(text, b) {
+  const re = TEILWORT[b.ungefaehr];
+  if (!re?.test(text)) return null;
+  return { text: `Wann genau ist „${b.titel}“?`, wahl: [-60, -30, 0, 60].map(x => b.um + x).map(m => { const z = `${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`; return { text: z, satz: text.replace(re, `um ${z} Uhr`) }; }) };
+}
+
+const VORLAUF = 60, NACHT = 540;      // so lange vor dem Losgehen aufstehen; mehr als 9 Stunden Schlaf braucht die Rechnung nicht
+/**
+ * Ereignis und Folge zusammen rechnen: „morgen früh Basketball, deshalb sehr früh aufstehen, deshalb heute früher ins Bett“.
+ * Ohne genannte Uhrzeit richtet sich das Aufstehen nach dem Losgehen und das Bett nach dem Aufstehen.
+ */
+function kette(befehle, k) {
+  const wach = new Map(), rund = m => Math.floor(m / 15) * 15, alt = d => k.aufstehen(d);
+  for (const d of new Set(befehle.map(b => b.tag))) {
+    const l = befehle.filter(b => b.tag === d && b.um != null && (b.art === 'termin' || (b.art === 'gym' && b.an) || b.art === 'neu')).map(b => b.um - (b.anfahrt ?? 0) - (b.art === 'termin' ? VORLAUF : 45));
+    if (l.length) wach.set(d, rund(Math.max(240, Math.min(...l))));
+  }
+  befehle = befehle.map(b => {
+    if (b.art !== 'aufstehen') return b;
+    const w = wach.get(b.tag);
+    const eigen = b.um ?? alt(b.tag) + b.plus;
+    if (b.um != null || !(b.plus < 0) || !b.annahme || w == null) { wach.set(b.tag, eigen); return b; }
+    const { plus, annahme, ...r } = b;
+    wach.set(b.tag, Math.min(w, eigen));
+    return { ...r, um: Math.min(w, eigen), annahme: w < eigen ? '1 Std vor dem Losgehen' : annahme };
+  });
+  // Aufstehen vor dem Termin rechnen, sonst legt der Termin es noch einmal fest
+  const auf = befehle.filter(b => b.art === 'aufstehen' && b.um != null && b.annahme && befehle.some(x => x.art === 'termin' && x.tag === b.tag && befehle.indexOf(x) < befehle.indexOf(b)));
+  if (auf.length) befehle = [...auf, ...befehle.filter(b => !auf.includes(b))];
+  return befehle.map(b => {
+    if (b.art !== 'bett' || b.um != null || !(b.plus < 0) || !b.annahme || !k.schlafen) return b;
+    const d = plusTage(b.tag, 1), w = wach.get(d), bett = k.schlafen(b.tag);
+    if (w == null || w >= alt(d)) return b;
+    const { plus, annahme, ...r } = b, um = Math.max(1200, Math.min(bett - 30, rund(1440 + w - Math.min(NACHT, 1440 - bett + alt(d)))));
+    return { ...r, um, annahme: `${String(Math.round((1440 + w - um) / 6) / 10).replace('.', ',')} Std Schlaf` };
+  });
+}
+
 export function versteh(text, k) {
+  const frage = halbeStunde(String(text ?? ''), k);
+  if (frage) return { befehle: [], rest: [], wunsch: true, frage };
+  const r = verstehe(text, FRUEHKETTE.test(woerter(text).map(x => x.n).join(' ')) ? { ...k, frueh: true } : k);
+  if (!r.befehle.length) return r;
+  const l = kette(k.mitWeg?.(r.befehle) ?? r.befehle, k), u = l.find(b => b.ungefaehr), ohne = l.length === 1 && l[0].art === 'termin' && l[0].um == null && !r.rest.length;
+  const f = u ? genauer(text, u) : ohne ? { text: `Um wie viel Uhr ist „${l[0].titel}“?`, wahl: [10, 15, 17, 19].map(h => ({ text: `${h}:00`, satz: `${text.trim().replace(/[.!]+$/, '')} um ${h} Uhr` })) } : null;
+  return { ...r, befehle: l.map(({ ungefaehr, ...b }) => b), ...(f && { frage: f }) };
+}
+function verstehe(text, k) {
   const leer = { befehle: [], rest: [], wunsch: false };
   const w = woerter(text);
   if (!w.length || HART.test(text)) return leer;

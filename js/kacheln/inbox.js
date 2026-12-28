@@ -11,7 +11,7 @@ import { kannSprache } from '../sprache.js';
 import { richteEin, SPRICHKNOPF } from '../mikro.js';
 import { istHausaufgabe } from '../hausaufgabentext.js';
 import { hausaufgabenBlatt, faecher } from '../hausaufgaben.js';
-import { planAnsage } from '../planwunsch.js';
+import { planAnsage, helferBis } from '../planwunsch.js';
 import { oeffner, sichere, verwirf } from '../entwurf.js';
 
 export const dateien = ['inbox'];
@@ -112,7 +112,7 @@ const reihe = e => html`<div class="gzl" ${zeile('inbox', e.id)}>${etikettKnopf(
 const frageReihe = e => html`<div class="gzl frage" ${zeile('inbox', e.id)}><div class="links text">${e.text}<b>${e.frage}</b><div class="antworten">${(e.vorschlaege ?? []).slice(0, 4).map(v => html`<button data-akt="inboxAntwort" data-id="${e.id}" data-antwort="${v}">${v}</button>`)}<button data-akt="inboxAntwort" data-id="${e.id}">${e.vorschlaege?.length ? 'Anders …' : 'Antworten'}</button></div></div></div>`;
 const fertigReihe = e => html`<div class="gzl" ${zeile('inbox', e.id)}><button class="links text" data-akt="inboxSchritt" data-id="${e.id}">${e.text}<small class="wohin">${e.ergebnis || 'einsortiert'}</small></button><button class="zurueckknopf" data-akt="inboxZurueck" data-id="${e.id}" aria-label="Rückgängig: ${e.text}">${ICON.zurueck}</button></div>`;
 /** Wann räumt der Helfer auf? Nachts, oder zur nächsten vollen Stunde, wenn Ruben nicht warten will. */
-const wannDran = l => (l.some(e => e.eilig || e.antwort) ? 'wird in der nächsten Stunde einsortiert' : 'wird heute Nacht einsortiert');
+const wannDran = l => `wird ${l.some(e => e.eilig || e.antwort) ? helferBis() : 'heute Nacht'} einsortiert`;
 
 function zeigeAlle() {
   const E = hole('inbox').eintraege, l = neueste(), fragen = l.filter(istFrage), wartet = l.filter(e => !istFrage(e)), dran = wartet.filter(e => !e.bleibt && e.art !== 'lernplan');
@@ -120,7 +120,7 @@ function zeigeAlle() {
   zeige($('[data-liste]', alle.el), html`
     ${fragen.length ? html`<h3>Claude fragt nach</h3><div class="gruppe">${fragen.map(frageReihe)}</div>` : ''}
     ${wartet.length ? html`<h3>${dran.length ? `Neu · ${wannDran(dran)}` : 'Neu'}</h3><div class="gruppe">${wartet.map(reihe)}</div>` : ''}
-    ${dran.length && !dran.every(e => e.eilig) ? html`<button class="leise blau" data-akt="inboxEilig">Nicht bis heute Nacht warten</button>` : ''}
+    ${dran.length && helferBis() !== 'heute Nacht' && !dran.every(e => e.eilig) ? html`<button class="leise blau" data-akt="inboxEilig">Nicht bis heute Nacht warten</button>` : ''}
     ${!l.length ? html`<p class="hinweis">Nichts offen. Was dir einfällt, räumt Claude nachts von selbst auf.</p>` : ''}
     ${neu.map(d => html`<h3>Aufgeräumt · ${wannWar(d.id)}</h3><div class="gruppe">${d.eintraege.map(fertigReihe)}</div>`)}
     ${alt.length ? html`<h3>Früher eingeplant</h3><div class="gruppe">${alt.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}><span class="links text">${e.text}<small>${e.ergebnis || 'erledigt'}</small></span></div>`)}</div>` : ''}
@@ -144,12 +144,12 @@ aktionen.inboxListe = () => {
 const holeE = el => finde('inbox', el.dataset.id);
 aktionen.inboxEintrag = el => { const e = holeE(el); if (e) arten.inbox.bearbeite(e); };
 aktionen.inboxMehr = () => { mehrAlt = true; zeigeAlle(); };
-aktionen.inboxEilig = () => { for (const e of neueste()) if (!e.bleibt && !istFrage(e) && !e.eilig) aendere('inbox', 'eintraege', e.id, { eilig: true }); meldung('Wird in der nächsten Stunde einsortiert'); };
+aktionen.inboxEilig = () => { for (const e of neueste()) if (!e.bleibt && !istFrage(e) && !e.eilig) aendere('inbox', 'eintraege', e.id, { eilig: true }); meldung(`Wird ${helferBis()} einsortiert`); };
 function antworte(e) {
   formular({ titel: 'Antwort', felder: [{ name: 'antwort', text: 'Antwort' }], oben: html`<p class="hinweis">${e.text}<br><b>${e.frage}</b></p>`,
     speichern: w => (w.antwort ? void gibAntwort(e.id, w.antwort) : 'Das Feld ist leer.') });
 }
-function gibAntwort(id, antwort) { aendere('inbox', 'eintraege', id, { antwort }); meldung('Wird in der nächsten Stunde einsortiert', { text: 'Rückgängig', tu: () => aendere('inbox', 'eintraege', id, { antwort: '' }) }); }
+function gibAntwort(id, antwort) { aendere('inbox', 'eintraege', id, { antwort }); meldung(`Wird ${helferBis()} einsortiert`, { text: 'Rückgängig', tu: () => aendere('inbox', 'eintraege', id, { antwort: '' }) }); }
 aktionen.inboxAntwort = el => { const e = holeE(el); if (e) { if (el.dataset.antwort) gibAntwort(e.id, el.dataset.antwort); else antworte(e); } };
 function nimmZurueck(e) { zurueck(e); vibriere(12); meldung('Liegt wieder in der Inbox'); }
 aktionen.inboxZurueck = el => { const e = holeE(el); if (e) nimmZurueck(e); };

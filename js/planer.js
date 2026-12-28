@@ -15,6 +15,7 @@ import { vorlageFuer, tagesTyp } from './vorlage.js';
 import { istLernen, laenge } from './lernen.js';
 import { brett } from './verteilen.js';
 import { neueId, klemme } from './hilfe.js';
+import { ablaufAm, mitSchritten, schritteFuer, legeVorabend, direktDavor, mitWeg, belegt } from './ablaeufe.js';
 
 const RE = {
   gym: /\b(?:gym|fitness\w*|krafttraining|kraftraum)\b|^laufen: /i, lernen: /^(?:lern|hausaufgabe)/i, schule: /\b(?:schule|unterricht)\b/i, schulweg: /schulweg|hinweg|heimweg|weg zur schule|busfahrt/i,
@@ -40,20 +41,27 @@ const eintragVon = {
   termin: t => { const a = inMinuten(t.zeit); return { titel: t.titel, a, e: Math.max(a + 15, inMinuten(t.ende) ?? a + 60), t }; },
 };
 /** Einträge eines Tages, ohne Vorlagen-Einträge, die ein eigener Block oder Termin schon ersetzt. */
-function tagesEintraege(t, w, vorlage, abendBleibt) {
+function tagesEintraege(t, w, vorlage, abendBleibt, neue = []) {
   const B = w.bloecke.filter(b => b.datum === t).map(eintragVon.block).filter(x => x.a != null && x.e > x.a);
   const T = w.termine.filter(x => x.datum === t && inMinuten(x.zeit) != null).map(eintragVon.termin).filter(x => !B.some(y => y.titel === x.titel && y.a === x.a));
   const K = w.klausuren.filter(k => k.datum === t && inMinuten(k.zeit) != null).map(k => ({ titel: `${k.fach || 'Klausur'}-Klausur`, a: inMinuten(k.zeit), e: inMinuten(k.zeit) + 90, klausur: k }));
   const eigen = [...B, ...T], gleichesDing = (v, x) => x.titel.toLowerCase() === v.titel.toLowerCase() || (istGym(v) && istGym(x)) || (RE.auf.test(v.titel) && RE.auf.test(x.titel));
-  const V = vorlage.map(eintragVon.vorlage).filter(v => !eigen.some(x => gleichesDing(v, x) || (!istSchule(v) && !(abendBleibt && RE.abend.test(v.titel)) && Math.min(x.e, v.e) - Math.max(x.a, v.a) >= (v.e - v.a) / 2)));
+  // Essen unter einem angesagten Termin (`neue`) fällt nicht weg, es rutscht
+  const V = vorlage.map(eintragVon.vorlage).filter(v => !eigen.some(x => gleichesDing(v, x) || (!(neue.includes(x.t?.id) && istEssen(v)) && !istSchule(v) && !(abendBleibt && RE.abend.test(v.titel)) && Math.min(x.e, v.e) - Math.max(x.a, v.a) >= (v.e - v.a) / 2)));
   return [...V, ...eigen, ...K].sort((x, y) => x.a - y.a || x.e - y.e);
 }
-export const eintraegeAm = (t, s) => tagesEintraege(t, s, vorlageFuer(t, s.einstellungen, s.tage));
+export function eintraegeAm(t, s) {
+  const E = tagesEintraege(t, s, vorlageFuer(t, s.einstellungen, s.tage)), S = ablaufAm(t, s);
+  return S.length ? mitSchritten(E, S) : E;
+}
+const alsListe = l => l.map(x => ({ titel: x.titel, a: x.a, e: x.e, von: x.von, ...(x.t && { id: x.t.id, termin: true }), ...(x.b?.erledigt && { erledigt: true }) }));
 /** Für planbefehl.js: Was steht an diesem Tag im Plan? */
 export const kontext = (s, hausaufgabe) => ({
   heute: s.heute, jetzt: s.jetzt, hausaufgabe,
   namen: t => [...new Set([...eintraegeAm(t, s).filter(x => !x.klausur && !x.b?.erledigt).map(x => x.titel), ...s.termine.filter(x => x.datum === t).map(x => x.titel)])],
   aufstehen: t => eintraegeAm(t, s).find(x => RE.auf.test(x.titel))?.a ?? 8 * 60,
+  schlafen: t => { const x = eintraegeAm(t, s).find(x => RE.schlafen.test(x.titel) && x.a >= 1080); return x?.a ?? 22 * 60 + 30; },
+  mitWeg: l => mitWeg(l, s.einstellungen),
 });
 
 const ersetzt = { aufstehen: ['aufstehen'], bett: ['bett'], gym: ['gym'], frei: ['frei', 'ruhetag'], ruhetag: ['frei', 'ruhetag', 'gym', 'schulfrei', 'aufstehen'], schulfrei: ['schulfrei', 'schule'], schule: ['schule', 'schulfrei'], unterwegs: ['unterwegs'], lernen: ['lernen'] };
@@ -124,7 +132,7 @@ function rechne(t, w, befehle, hinweis) {
   const basis = frei0 ? (l => [...l, ...vorlageFuer(t, E).filter(v => istTeamSport(v) && !l.some(x => x.titel === v.titel))])(vorlageFuer(t, E, [], 'ferien')) : schule0 ? vorlageFuer(t, E, [], 'schultag') : vorlageFuer(t, E);
   // Hat Claude den Tag geschrieben (Plan-Wunsch), baut alles Weitere darauf auf
   const vonClaude = befehle.find(b => b.art === 'vorlage'), grund0 = vonClaude ? vorlageFuer(t, E, [{ id: t, vorlage: vonClaude.bloecke }]) : basis;
-  const hatVorlage = grund0.length > 0, original = tagesEintraege(t, w, grund0, true);
+  const hatVorlage = grund0.length > 0, original = tagesEintraege(t, w, grund0, true, befehle.filter(b => b.art === 'termin').map(b => b.id));
   let L = original.map(x => ({ ...x, alt: [x.a, x.e] }));
   const weg = [], umzug = [], info = { gym: vonClaude?.ohneGym ? false : undefined, lernen: undefined, grund: '' };
   // Steht es nur noch in der Vergangenheit und ist nicht abgehakt, ist es gemeint: „Gym heute um 18 Uhr“, obwohl es um 9 im Plan stand
@@ -141,6 +149,7 @@ function rechne(t, w, befehle, hinweis) {
     const wach = b.art === 'aufstehen' && t === w.heute;
     for (const x of L) { if (!wach) x.vorbei ||= t === w.heute && x.a < jetzt && !x.frisch; if (x.b?.erledigt || x.b?.begonnen) x.vorbei = true; }
     const name = b.name && finde(b.name, b.art === 'um' && b.um != null);
+    if (b.name && ['weg', 'um'].includes(b.art) && !name.length && schrittNamen().includes(b.name.toLowerCase())) continue;     // ein Schritt aus einem Ablauf, siehe unten
     // Was gerade läuft, hört dann auf
     if (['unterwegs', 'ruhetag', 'frei'].includes(b.art) && t === w.heute && !b.von) for (const x of L) if (x.vorbei && !fest({ ...x, vorbei: false }) && x.e > jetzt && jetzt - x.a >= 10) x.e = Math.floor(jetzt / 5) * 5;
     if (b.art === 'aufstehen') {
@@ -238,17 +247,22 @@ function rechne(t, w, befehle, hinweis) {
     } else if (b.art === 'termin') {
       const x = L.find(y => y.t?.id === b.id);
       if (!x) continue;
+      const mit = b.frisch && L.find(y => y !== x && !y.b && (y.t || y.klausur || istSchule(y) || istTeamSport(y)) && y.a < x.e && y.e > x.a);
+      if (mit) hinweis(`Zur selben Zeit ist „${mit.titel}“.`);
       if (b.anfahrt) {
         L.push({ titel: b.spiel ? 'Anfahrt & Aufwärmen' : 'Anfahrt', a: Math.max(0, x.a - b.anfahrt), e: x.a, alt: null, frisch: true, festZeit: true, von: b.id });
         const heim = b.spiel ? Math.max(30, b.anfahrt - 30) : b.anfahrt;
         if (x.e + heim <= 1440) L.push({ titel: 'Heimweg', a: x.e, e: x.e + heim, alt: null, frisch: true, festZeit: true, von: b.id });
       }
       const los = x.a - (b.anfahrt ?? 0), wach0 = L.find(y => RE.auf.test(y.titel) && !y.vorbei);
-      if (wach0 && los < wach0.e + 30 && !befehle.some(y => y.art === 'aufstehen')) { wecke(Math.max(240, los - 60)); if (b.frisch) hinweis(`Aufstehen um ${uhrText(auf)}, damit du rechtzeitig loskommst.`); }
+      const direkt = direktDavor({ ...x, termin: true, spiel: b.spiel }, E.ablaeufe);
+      if (wach0 && los - direkt < wach0.e + 30 && !befehle.some(y => y.art === 'aufstehen')) { wecke(Math.max(240, los - Math.max(60, direkt + 45))); if (b.frisch) hinweis(`Aufstehen um ${uhrText(auf)}, damit du rechtzeitig loskommst.`); }
       if (b.spiel) { const g = finde('gym'); g.forEach(y => raus(y)); finde('lernen').filter(y => y.a < x.a).forEach(y => raus(y)); info.gym = false; info.spiel = x.a; if (g.length && b.frisch) hinweis('Am Spieltag kein Gym, die Kraft brauchst du fürs Spiel.'); }
     }
   }
 
+  /** Alle Schritte aus Abläufen, die an diesem Tag vorkommen können */
+  function schrittNamen() { return (E.ablaeufe ?? []).filter(belegt).flatMap(a => a.schritte.map(s => s.titel.toLowerCase())); }
   /** Aufstehen auf eine Uhrzeit legen. Was morgens gleich danach kommt, wandert mit. */
   function wecke(um) {
     const schule = L.filter(istSchule).sort((x, y) => x.a - y.a)[0];
@@ -270,6 +284,13 @@ function rechne(t, w, befehle, hinweis) {
     if (b.vor) x.vor = b.vor;
   }
 
+  // Abläufe: was vor und nach einem Spiel, Training oder Termin dazugehört. Steht fest, der Rest ordnet sich darum.
+  if (E.ablaeufe?.some(belegt)) {
+    const S = schritteFuer(alsListe(L), E.ablaeufe, befehle).heute, ohne = befehle.filter(b => b.art === 'weg').map(b => b.name.toLowerCase());
+    const morgen = plusTage(t, 1), vor = schritteFuer(alsListe(eintraegeAm(morgen, { ...w, einstellungen: { ...E, ablaeufe: [] } })), E.ablaeufe, w.tage.find(d => d.id === morgen)?.befehle ?? []).vorabend.filter(x => !ohne.includes(x.titel.toLowerCase()));
+    for (const x of [...S, ...legeVorabend(vor, [...alsListe(L.filter(y => fest(y) || y.genau || RE.abend.test(y.titel) || RE.essen.test(y.titel))), ...S])]) if (t !== w.heute || x.e > w.jetzt) L.push({ titel: x.titel, a: x.a, e: x.e, ab: x.ab, ...(x.von && { von: x.von }), alt: null, frisch: true, festZeit: true });
+  }
+
   // Etwas mit fester Uhrzeit früh am Morgen („um 7 ins Gym“): dann früher aufstehen
   const weckt = L.find(y => RE.auf.test(y.titel) && !y.vorbei), frueh = L.filter(x => x.genau && !x.vorbei && x.a >= 240 && weckt && x.a < weckt.e && x.e > 300).sort((x, y) => x.a - y.a)[0];
   if (frueh && !befehle.some(b => b.art === 'aufstehen')) {
@@ -280,7 +301,11 @@ function rechne(t, w, befehle, hinweis) {
   // Geht abends etwas länger, rutschen Abendroutine und Schlafen dahinter. Passt es nicht mehr vor Mitternacht, steht es einfach nicht da.
   const abends = L.filter(x => RE.abend.test(x.titel) && !x.vorbei).sort((x, y) => x.a - y.a);
   if (abends.length && !befehle.some(b => b.art === 'bett')) {
-    const spaet = Math.max(0, ...L.filter(x => !abends.includes(x) && (fest(x) || x.genau) && x.a < abends.at(-1).e && x.e > abends[0].a && x.e > 1080).map(x => x.e)), plus = spaet - abends[0].a;
+    const lang = abends.at(-1).e - abends[0].a, spaetBis = bis => Math.max(0, ...L.filter(x => !abends.includes(x) && (fest(x) || x.genau) && x.a < bis && x.e > abends[0].a && x.e > 1080).map(x => x.e));
+    // Auch was erst nach dem Rutschen im Weg wäre, z. B. der Heimweg
+    let spaet = spaetBis(abends.at(-1).e);
+    for (let n = 0; n < 4 && spaet; n++) spaet = Math.max(spaet, spaetBis(spaet + lang));
+    const plus = spaet - abends[0].a;
     if (plus > 0) for (const y of abends) { const l = y.e - y.a; y.a += plus; y.e = Math.min(1440, y.a + l); if (y.a > 1425) L = L.filter(z => z !== y); }
   }
 
@@ -374,7 +399,7 @@ function baue(t, w, befehle, hinweis) {
     return;
   }
   const vorher = new Map(w.bloecke.map(b => [b.id, b])), { L, weg, umzug, info, original } = rechne(t, w, befehle, hinweis);
-  const eintrag = { id: t, befehle: befehle.filter(b => b.art !== 'stand' && b.art !== 'ohne').map(({ frisch, still, ...b }) => b), vorlage: L.filter(x => !x.b && !x.t && !x.klausur && !x.neu).map(alsVorlage), bloecke: [], weg: [],
+  const eintrag = { id: t, befehle: befehle.filter(b => b.art !== 'stand' && b.art !== 'ohne').map(({ frisch, still, ...b }) => b), vorlage: L.filter(x => !x.b && !x.t && !x.klausur && !x.neu && !x.ab).map(alsVorlage), bloecke: [], weg: [],
     ...(info.gym != null && { gym: info.gym }), ...(info.lernen === false && { lernen: false }), ...(info.grund && { grund: info.grund }), ...(alt?.schub && { schub: alt.schub }) };
   for (const x of L) {
     if (x.neu && !x.b) w.bloecke.push({ id: x.neu, datum: t, start: alsZeit(x.a), ende: alsZeit(x.e), titel: x.titel, farbe: istLern(x) ? 'tuerkis' : 'blau', schritte: [], notiz: '', erledigt: null });
@@ -422,7 +447,7 @@ const packeIrgendwie = (items, frei) => packe(items, frei) ?? packe([...items].s
 
 /** Was heute wo liegt, wenn der Tag bei `um` weitergeht. behalte/morgen = Namen (schiebName), die Ruben selbst eingeteilt hat. zeiten = { Name: Wunschzeit } */
 function schiebePlan(t, w, { jetzt, um, plus = 0, verschlafen = false, behalte = [], morgen = [], zeiten = {} }) {
-  const T = auf5(jetzt), E = eintraegeAm(t, w).map(x => ({ ...x, alt: [x.a, x.e], name: schiebName(x) }));
+  const T = auf5(jetzt), E = eintraegeAm(t, w).filter(x => !x.ab || x.von).map(x => ({ ...x, alt: [x.a, x.e], name: schiebName(x) }));
   const abends = E.filter(x => RE.abend.test(x.titel) && x.e > jetzt), schluss = Math.min(1440, abends.length ? Math.min(...abends.map(x => x.a)) : Math.max(22 * 60 + 30, ...E.map(x => x.e)));
   const fest = x => x.t || x.klausur || x.von || x.b?.fest || istSchule(x) || istTeamSport(x) || RE.abend.test(x.titel) || /^unterwegs$/i.test(x.titel) || (!istLern(x) && !istGym(x) && RE.fest.test(x.titel));
   const offen = E.filter(x => !fest(x) && !x.b?.erledigt && !x.b?.begonnen && (x.e > jetzt || verschlafen || (x.b && istLern(x))));
@@ -495,7 +520,7 @@ function schiebeTag(t, w, b, hinweis) {
   for (const x of P.liegt) if (x.b) w.bloecke = w.bloecke.map(y => (y.id === x.b.id ? { ...y, start: alsZeit(x.a), ende: alsZeit(x.e) } : y));
   w.tage = w.tage.filter(x => x.id !== t);
   const gymWeg = P.raus.some(istGym);
-  const eintrag = { id: t, befehle: [], vorlage: P.liegt.filter(x => !x.b && !x.t && !x.klausur).map(alsVorlage), bloecke: [], weg: [], ...(gymWeg ? { gym: false } : alt?.gym != null && { gym: alt.gym }), ...(alt?.lernen === false && { lernen: false }), ...(alt?.grund && { grund: alt.grund }) };
+  const eintrag = { id: t, befehle: [], vorlage: P.liegt.filter(x => !x.b && !x.t && !x.klausur && !x.ab).map(alsVorlage), bloecke: [], weg: [], ...(gymWeg ? { gym: false } : alt?.gym != null && { gym: alt.gym }), ...(alt?.lernen === false && { lernen: false }), ...(alt?.grund && { grund: alt.grund }) };
   w.tage.push(eintrag);
   const ids = new Set(P.raus.filter(x => x.b).map(x => x.b.id));
   for (const x of P.raus.sort((x, y) => istLern(y) - istLern(x) || rang(y, w, t) - rang(x, w, t))) {
@@ -551,6 +576,7 @@ export function plane(s, befehle) {
   const neu = (v, n) => [...n.values()].filter(x => !v.has(x.id) || !gleich(roh(v.get(x.id)), roh(x))), fehlt = (v, n) => [...v.keys()].filter(id => !n.has(id));
   const aenderung = { bloecke: neu(vb, nb), bloeckeWeg: fehlt(vb, nb), termine: neu(vt, nt), termineWeg: fehlt(vt, nt), tage: neu(vd, nd), tageWeg: fehlt(vd, nd) };
   // Umgezogene Lernblöcke: auch der Zieltag gehört in die Vorschau
+  if (s.einstellungen?.ablaeufe?.some(belegt)) for (const t of [...tage]) { const v = plusTage(t, -1); if (v >= s.heute && !tage.has(v) && vorschau(v, s, w).anders) tage.add(v); }     // „am Abend davor“
   const alle = [...tage].sort(), schau = alle.map(t => vorschau(t, s, w));
   return { tage: schau, hinweise, aenderung, ...(w.schub && { schub: w.schub }), leer: !Object.values(aenderung).some(l => l.length) || schau.every(x => !x.anders) && !aenderung.termine.length && !aenderung.termineWeg.length };
 }
@@ -561,7 +587,7 @@ function vorschau(t, s, w) {
   const nimm = x => { const l = offen.map((y, i) => ({ y, i })).filter(({ y }) => (x.b && y.b ? x.b.id === y.b.id : x.t && y.t ? x.t.id === y.t.id : y.titel === x.titel)).sort((p, q) => Math.abs(p.y.a - x.a) - Math.abs(q.y.a - x.a))[0]; return l ? offen.splice(l.i, 1)[0] : null; };
   const nachher = N.map(x => {
     const v = nimm(x), d = x.e - x.a, d0 = v && v.e - v.a;
-    return { titel: x.titel, a: x.a, e: x.e, farbe: x.b?.farbe || (istLern(x) ? 'tuerkis' : x.t?.farbe) || '', art: !v ? 'neu' : d < d0 ? 'kuerzer' : d > d0 ? 'laenger' : v.a !== x.a ? 'verschoben' : 'gleich', ...(v && (v.a !== x.a || v.e !== x.e) && { altA: v.a, altE: v.e }), fest: !!(x.t || x.klausur || istSchule(x) || istTeamSport(x)), ...(x.b?.von && !v && { von: x.b.von }) };
+    return { titel: x.titel, a: x.a, e: x.e, farbe: x.b?.farbe || (istLern(x) ? 'tuerkis' : x.t?.farbe) || '', art: !v ? 'neu' : d < d0 ? 'kuerzer' : d > d0 ? 'laenger' : v.a !== x.a ? 'verschoben' : 'gleich', ...(v && (v.a !== x.a || v.e !== x.e) && { altA: v.a, altE: v.e }), fest: !!(x.t || x.klausur || x.ab || (x.von && !x.b) || istSchule(x) || istTeamSport(x)), ...(x.b?.von && !v && { von: x.b.von }) };
   });
   // Schlafen nach Mitternacht steht nicht mehr im Tag, „fällt weg“ wäre aber Unsinn
   const weg = offen.filter(x => !RE.schlafen.test(x.titel)).map(x => ({ titel: x.titel, a: x.a, e: x.e, ...(x.b && (n => n && { ziel: n.datum, um: n.start })(w.bloecke.find(b => b.id === x.b.id && b.datum !== t))), ...(!x.b && (z => z && { ziel: z.ziel, ...(z.um && { um: z.um }), ...(z.schon && { schon: true }) })(w.schau.get(t)?.weg.find(y => y.ziel && y.titel === x.titel))) }));

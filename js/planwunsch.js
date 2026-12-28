@@ -13,6 +13,8 @@ import { jetztStand } from './verteilen.js';
 import { istHausaufgabe } from './hausaufgabentext.js';
 import { faecher } from './hausaufgaben.js';
 import { oeffner, sichere } from './entwurf.js';
+import { versteheAblauf, belegt, leererAblauf } from './ablaeufe.js';
+import { ablaeufe, fuerJedes, schrittText } from './ablauffenster.js';
 
 const stand = () => jetztStand(hole);
 const verstehe = (text, s = stand()) => versteh(text, kontext(s, t => istHausaufgabe(t, undefined, faecher())));
@@ -48,6 +50,21 @@ function klartext(b) {
     default: return b.art;
   }
 }
+
+// ── Abläufe („vor jedem Spiel …“) ────────────────────────
+/** Mit den neuen Schritten rechnen, bevor sie gespeichert sind */
+const mitAblauf = (s, a) => ({ ...s, einstellungen: { ...s.einstellungen, ablaeufe: [...(s.einstellungen.ablaeufe ?? []).filter(x => x.id !== a.id), a] } });
+const alsAblauf = v => (v.art === 'weg' ? { ...v.ablauf, schritte: v.ablauf.schritte.filter(x => x.id !== v.schritt.id) } : v.ablauf);
+function merkeAblauf(v) {
+  const neu = alsAblauf(v), alt = ablaeufe().find(a => a.id === neu.id);
+  speichere('einstellungen', 'ablaeufe', neu);
+  vibriere(12);
+  meldung(v.art === 'weg' ? `„${v.schritt.titel}“ kommt nicht mehr dazu` : `Gemerkt für ${fuerJedes(neu)}`, { text: 'Rückgängig', tu: () => speichere('einstellungen', 'ablaeufe', alt ?? leererAblauf(neu.id)) }, 9000);
+}
+const ablaufHtml = v => html`<p class="pso">${v.art === 'weg' ? `„${v.schritt.titel}“ streichen?` : `Soll ich das für ${fuerJedes(v.ablauf)} so machen?`}</p>
+  <div class="gruppe">${v.art === 'weg' ? html`<div class="gzl weg"><span class="links">${v.schritt.titel}<small>bisher ${schrittText(v.schritt)}, für ${fuerJedes(v.ablauf)}</small></span></div>`
+    : html`${v.neu.map(x => html`<div class="gzl"><span class="links">${x.titel}<small>${schrittText(x)}${x.angenommen ? ' · Dauer angenommen' : ''}</small></span></div>`)}${v.weg ? html`<div class="gzl"><span class="links">Weg<small>${v.weg} Min hin, danach Heimweg</small></span></div>` : ''}`}</div>`;
+const frageHtml = f => html`<p class="phinweis">${f.text}</p><div class="pwahl">${f.wahl.map(w => html`<button type="button" data-satz="${w.satz}">${w.text}</button>`)}</div>`;
 
 // ── Übernehmen und Rückgängig ────────────────────────────
 const LISTEN = [['bloecke', 'bloeckeWeg', 'plan', 'bloecke'], ['termine', 'termineWeg', 'termine', 'termine'], ['tage', 'tageWeg', 'plan', 'tage']];
@@ -85,11 +102,16 @@ export function uebernimm(r) {
 }
 
 // ── Plan-Wünsche für Claude ──────────────────────────────
-/** Der Auftrag läuft tagsüber jede Stunde. Bis dahin ist es spätestens umgesetzt: „16:00“ oder „morgen 9:00“ */
-export function wannFertig(d) {
-  const m = Math.ceil((d.getHours() * 60 + d.getMinutes() + 65) / 60);
-  return m > 23 ? { tag: plusTage(tag(d), 1), h: 9 } : { tag: tag(d), h: Math.max(9, m) };
+/**
+ * Wann der geplante Claude-Auftrag das nächste Mal fertig ist: { tag, h }. Er läuft zu den Stunden aus einstellungen.json
+ * (`helfer: { stunden: [2, 7, 8, …], minute: 30 }`), ohne Angabe einmal in der Nacht um 2:30. Dazu eine halbe Stunde fürs Umsetzen.
+ */
+export function wannFertig(d, { stunden, minute } = hole('einstellungen').helfer ?? {}) {
+  const l = (Array.isArray(stunden) && stunden.length ? stunden : [2]).map(h => h * 60 + (Number(minute) || 30)).sort((x, y) => x - y), jetzt = d.getHours() * 60 + d.getMinutes(), n = l.find(m => m > jetzt);
+  return { tag: n != null ? tag(d) : plusTage(tag(d), 1), h: Math.ceil(((n ?? l[0]) + 30) / 60) };
 }
+/** Für die Inbox: „bis 16:00“ oder „heute Nacht“ */
+export const helferBis = () => { const f = wannFertig(new Date()); return f.h < 6 ? 'heute Nacht' : `bis ${f.tag > tag() ? 'morgen ' : ''}${f.h}:00`; };
 const angepasst = d => !!d.befehle?.length || Array.isArray(d.vorlage);     // per Sprache oder von Claude
 const offeneWuensche = () => hole('plan-wuensche').wuensche.filter(w => w.status === 'neu' || !w.status);
 const fragen = () => hole('plan-wuensche').wuensche.filter(w => w.status === 'frage');
@@ -121,7 +143,7 @@ let offen = null;
 /** Fenster zum Ansagen. Mit `text` schon ausgefüllt (aus dem Diktat). `hoer` hört gleich zu, ohne Tastatur. */
 function fenster({ text = '', inbox, hoer } = {}) {
   if (offen) return offen.setze(text);
-  let ergebnis = null, uhr, fertig = false;
+  let ergebnis = null, ablauf = null, uhr, fertig = false;
   const b = blatt({
     titel: 'Plan ändern', art: 'gross',      // immer gleich hoch: Nichts springt, wenn darin etwas dazukommt
     beimZu: () => { ab(); clearTimeout(uhr); offen = null; if (!fertig && inbox && feld().value.trim()) { const t = feld().value.trim(); meldung('Nichts geändert', { text: 'In die Inbox', tu: () => inbox(t) }, 6000); } },
@@ -130,20 +152,24 @@ function fenster({ text = '', inbox, hoer } = {}) {
   });
   const el = b.el, feld = () => $('textarea', el), schau = $('[data-schau]', el);
   function rechne() {
-    const t = feld().value.trim(), s = stand(), v = t ? verstehe(t, s) : null, r = v?.befehle.length ? plane(s, v.befehle) : null, viele = r && r.tage.length > 2;
+    const t = feld().value.trim(), A = t ? versteheAblauf(t, ablaeufe()) : null, s0 = stand(), s = A?.ablauf ? mitAblauf(s0, alsAblauf(A)) : s0;
+    ablauf = A?.ablauf ? A : null;
+    const v = !t ? null : A ? (A.rest ? verstehe(A.rest, s) : { befehle: [], rest: [], ...(A.art === 'frage' && { frage: A }) }) : verstehe(t, s), r = v?.befehle.length ? plane(s, v.befehle) : null, viele = r && r.tage.length > 2;
     ergebnis = r && !r.leer ? r : null;
     const u = letzte(), W = hole('plan-wuensche').wuensche.filter(w => w.status !== 'erledigt' || tageBis(tag(new Date(w.geaendert ?? w.erstellt))) >= -1).sort((x, y) => (y.erstellt ?? '').localeCompare(x.erstellt ?? '')), geaendert = hole('plan').tage.filter(d => d.id >= s.heute && angepasst(d)).sort((x, y) => x.id.localeCompare(y.id));
     zeige(schau, t ? html`
+      ${ablauf ? ablaufHtml(ablauf) : ''}
       ${r ? html`<div class="pverstanden">${v.befehle.map(x => html`<span>${klartext(x)}<small>${tagName(x.tag)}${x.annahme ? ` · angenommen: ${x.annahme}` : ''}</small></span>`)}</div>` : ''}
+      ${v.frage ? frageHtml(v.frage) : ''}
       ${r?.hinweise.map(h => html`<p class="phinweis">${h}</p>`) ?? ''}
       ${ergebnis ? html`<p class="pso">So sieht ${r.tage.length > 1 || r.tage[0].tag !== s.heute ? 'dein Plan' : 'dein Tag'} jetzt aus</p>${r.tage.filter(d => d.anders || !viele).map(d => tagHtml(d, viele))}` : ''}
       ${v.rest.length && r ? html`<p class="phinweis">Nicht verstanden: „${v.rest.join('“, „')}“ <button type="button" class="ptext" data-rest="${v.rest.join('. ')}">An Claude geben</button></p>` : ''}
-      ${!r ? html`<p class="phinweis">Das verstehe ich allein nicht sicher. Claude kann es umsetzen${offeneZeit()}.</p>` : ''}
-      <div class="knoepfe klebt pfuss">${ergebnis ? html`<button type="button" class="knopf blau" data-ja>Übernehmen</button>` : ''}${r?.schub ? html`<button type="button" class="knopf zweit" data-strich>Selbst ziehen</button>` : ''}<button type="button" class="knopf ${r ? 'zweit' : 'blau'}" data-claude>An Claude geben</button>${inbox ? html`<button type="button" class="knopf zweit" data-inbox>In die Inbox</button>` : ''}</div>`
+      ${!r && !ablauf && !v.frage ? html`<p class="phinweis">Das verstehe ich allein nicht sicher. Claude kann es umsetzen${offeneZeit()}.</p>` : ''}
+      <div class="knoepfe klebt pfuss">${ergebnis || ablauf ? html`<button type="button" class="knopf blau" data-ja>${!ablauf ? 'Übernehmen' : ablauf.art === 'weg' ? 'Ja, streichen' : ergebnis ? 'Ja, merken und übernehmen' : 'Ja, immer so'}</button>` : ''}${r?.schub ? html`<button type="button" class="knopf zweit" data-strich>Selbst ziehen</button>` : ''}<button type="button" class="knopf ${r || ablauf || v.frage ? 'zweit' : 'blau'}" data-claude>${ablauf ? 'Anders gemeint: An Claude' : 'An Claude geben'}</button>${inbox ? html`<button type="button" class="knopf zweit" data-inbox>In die Inbox</button>` : ''}</div>`
     : html`${W.length ? html`<h3>Plan-Wünsche</h3><div class="gruppe">${W.map(w => html`<div class="gzl"><span class="links text">${w.text}<small>${w.status === 'erledigt' ? `Erledigt${w.ergebnis ? ': ' + w.ergebnis : ''}` : w.status === 'frage' ? `Claude fragt: ${w.ergebnis || 'Was genau meinst du?'}` : lageVon(w).text}</small></span><button type="button" class="ptext rot" data-wweg="${w.id}">Löschen</button></div>`)}</div>` : ''}
       ${geaendert.length ? html`<h3>Geänderte Tage</h3><div class="gruppe">${geaendert.map(d => html`<div class="gzl"><span class="links">${tagName(d.id)}</span><button type="button" class="ptext" data-normal="${d.id}">Wieder wie immer</button></div>`)}</div>` : ''}
       ${u ? html`<div class="knoepfe"><button type="button" class="knopf zweit" data-undo>Letzte Änderung rückgängig</button></div>` : ''}
-      <h3>So kannst du es sagen</h3><div class="gruppe">${['Ich hab verschlafen', 'Ich will bis 10 schlafen', 'Heute nicht ins Gym', 'Am Samstag Spiel um 14 Uhr', 'Ich komme erst um 17 Uhr heim', 'Lernen auf morgen'].map(x => html`<button type="button" class="gzl" data-beispiel="${x}"><span class="links">${x}</span></button>`)}</div>`);
+      <h3>So kannst du es sagen</h3><div class="gruppe">${['Ich hab verschlafen', 'Ich will bis 10 schlafen', 'Heute nicht ins Gym', 'Am Samstag Spiel um 14 Uhr', 'Morgen früh Basketball, deshalb heute früher ins Bett', 'Friseur um 15:30, 20 Minuten Weg', 'Vor einem Spiel muss ich 3 Stunden vorher Haare waschen', 'Ich komme erst um 17 Uhr heim', 'Lernen auf morgen'].map(x => html`<button type="button" class="gzl" data-beispiel="${x}"><span class="links">${x}</span></button>`)}</div>`);
   }
   const offeneZeit = () => { const f = wannFertig(new Date()); return `, bis spätestens ${f.tag > tag() ? 'morgen ' : ''}${f.h}:00`; };
   const zu = f => { fertig = true; b.zu(); f(); };
@@ -161,10 +187,11 @@ function fenster({ text = '', inbox, hoer } = {}) {
     const t = feld().value.trim();
     if ('ja' in d) {
       clearTimeout(uhr); rechne();                        // Falls inzwischen Zeit vergangen oder etwas abgeglichen ist
-      const r = ergebnis;
-      if (r) zu(() => uebernimm(r));
+      const r = ergebnis, a = ablauf;
+      if (a || r) zu(() => { if (r) uebernimm(r); if (a) merkeAblauf(a); });
     } else if ('claude' in d) zu(() => wunsch(t, verstehe(t).befehle[0]?.tag));
     else if ('inbox' in d) zu(() => inbox(t));
+    else if (d.satz) offen.setze(d.satz);
     else if (d.rest) { wunsch(d.rest); k.disabled = true; k.textContent = 'Liegt bei Claude'; }
     else if (d.wweg) entferne('plan-wuensche', 'wuensche', d.wweg);
     else if (d.normal) { const r = plane(stand(), [{ art: 'zurueck', tag: d.normal }]); uebernimm(r); }
@@ -182,6 +209,7 @@ oeffner.plan = d => fenster(d);
 
 /** Aus Diktat und Inbox: Betrifft der Text den Tagesplan? Dann Vorschau statt Inbox. `inbox(text)` legt ihn doch dort ab. */
 export function planAnsage(text, inbox) {
+  if (versteheAblauf(text, ablaeufe())) { fenster({ text, inbox }); return true; }
   const v = verstehe(text);
   if (!v.befehle.length && !v.wunsch) return false;
   if (v.befehle.length === 1 && v.befehle[0].letzte && letzte()) { rueckgaengig(); return true; }

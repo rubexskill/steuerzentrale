@@ -5,7 +5,7 @@ import { tag, plusTage, inMinuten, alsZeit, jetztMinuten, kurzZeit, dauerText } 
 import { aktionen } from '../akt.js';
 import { meldung } from '../blatt.js';
 import { schrittInfo } from '../lernen.js';
-import { vorlageFuer } from '../vorlage.js';
+import { festeZeiten } from '../ablaeufe.js';
 import { laeuft } from '../geste.js';
 
 export const dateien = ['plan', 'todos', 'termine', 'einstellungen'];
@@ -43,7 +43,7 @@ export function kleinere(block, todos) {
 function lage() {
   const heute = tag(), min = jetztMinuten(), { bloecke } = hole('plan'), { todos } = hole('todos');
   if (klein && (klein.tag !== heute || (klein.todo && !todos.some(t => t.id === klein.todo && !t.erledigt)))) { klein = null; geraet.setze('klein', null); }
-  const vorlage = vorlageFuer(heute, hole('einstellungen'), hole('plan').tage), L = jetztUndDann({ bloecke, termine: hole('termine').termine, vorlage }, heute, min);
+  const vorlage = festeZeiten(heute, { einstellungen: hole('einstellungen'), tage: hole('plan').tage, termine: hole('termine').termine, bloecke }), L = jetztUndDann({ bloecke, termine: hole('termine').termine, vorlage }, heute, min);
   return { heute, min, ...L, block: (L.jetzt ?? L.dann)?.block, todos, bloecke, vorlage };
 }
 const um = m => kurzZeit(alsZeit(m));

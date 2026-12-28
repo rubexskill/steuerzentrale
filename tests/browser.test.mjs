@@ -1749,10 +1749,10 @@ test('Sprach-Planer: Spiel legt den Termin an, später zurücksetzen über „An
 test('Sprach-Planer: Freies geht als Wunsch an Claude, das Ergebnis kommt zurück', async () => {
   const g = new FalschesGitHub(notizen()), p = await oeffne({ touch: true, daten: FREI(), vorher: hoert, github: g, token: 'github_pat_test' });
   await sprich(p, 'Mach meinen Tag morgen irgendwie entspannter');
-  assert.match(await p.locator('.blatt').innerText(), /bis spätestens 13:00/);
+  assert.match(await p.locator('.blatt').innerText(), /bis spätestens morgen 3:00/);
   await p.locator('[data-claude]').tap(); await p.clock.runFor(600);
   const w = (await datei(p, 'plan-wuensche')).wuensche; assert.deepEqual([w.length, w[0].status, w[0].text], [1, 'neu', 'Mach meinen Tag morgen irgendwie entspannter']);
-  assert.match(await p.locator('#plan').innerText(), /1 Wunsch · wird bis spätestens 13:00 angepasst/);
+  assert.match(await p.locator('#plan').innerText(), /1 Wunsch · wird bis spätestens morgen 3:00 angepasst/);
   // Der geplante Auftrag schreibt den Tag zurück: Der Abgleich zeigt es an
   await ruhe(p, 2500);
   const dort = JSON.parse(g.dateien['dashboard-daten/plan-wuensche.json']), jetzt = await p.evaluate(() => new Date(Date.now() + 1000).toISOString());
@@ -1769,6 +1769,52 @@ test('Sprach-Planer: Gesundheitliches geht nie als Wunsch in die Zentrale', asyn
   await sprich(p, 'Mach meinen Tag morgen entspannter, mein Knie tut weh');
   await p.locator('[data-claude]').tap(); await p.clock.runFor(600);
   assert.equal(((await datei(p, 'plan-wuensche'))?.wuensche ?? []).length, 0); assert.match(await p.locator('#meldung').innerText(), /Gesundheit speichere ich nicht/);
+  return p;
+});
+test('Sprach-Planer: Zeiten des Claude-Auftrags stehen in den Einstellungen', async () => {
+  const p = await oeffne({ touch: true, daten: { ...FREI(), einstellungen: { ...FREI().einstellungen, helfer: { stunden: [2, 7, 12, 16, 20], minute: 37 } } }, vorher: hoert });
+  await sprich(p, 'Mach meinen Tag morgen irgendwie entspannter');
+  assert.match(await p.locator('.blatt').innerText(), /bis spätestens \d\d?:00/);
+  return p;
+});
+test('Sprach-Planer: Ereignis und Folge, genaue Uhrzeit zum Antippen', async () => {
+  const p = await oeffne({ touch: true, daten: FREI(), vorher: hoert });
+  await sprich(p, 'Morgen früh Basketball, deshalb heute früher ins Bett');
+  assert.match(await p.locator('.pverstanden').innerText(), /Basketball um 9:00[\s\S]*Ins Bett um/);
+  assert.match(await p.locator('.blatt').innerText(), /Wann genau ist „Basketball“/);
+  await p.locator('[data-satz]').first().tap(); await p.clock.runFor(400);
+  assert.match(await p.locator('.pverstanden').innerText(), /Basketball um 8:00/);
+  await p.locator('[data-ja]').tap(); await p.clock.runFor(600);
+  const t = (await datei(p, 'termine')).termine[0]; assert.deepEqual([t.datum, t.zeit, t.titel], [MORGEN, '08:00', 'Basketball']);
+  assert.deepEqual((await planTage(p)).map(x => x.id).sort(), [HEUTE, MORGEN]);
+  return p;
+});
+test('Sprach-Planer: „um 30“ wird nachgefragt', async () => {
+  const p = await oeffne({ touch: true, daten: FREI(), vorher: hoert });
+  await sprich(p, 'Ich hab um 30 einen Friseurtermin');
+  assert.equal(await p.locator('[data-ja]').count(), 0); await p.locator('[data-satz]').getByText('15:30').tap(); await p.clock.runFor(400);
+  assert.match(await p.locator('.pverstanden').innerText(), /Friseurtermin um 15:30/); assert.match(await p.locator('.pvor').first().innerText(), /Anfahrt/);
+  return p;
+});
+test('Abläufe: ansagen, bestätigen, steht bei jedem Spiel im Plan, ändern und löschen', async () => {
+  const d = FREI(), p = await oeffne({ touch: true, daten: { ...d, termine: { termine: [{ id: 'sp', titel: 'Spiel', datum: MORGEN, zeit: '15:00', ende: '17:00', farbe: 'rot' }] } }, vorher: hoert });
+  const ablauf = async () => ((await datei(p, 'einstellungen')).ablaeufe ?? []).find(a => a.id === 'spiel');
+  await sprich(p, 'Vor einem Spiel brauche ich 15 Minuten zum Fertigmachen und muss 3 Stunden vorher Haare waschen');
+  assert.match(await p.locator('.blatt').innerText(), /Soll ich das für jedes Spiel so machen\?/);
+  assert.equal(await ablauf(), undefined, 'erst nach dem Ja');
+  await p.locator('[data-ja]').tap(); await p.clock.runFor(600);
+  assert.deepEqual((await ablauf()).schritte.map(s => [s.titel, s.dauer, s.abstand]), [['Fertigmachen', 15, undefined], ['Haare waschen', 20, 180]]);
+  const morgen = p.locator('#plan .pspur').nth(1); assert.ok(await morgen.getByText(/Haare/).count()); assert.ok(await morgen.getByText(/Fertig/).count());
+  assert.equal((await planTage(p)).length, 0, 'der Tag selbst bleibt unverändert');
+  // Rückgängig und noch einmal: Die Kennung bleibt benutzbar
+  await p.locator('#meldung button').tap(); await p.clock.runFor(400); assert.equal((await ablauf()).schritte.length, 0); assert.equal(await morgen.getByText(/Haare/).count(), 0);
+  await sprich(p, 'Vor einem Spiel muss ich 3 Stunden vorher Haare waschen'); await p.locator('[data-ja]').tap(); await p.clock.runFor(600); assert.equal((await ablauf()).schritte.length, 1);
+  // In den Einstellungen ansehen, ändern, löschen
+  await p.locator('[data-akt=einstellungen]').first().tap(); await p.clock.runFor(500); await p.locator('[data-ablaeufe]').tap(); await p.clock.runFor(500);
+  const oben = p.locator('.schleier:not(.geht)').last(); assert.match(await oben.innerText(), /Haare waschen[\s\S]*20 Min · 3 Std vorher/);
+  await p.locator('[data-schritt]').first().tap(); await p.clock.runFor(500); await p.locator('input[name=dauer]').fill('25'); await p.locator('[data-fertig]').last().tap(); await p.clock.runFor(500);
+  assert.equal((await ablauf()).schritte[0].dauer, 25); assert.equal((await ablauf()).schritte[0].abstand, 180);
+  await p.locator('[data-leeren]').tap(); await p.clock.runFor(500); assert.equal((await ablauf()).schritte.length, 0); assert.equal(await p.locator('[data-schritt]').count(), 0);
   return p;
 });
 test('Sprach-Planer: Hausaufgaben und Ideen landen weiter an ihrem Platz', async () => {
@@ -1798,8 +1844,15 @@ test('Inbox aufgeräumt: Satz auf der Kachel, jeder Schritt lässt sich zurückn
   e = (await datei(p, 'inbox')).eintraege.find(x => x.id === 'i2'); assert.equal(e.zurueck[0].zeile, '- Lampe mit Sensor', 'Der Helfer nimmt die Zeile beim nächsten Lauf heraus');
   return p;
 });
-test('Inbox fragt nach: Antwort antippen, nicht bis nachts warten', async () => {
+test('Inbox: Räumt Claude nur nachts auf, gibt es kein „nicht warten“', async () => {
   const p = await oeffne({ touch: true, daten: AUFGERAEUMT() });
+  await p.locator('#inbox .neuzahl').tap(); await p.clock.runFor(600);
+  assert.equal(await p.locator('[data-akt=inboxEilig]').count(), 0); assert.match(await p.locator('.blatt').innerText(), /heute Nacht/);
+  return p;
+});
+test('Inbox fragt nach: Antwort antippen, nicht bis nachts warten', async () => {
+  const d = AUFGERAEUMT(); d.einstellungen = { ...d.einstellungen, helfer: { stunden: [2, 7, 12, 16, 20], minute: 37 } };
+  const p = await oeffne({ touch: true, daten: d });
   assert.match(await p.locator('#inbox .neuzahl').innerText(), /1 Frage/);
   await p.locator('#inbox .neuzahl').tap(); await p.clock.runFor(600); await steht(p);
   await p.locator('.antworten button', { hasText: 'Projekt Zwei' }).tap(); await p.clock.runFor(400);

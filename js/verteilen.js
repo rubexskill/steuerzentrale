@@ -4,7 +4,8 @@
 import { tag, istTag, plusTage, tageBis, inMinuten, alsZeit } from './zeit.js';
 import { klemme, zahl } from './hilfe.js';
 import { istLernen, laenge } from './lernen.js';
-import { tagesTyp, vorlageFuer } from './vorlage.js';
+import { tagesTyp } from './vorlage.js';
+import { festeZeiten } from './ablaeufe.js';
 import { fachSchluessel } from './lernplantext.js';
 import { alsLernaufgabe } from './hausaufgabentext.js';
 
@@ -40,11 +41,11 @@ const trifft = (a, e, l) => l.some(([x, y]) => a < y && e > x);
 const zeiten = b => [inMinuten(b.start), inMinuten(b.ende)];
 const gueltig = ([a, e]) => a != null && e != null && e > a;
 
-/** Was an einem Tag fest liegt: Vorlage, Termine (ohne Uhrzeit = ganzer Tag), Klausuren und Blöcke, die nichts mit Lernen zu tun haben. */
+/** Was an einem Tag fest liegt: Vorlage samt Abläufen, Termine (ohne Uhrzeit = ganzer Tag), Klausuren und Blöcke, die nichts mit Lernen zu tun haben. */
 function fest(t, s) {
   return [
     // „Lernen“ in der Vorlage ist genau dafür gedacht und bleibt frei
-    ...vorlageFuer(t, s.einstellungen, s.tage).filter(v => !/^lern/i.test(v.titel)).map(v => [v.a, v.e]),
+    ...festeZeiten(t, s).filter(v => !/^lern/i.test(v.titel)).map(v => [v.a, v.e]),
     ...s.termine.filter(x => x.datum === t && !s.bloecke.some(b => istLernen(b) && b.datum === t && b.start === x.zeit && b.titel === x.titel))
       .map(x => { const a = inMinuten(x.zeit); return a == null ? [0, 1440] : [a, Math.max(a + 15, inMinuten(x.ende) ?? a + 60)]; }),
     ...s.klausuren.filter(k => k.datum === t && inMinuten(k.zeit) != null).map(k => [inMinuten(k.zeit), inMinuten(k.zeit) + 90]),

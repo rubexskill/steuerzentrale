@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { versteh } from '../js/planbefehl.js';
+import { mitWeg } from '../js/ablaeufe.js';
 
 const MI = '2027-03-10', DO = '2027-03-11', FR = '2027-03-12', SA = '2027-03-13', SO = '2027-03-14', MO = '2027-03-15';   // heute ist Mittwoch
 const PLAN = ['Aufstehen', 'Frühstück', 'Gym', 'Coden', 'Mittagessen', 'Mathe: Brüche', 'Klavier üben', 'Film oder Lesen', 'Abendessen', 'Abendroutine', 'Schlafen'];
@@ -220,12 +221,52 @@ export const SAETZE = [
   ['am samstag turnier von 9 bis 17 uhr', [{ art: 'termin', tag: SA, um: U(9), dauer: 480, spiel: true }]],
   ['mach die letzte änderung rückgängig', [{ art: 'zurueck', letzte: true }]],
   ['kein Gym heute und früher ins Bett', [{ art: 'gym', an: false }, { art: 'bett', plus: -60 }]],
+  // ── Termine mit Weg
+  ['Zahnarzt am Dienstag um Viertel nach 10, 20 Minuten Weg', [{ art: 'termin', tag: '2027-03-16', titel: 'Zahnarzt', um: U(10, 15), dauer: 60, anfahrt: 20 }]],
+  ['Morgen um 9 Zahnarzt, brauche 30 Minuten hin', [{ art: 'termin', tag: DO, titel: 'Zahnarzt', um: U(9), anfahrt: 30 }]],
+  ['Ich hab morgen um zehn Friseur, Fahrt dauert 25 Minuten', [{ art: 'termin', tag: DO, titel: 'Friseur', um: U(10), dauer: 60, anfahrt: 25 }]],
+  ['Freitag um halb vier Zahnarzt mit einer halben Stunde Fahrt', [{ art: 'termin', tag: FR, titel: 'Zahnarzt', um: U(15, 30), anfahrt: 30 }]],
+  ['morgen 14 uhr kiefer orthopäde 15 minuten weg', [{ art: 'termin', tag: DO, titel: 'Kieferorthopäde', um: U(14), anfahrt: 15 }]],
+  ['Morgen um 15 Uhr Friseur, 20 Minuten Weg, danach noch einkaufen', [{ art: 'termin', tag: DO, titel: 'Friseur', um: U(15), anfahrt: 20 }, { art: 'neu', tag: DO, titel: 'Einkaufen', nach: 'Friseur' }]],
+  ['Ich bin morgen um 10 beim Zahnarzt, brauch 20 Minuten dahin', [{ art: 'termin', tag: DO, titel: 'Zahnarzt', um: U(10), anfahrt: 20 }]],
+  ['Heute um 5 Basketball mit Max, 10 Minuten Weg', [{ art: 'termin', tag: MI, titel: 'Basketball mit Max', um: U(17), anfahrt: 10 }]],
+  ['morgen halbvier friseuer', [{ art: 'termin', tag: DO, um: U(15, 30) }]],
+  ['Morgen Klettern um 16 Uhr bis 18 Uhr', [{ art: 'termin', tag: DO, titel: 'Klettern', um: U(16), dauer: 120 }]],
+  ['Heute wird es spät, deshalb morgen länger schlafen', [{ art: 'aufstehen', tag: DO, plus: 60 }]],
+  ['Morgen gehe ich früh ins Guem, deshalb heute um 10 ins Bett', [{ art: 'gym', tag: DO, an: true, teil: 'frueh' }, { art: 'bett', tag: MI, um: U(22) }]],
+  ['Morgen muss ich um halb sieben raus', [{ art: 'aufstehen', tag: DO, um: U(6, 30) }]],
+];
+/** Ereignis und Folge in einem Satz. Gerechnet mit Aufstehen 8:00 und Schlafen 22:30, Weg 15 Minuten. */
+const KETTEN = [
+  ['Ich will morgen früh Basketball spielen gehen, deshalb will ich morgen sehr früh aufstehen, deshalb heute früher ins Bett', [{ art: 'aufstehen', tag: DO, um: U(7) }, { art: 'termin', tag: DO, titel: 'Basketball', um: U(9), anfahrt: 15 }, { art: 'bett', tag: MI, um: U(22) }]],
+  ['ich will morgen früh basketballspielen gehen desshalb will ich morgen sehr früh aufstehen desshalb heute früher ins bed', [{ art: 'aufstehen', tag: DO, um: U(7) }, { art: 'termin', tag: DO, titel: 'Basketball', um: U(9) }, { art: 'bett', tag: MI, um: U(22) }]],
+  ['morgen früh basket ball deswegen heute um zehn ins bett', [{ art: 'termin', tag: DO, titel: 'Basketball', um: U(9) }, { art: 'bett', tag: MI, um: U(22) }]],
+  ['Morgen um 7 Schwimmen gehen, deshalb heute früher schlafen', [{ art: 'termin', tag: DO, titel: 'Schwimmen', um: U(7) }, { art: 'bett', tag: MI, um: U(20, 45) }]],
+  ['ich gehe morgen um acht schwimmen also muss ich früh raus', [{ art: 'aufstehen', tag: DO, um: U(6, 45) }, { art: 'termin', tag: DO, titel: 'Schwimmen', um: U(8) }]],
+  ['Ich muss morgen um 6 raus, also heute früher ins Bett', [{ art: 'aufstehen', tag: DO, um: U(6) }, { art: 'bett', tag: MI, um: U(21) }]],
+  ['Morgen früh will ich joggen gehen und deswegen früher aufstehen', [{ art: 'neu', tag: DO, titel: 'Joggen', teil: 'frueh' }, { art: 'aufstehen', tag: DO, plus: -30 }]],
+  ['Weil ich morgen früh ein Spiel habe, will ich heute früher schlafen', [{ art: 'termin', tag: DO, titel: 'Spiel', spiel: true, um: U(9) }, { art: 'bett', tag: MI, um: U(22) }]],
+  ['weil ich morgen früh ein spiel habe will ich heute früher schlafen', [{ art: 'termin', tag: DO, titel: 'Spiel', spiel: true }, { art: 'bett', tag: MI }]],
+  ['Am Samstag um 11 Spiel, deshalb Freitag früher ins Bett', [{ art: 'termin', tag: SA, um: U(11) }, { art: 'bett', tag: FR, plus: -60 }]],
+  ['Übermorgen früh um 8 Tennis, dafür morgen früher schlafen', [{ art: 'termin', tag: FR, titel: 'Tennis', um: U(8) }, { art: 'bett', tag: DO, um: U(21, 45) }]],
+  ['Morgen früh Basketball mit Freunden um 9, muss dafür früh raus', [{ art: 'aufstehen', tag: DO }, { art: 'termin', tag: DO, titel: 'Basketball mit Freunden', um: U(9) }]],
+  ['Morgen Spiel um 10, Treffpunkt um 9, deshalb früher aufstehen', [{ art: 'aufstehen', tag: DO }, { art: 'termin', tag: DO, titel: 'Spiel', um: U(10), anfahrt: 60 }]],
+  ['Heute früher ins Bett, morgen um 6 aufstehen', [{ art: 'bett', tag: MI, um: U(21) }, { art: 'aufstehen', tag: DO, um: U(6) }]],
+];
+/** Etwas fehlt oder klingt verhört: Die App fragt nach. [Satz, erste Antwort, was dann herauskommt] */
+const FRAGEN = [
+  ['Ich hab um 30 einen Friseurtermin', 0, { art: 'termin', tag: MI, titel: 'Friseurtermin', um: U(15, 30) }],
+  ['ich hab um dreißig einen frisörtermin', 0, { art: 'termin', tag: MI, um: U(15, 30) }],
+  ['Morgen früh Basketball', 0, { art: 'termin', tag: DO, titel: 'Basketball', um: U(8) }],
+  ['Morgen Abend Kino', 2, { art: 'termin', tag: DO, titel: 'Kino', um: U(19) }],
+  ['Morgen Basketball', 1, { art: 'termin', tag: DO, titel: 'Basketball', um: U(15) }],
 ];
 
 /** Das gehört nicht in den Plan, sondern wie bisher in Inbox, Hausaufgaben oder To-dos */
 export const NICHT = [
   'Idee: App für Einkaufslisten', 'Mathe S. 84 Nr. 3 bis Montag', 'Milch kaufen', 'Ich muss noch Mama anrufen', 'Geschenk für Papa besorgen', 'Neue Schuhe wären cool',
   'Morgen Brot kaufen', 'Erinner mich an die Unterschrift', 'Wie spät ist es', 'Wann ist das Spiel am Samstag?', 'Video über Beispiele drehen', 'Ich war heute im Gym', 'Gym war super heute', 'Englisch Vokabeln lernen bis Freitag',
+  'Neue Basketballschuhe kaufen', 'Ich muss den Müll raus bringen', 'Der Weg zum Bäcker ist gesperrt',
   'Mit Jim über das Projekt reden', 'Website für den Verein bauen', 'Buch über Schlaf lesen', 'Notiz: Schlaf ist wichtig', 'Rechnung bezahlen', 'Neue Idee für die Zentrale',
 ];
 /** Klingt nach dem Plan, ist aber zu frei für feste Regeln: geht als Wunsch an Claude */
@@ -244,4 +285,14 @@ test('Sprach-Planer: Alltägliches bleibt draußen', () => {
 test('Sprach-Planer: freie Wünsche gehen an Claude', () => {
   const falsch = WUNSCH.filter(s => { const r = versteh(s, k()); return r.befehle.length || !r.wunsch; });
   assert.equal(falsch.length, 0, '\n' + falsch.map(s => `„${s}“ ${text(versteh(s, k()))}`).join('\n'));
+});
+const mehr = { schlafen: () => U(22, 30), mitWeg: l => mitWeg(l, {}) };
+test('Sprach-Planer: Ereignis und Folge in einem Satz', () => {
+  const lies = s => versteh(s, { ...k(), ...mehr });
+  const falsch = KETTEN.filter(([s, soll]) => { const { befehle } = lies(s); return befehle.length !== soll.length || !soll.every((b, i) => passt(befehle[i], b)); });
+  assert.equal(falsch.length, 0, '\n' + falsch.map(([s, soll]) => `„${s}“\n   soll ${text(soll)}\n   ist  ${text(lies(s))}`).join('\n'));
+});
+test('Sprach-Planer: fragt nach, statt zu raten', () => {
+  for (const [s, i, soll] of FRAGEN) { const { frage } = versteh(s, k()); assert.ok(frage?.wahl[i], s); const { befehle } = versteh(frage.wahl[i].satz, k()); assert.ok(befehle.length === 1 && passt(befehle[0], soll), `${s} → ${frage.wahl[i].satz} → ${text(befehle)}`); }
+  assert.ok(!versteh('Alles um 30 Minuten verschieben', k()).frage); assert.ok(!versteh('Friseur um 15:30', k()).frage);
 });

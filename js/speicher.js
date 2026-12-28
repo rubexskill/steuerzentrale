@@ -22,7 +22,7 @@ export const LEER = {
   status: {},
   limits: { sitzung: {}, woche: {} },
   projekte: { projekte: [] },
-  einstellungen: { profil: {}, ort: {}, ferien: [] },   // dazu `vorlagen` (nur Claude schreibt sie, siehe vorlage.js) und `lernzeiten` (siehe verteilen.js)
+  einstellungen: { profil: {}, ort: {}, ferien: [], ablaeufe: [] },   // dazu `vorlagen` (nur Claude schreibt sie, siehe vorlage.js) und `lernzeiten` (siehe verteilen.js). ablaeufe: siehe ablaeufe.js
 };
 export const DATEIEN = Object.keys(LEER);
 
