@@ -106,12 +106,13 @@ export function mitSchritten(liste, neu) {
 export function ablaufAm(t, s, V = vorlageFuer(t, s.einstellungen, s.tage)) {
   const A = s.einstellungen?.ablaeufe;
   if (!A?.some(belegt)) return [];
-  const L = listeAm(t, s, V), m = plusTage(t, 1), M = listeAm(m, s), B = befehleAm(t, s), heute = weicheAus(schritteFuer(L, A, B).heute, L.filter(x => x.block || x.termin), L.find(x => /aufstehen/i.test(x.titel))?.e ?? 360, B);
+  const L = listeAm(t, s, V), m = plusTage(t, 1), M = listeAm(m, s), B = befehleAm(t, s), heute = weicheAus(schritteFuer(L, A, B).heute, L.filter(x => x.block || x.termin || istFest(x)), L.find(x => /aufstehen/i.test(x.titel))?.e ?? 360, B);
   const weg = B.filter(b => b.art === 'weg').map(b => um(b.name)), abend = schritteFuer(M, A, befehleAm(m, s)).vorabend.filter(x => !weg.includes(um(x.titel)));
   return [...heute, ...legeVorabend(abend, [...L, ...heute])].sort((x, y) => x.a - y.a);
 }
+const istFest = x => /schule|unterricht|schulweg|hockey|training|spiel(?!en)|anfahrt|heimweg|unterwegs/.test(um(x.titel)) && !/kraft/.test(um(x.titel));
 /** Liegt schon ein eigener Block oder Termin auf der Zeit, rückt ein Schritt in die nächste freie Lücke, sonst stünde er unsichtbar dahinter. Angesagte Uhrzeiten bleiben. */
-function weicheAus(S, fest, auf, befehle) {
+export function weicheAus(S, fest, auf, befehle) {
   const genau = befehle.filter(b => b.art === 'um' && b.um != null).map(b => um(b.name)), aus = S.filter(x => /\/(?:weg|heim)$/.test(x.ab));
   for (const x of S.filter(x => !aus.includes(x)).sort((p, q) => q.a - p.a)) {
     const d = x.e - x.a, im = a => ueber(a, a + d, [...fest, ...aus]).length || a < auf || a + d > 1440, W = [];

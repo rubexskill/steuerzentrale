@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 17, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 18, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -196,6 +196,42 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Einstellungen → „Beispiel- und Testdaten löschen“: zeigt vorher, was wegkommt. Einzelnes lässt sich abwählen.
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 
+## Version 18 (`auftraege/sprache-auf-dem-geraet.md`, Teil Dashboard)
+**1. Spracherkennung auf dem Gerät** (Ordner `hoeren/`, eigene Bibliothek, Anleitung für Gym- und Schul-App in `hoeren/README.md`)
+- Mikro antippen, sprechen, fertig. Keine Tastatur, kein Claude, keine Kosten. Die Aufnahme verlässt das Gerät nie.
+- Das Modell (147 MB) lädt einmal im Hintergrund, mit Hinweis und Fortschritt. Abgebrochenes lädt weiter, jedes Stück wird geprüft. Danach geht es auch offline.
+- Bis dahin, und wenn das Gerät zu schwach ist, bleibt das Tastatur-Diktat als Ersatz. Stürzt die App beim Laden zweimal ab, versucht sie es nicht weiter.
+- **Gewählt:** NVIDIA FastConformer Deutsch (https://huggingface.co/nvidia/stt_de_fastconformer_hybrid_large_pc, CC BY 4.0). Er war im Vergleich der schnellste und bei echten Stimmen der genaueste:
+
+| Modell | Größe | Fehler bei echten Stimmen | Fehler bei Planer-Sätzen | Rechenzeit je Sekunde Ton |
+|---|---|---|---|---|
+| **FastConformer Deutsch** | 132 MB | **5,9 %** | 12,7 % | **0,04 s** |
+| Canary 180M | 207 MB | 6,1 % | **9,0 %** | 0,22–0,26 s |
+| Whisper small | 375 MB | 8,6 % | 17,4 % | 0,60–0,66 s |
+| Whisper base | 160 MB | 16,5 % | 31,7 % | 0,22 s |
+| Whisper tiny | 103 MB | 47,5 % | 41,9 % | 0,12 s |
+| Vosk small | 46 MB | 18,6 % | 10,4 % | 0,10–0,13 s |
+
+- Fehler = Anteil falscher Wörter. Echte Stimmen: 25 Aufnahmen. Planer-Sätze: 48 kurze Sätze mit Computerstimme. Gerechnet auf einem Kern eines Servers.
+- Mit eigenen Regeln für Zahlen und Fachwörtern (Gym, Hockey, deine Einträge) sinkt der Fehler bei den Planer-Sätzen auf 7,5 %.
+- Im Browser (Chromium) braucht ein Satz von 3 bis 7 s rund 0,3 bis 0,6 s. **Auf dem echten iPhone und iPad nicht gemessen.** Einstellungen → Sprechen → Ausprobieren zeigt dort die echte Zeit.
+- Ohne Grafikchip (WebGPU), weil der auf iOS 26 Speicherprobleme macht: https://github.com/microsoft/onnxruntime/issues/26827, https://bugs.webkit.org/show_bug.cgi?id=304810.
+- **Falls die Qualität nicht reicht:** Canary 180M (genauer bei kurzen Sätzen, aber langsamer und größer) oder Gemini, nur in der Schul-App und nie mit Gesundheitsdaten. Das entscheidest du.
+
+**2. Zusammenhängende Sätze** (`js/planbefehl.js`)
+- Ereignis und Folge werden zusammen gerechnet: „Morgen früh Basketball, deshalb früher aufstehen, deshalb heute früher ins Bett“. Aufstehen spätestens 1 Stunde vor dem Losgehen, Bett so, dass bis zu 9 Stunden Schlaf bleiben. Die Abendroutine zieht mit, das Frühstück rutscht.
+- Termine mit Weg: „20 Minuten Weg“, „brauche 30 Minuten hin“. Sagst du nichts, nimmt die App 15 Minuten an und schreibt es dazu.
+- Fehlt etwas, fragt sie nach, mit Uhrzeiten zum Antippen: „um 30“ → 15:30, „morgen früh“ → 8:00, 8:30, 9:00 oder 10:00.
+
+**3. Abläufe** (`js/ablaeufe.js`, `js/ablauffenster.js`)
+- „Vor einem Spiel brauche ich 15 Minuten zum Fertigmachen und muss 3 Stunden vorher Haare waschen.“ Die App fragt „Soll ich das für jedes Spiel so machen?“ und merkt es sich in `einstellungen.json`.
+- Die Schritte stehen dann bei jedem Spiel im Plan, auch bei Terminen aus dem Kalender. Wäre es vor dem Aufstehen, kommt der Schritt auf den Abend davor. Liegt ein eigener Block im Weg, rückt der Schritt in die nächste Lücke.
+- Ändern per Sprache („Haare waschen brauche ich nicht mehr“) oder in Einstellungen → Abläufe. Nur für einen Tag: „Am Samstag kein Haare waschen“.
+
+**4. Ehrliche Zeiten für Claude:** Der Dashboard-Helfer läuft gerade nur nachts um 2:30. Die App sagte trotzdem „bis 13:00“. Jetzt stimmt es. Läuft er wieder öfter, stehen die Zeiten in `einstellungen.json` unter `helfer`.
+
+**Tests:** `tests/hoeren.test.mjs`, `tests/ablaeufe.test.mjs`, rund 30 neue Sätze in `tests/planbefehl.test.mjs`, auch mit Hörfehlern.
+
 ## Version 17 (`auftraege/feedback-v15.md`, alle vier Punkte)
 - **Sprechen, Ursache:** Apple schaltet die Spracherkennung für Apps vom Home-Bildschirm ab. Das Mikro geht kurz an (oranger Punkt), dann kommt der Fehler `service-not-allowed`. Bestätigt von einem Safari-Entwickler: https://bugs.webkit.org/show_bug.cgi?id=225298. Mit deinen Einstellungen hat es nichts zu tun, die Meldung in Version 16 war falsch.
 - **Sprechen, Ersatz:** In der App öffnet jedes Mikro (oben, Inbox, Hausaufgaben, Tagesplan) sofort das Textfeld mit Tastatur und dem Hinweis „Tipp unten auf das Mikrofon der Tastatur und sprich“. Die App versucht die Erkennung dort gar nicht mehr. Meldet ein anderes Gerät denselben Fehler, wechselt sie auch dort und merkt es sich.
@@ -244,13 +280,20 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
 **Nicht prüfbar von hier:** ein echtes iPhone. Dass iOS die App wirklich wachsen lässt, ist nach Messungen anderer mit demselben Fehler gebaut, nicht selbst auf dem Gerät gemessen.
 
 ## Als Erstes testen (auf dem echten iPad und iPhone)
-App einmal ganz schließen und neu öffnen. Unten muss „Version 17“ stehen.
+App einmal ganz schließen und neu öffnen. Unten muss „Version 18“ stehen.
+
+**Neu in Version 18**
+1. **Laden:** Im WLAN öffnen und offen lassen. Unten kommt der Hinweis, dass die Spracherkennung einmalig lädt (147 MB). Stand: Einstellungen → Sprechen.
+2. **Sprechen:** Mikro oben rechts tippen (beim ersten Mal „Erlauben“), sprechen, kurz still sein. Steht der Text ohne Tastatur da?
+3. **Geschwindigkeit:** Einstellungen → Sprechen → Ausprobieren. Die Sekunden bitte einmal vom iPhone und einmal vom iPad sagen.
+4. **Zusammenhängend:** „Morgen früh Basketball, deshalb heute früher ins Bett.“ Stimmen beide Tage in der Vorschau?
+5. **Weg:** „Friseur morgen um halb vier, 20 Minuten Weg.“
+6. **Ablauf:** „Vor einem Spiel brauche ich 15 Minuten zum Fertigmachen und muss 3 Stunden vorher Haare waschen.“ → „Ja, immer so“. Dann ein Spiel ansagen: Stehen die Schritte im Plan?
 
 **Neu in Version 17**
-1. **Sprechen:** Mikro oben rechts tippen. Kommt sofort die Tastatur? Unten auf das Mikrofon der Tastatur tippen, sprechen, „Merken“. Dasselbe im Tagesplan über das kleine Mikro.
-2. **Verschlafen:** Plan öffnen, am roten Griff „Verschlafen“ oder „Rest schieben“ tippen. Linie nach unten ziehen: Rutscht alles mit? Einen ausgegrauten Block antippen: Kommt er zurück auf heute? „Übernehmen“, dann unten „Rückgängig“.
-3. **Schwarzer Balken:** Im Dashboard einen Link antippen, der Safari öffnet (z. B. Projekte), wieder schließen. Sitzt die Leiste nach ein bis zwei Sekunden ganz unten? Wenn nicht: Einstellungen ganz unten, die Zeile „Bildschirm … Fenster …“ abfotografieren.
-4. **Gym-Kachel** antippen: Kommt das Fenster im Dashboard, ohne Browser?
+1. **Verschlafen:** Plan öffnen, am roten Griff „Verschlafen“ oder „Rest schieben“ tippen. Linie nach unten ziehen: Rutscht alles mit? Einen ausgegrauten Block antippen: Kommt er zurück auf heute? „Übernehmen“, dann unten „Rückgängig“.
+2. **Schwarzer Balken:** Im Dashboard einen Link antippen, der Safari öffnet (z. B. Projekte), wieder schließen. Sitzt die Leiste nach ein bis zwei Sekunden ganz unten? Wenn nicht: Einstellungen ganz unten, die Zeile „Bildschirm … Fenster …“ abfotografieren.
+3. **Gym-Kachel** antippen: Kommt das Fenster im Dashboard, ohne Browser?
 
 **Neu in Version 16**
 1. Nach 23 Uhr: Steht oben „Gute Nacht“? (Die Mikro-Punkte sind durch Version 17 erledigt.)
@@ -311,7 +354,7 @@ App einmal ganz schließen und neu öffnen. Unten muss „Version 17“ stehen.
 - **Verpasste Blöcke** kommen erst nach einem Abgleich zurück in den Pool, falls sie auf dem anderen Gerät schon abgehakt sind.
 - **„Aus Zwischenablage“:** iOS fragt dabei nach Erlaubnis. Geht es nicht, Finger ins Textfeld halten → „Einsetzen“.
 - **Beispieldaten** erkennt die App an eindeutigen Titeln wie „Test“, „Beispielaufgabe 2“ oder dem Testsatz „Treffen Sonntag 14 Uhr“. „Mathe-Test lernen“ bleibt stehen.
-- **Sprache in der Home-Bildschirm-App:** Apple schaltet das je nach iPadOS ab. Dann öffnet sich das Textfeld und das Mikro auf der Tastatur geht immer.
+- **Spracherkennung auf dem Gerät:** Geschwindigkeit und Speicher auf dem echten iPhone und iPad sind nicht gemessen. iPhone und iPad laden das Modell je einmal, voraussichtlich auch jede App vom Home-Bildschirm für sich. Löscht iOS den Speicher, lädt die App es neu.
 - **Schwebende Tastatur:** iPadOS meldet nicht, wo sie liegt. Die App hält das Feld im oberen Teil frei, sicher ist das nur auf dem echten Gerät zu prüfen.
 - **Sprach-Planer:** Er kennt feste Muster, keine freie Unterhaltung. Unklares geht an Claude oder in die Inbox. „Jeden Tag um 9 aufstehen“ ändert die Vorlage, das macht immer Claude.
 - **Abgleich:** läuft mit echtem Schlüssel (erster Abgleich vom Gerät am 26.12.). Zwei echte Geräte gleichzeitig sind nur nachgestellt getestet.
@@ -345,4 +388,6 @@ Claude Code macht nach dem Reset von allein weiter, wenn unter `/config` „Cont
 ## Installiert / benutzt
 - Gehirn: eigener WebGL-Code (`js/gehirn.js`, `js/netz3d.js`) statt three.js. Spart rund 700 KB und ein fremdes Paket.
 - Schrift Inter und Körper-Pfade (siehe `LIZENZEN.md`), beide liegen fest im Repo. Kein Paket nötig, um die App zu starten.
+- Spracherkennung: npm `onnxruntime-web` 1.31.1 (Microsoft, MIT), fest im Repo unter `hoeren/`. Das Modell kommt einmal von Hugging Face, auf eine feste Fassung mit Prüfsummen festgelegt.
+- Nur zum Messen, nicht im Repo: Python `onnxruntime` und `sherpa-onnx`, Testaufnahmen aus FLEURS (Google, CC BY 4.0).
 - Nur zum Testen: Playwright (war schon da, nicht im Repo).

@@ -15,7 +15,7 @@ import { vorlageFuer, tagesTyp } from './vorlage.js';
 import { istLernen, laenge } from './lernen.js';
 import { brett } from './verteilen.js';
 import { neueId, klemme } from './hilfe.js';
-import { ablaufAm, mitSchritten, schritteFuer, legeVorabend, direktDavor, mitWeg, belegt } from './ablaeufe.js';
+import { ablaufAm, mitSchritten, schritteFuer, weicheAus, legeVorabend, direktDavor, mitWeg, belegt } from './ablaeufe.js';
 
 const RE = {
   gym: /\b(?:gym|fitness\w*|krafttraining|kraftraum)\b|^laufen: /i, lernen: /^(?:lern|hausaufgabe)/i, schule: /\b(?:schule|unterricht)\b/i, schulweg: /schulweg|hinweg|heimweg|weg zur schule|busfahrt/i,
@@ -286,7 +286,7 @@ function rechne(t, w, befehle, hinweis) {
 
   // Abläufe: was vor und nach einem Spiel, Training oder Termin dazugehört. Steht fest, der Rest ordnet sich darum.
   if (E.ablaeufe?.some(belegt)) {
-    const S = schritteFuer(alsListe(L), E.ablaeufe, befehle).heute, ohne = befehle.filter(b => b.art === 'weg').map(b => b.name.toLowerCase());
+    const S = weicheAus(schritteFuer(alsListe(L), E.ablaeufe, befehle).heute, L.filter(fest), L.find(x => RE.auf.test(x.titel))?.e ?? 360, befehle), ohne = befehle.filter(b => b.art === 'weg').map(b => b.name.toLowerCase());
     const morgen = plusTage(t, 1), vor = schritteFuer(alsListe(eintraegeAm(morgen, { ...w, einstellungen: { ...E, ablaeufe: [] } })), E.ablaeufe, w.tage.find(d => d.id === morgen)?.befehle ?? []).vorabend.filter(x => !ohne.includes(x.titel.toLowerCase()));
     for (const x of [...S, ...legeVorabend(vor, [...alsListe(L.filter(y => fest(y) || y.genau || RE.abend.test(y.titel) || RE.essen.test(y.titel))), ...S])]) if (t !== w.heute || x.e > w.jetzt) L.push({ titel: x.titel, a: x.a, e: x.e, ab: x.ab, ...(x.von && { von: x.von }), alt: null, frisch: true, festZeit: true });
   }
