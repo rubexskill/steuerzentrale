@@ -257,6 +257,9 @@ button.titel,.kopfzeile a,.kopfzeile>button{position:relative}
 
 /* ── Gym ────────────────────────────────────────────── */
 #gym{gap:.5625rem}
+.gymheute{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:0;flex:none;min-height:2rem;padding:.25rem .625rem;border-radius:.75rem;background:rgba(10,132,255,.16);color:var(--text);text-align:left;font-size:var(--t13)}.gymheute .eine{min-width:0}.gymheute b{font-weight:700}
+.gymheute small{flex:none;font-size:var(--t12);color:#8EC5FF;font-variant-numeric:tabular-nums}.gymheute small.voll{color:var(--orange)}
+.gymziel{font-size:var(--t12);color:var(--grau2);flex:none;margin-top:-.1875rem}.gymziel b{color:var(--text);font-weight:600}
 .gyminnen{display:flex;gap:.75rem;flex:1;min-height:0;align-items:flex-start}
 .koerper{flex:none;width:5.875rem;height:11.125rem;display:block}
 .koerper svg{width:100%;height:100%;overflow:visible}
@@ -574,6 +577,13 @@ textarea.eingabe[aria-label=Lernplan]{min-height:200px;flex:none}
   #schritt .unter{margin-top:.25rem}.figur svg,.figur img{max-height:10rem}
 }
 
+/* Quer ist die Gym-Kachel niedrig: Mit Training und Ziel darüber bleiben von den Werten Name und Zahl, der Rest steht im Fenster */
+@media (min-width:1000px) and (orientation:landscape){
+  #gym:has(.gymheute){gap:.375rem}
+  #gym:has(.gymheute) .gyminnen{align-items:stretch;min-height:0}#gym:has(.gymheute) .koerper{height:auto;width:4rem;min-height:0}#gym:has(.gymheute) .koerper svg{position:absolute;inset:0}#gym:has(.gymheute) .koerper{position:relative}
+  #gym:has(.gymheute) .werte{gap:.3125rem;grid-template-rows:1fr 1fr}#gym:has(.gymheute) .wert{height:auto;min-height:0;padding:.1875rem .5rem;justify-content:center}#gym:has(.gymheute) .wert .wz{font-size:1.1875rem;line-height:1.15}
+  #gym:has(.gymheute) :is(.wu,.balken,.fehlt){display:none}
+}
 /* iPad mini und 11 Zoll: mit Home-Balken wird es unten knapp, also Zeilen enger */
 @media (min-width:1000px) and (orientation:landscape) and (max-height:859.9px){
   .ueber .wink{font-size:var(--t11)}

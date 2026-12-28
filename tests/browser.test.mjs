@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium, server, seite, FalschesGitHub, falschesWetter } from './hilfen.mjs';
-import { daten, notizen, COMMITS, ZEIT, HEUTE, MORGEN, stress } from './platzhalter.mjs';
+import { daten, notizen, COMMITS, ZEIT, HEUTE, MORGEN, stress, gymplan, gymstand, gymziele } from './platzhalter.mjs';
 
 const s = await server(), b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader'] });
 const wetter = falschesWetter({ tag: HEUTE, temp: 3, gefuehlt: 0, regenAb: 16 });
@@ -1769,6 +1769,91 @@ test('Sprach-Planer: Hausaufgaben und Ideen landen weiter an ihrem Platz', async
   const p = await oeffne({ touch: true, daten: FREI(), vorher: hoert });
   await sprich(p, 'Lampe mit Sensor bauen'); assert.equal(await p.locator('.schleier').count(), 0); assert.equal((await datei(p, 'inbox')).eintraege.at(-1).art, 'idee');
   await sprich(p, 'Mathe Seite 84 Nummer 3 bis Montag'); assert.match(await p.locator('.blatt h2').innerText(), /Hausaufgabe/i);
+  return p;
+});
+
+// ── Inbox räumt sich auf ─────────────────────────────────
+const AUFGERAEUMT = () => { const d = FREI(), auf = `${HEUTE}T01:40:00.000Z`, alt = '2027-03-09T08:00:00.000Z', f = { geaendert: auf, erstellt: alt };
+  d.inbox = { eintraege: [
+    { id: 'i1', text: 'Heft kaufen', art: 'todo', status: 'einsortiert', aufgeraeumt: auf, ziel: 'todo', ergebnis: 'To-dos, irgendwann', schritte: [{ datei: 'todos', liste: 'todos', id: 'tneu' }], ...f },
+    { id: 'i2', text: 'Lampe mit Sensor', art: 'idee', status: 'einsortiert', aufgeraeumt: auf, ziel: 'idee', ergebnis: 'Ideenliste', schritte: [{ zeile: '- Lampe mit Sensor', pfad: 'projekte/ideen.md' }], ...f },
+    { id: 'i3', text: 'Das mit dem Ding', art: 'idee', status: 'neu', frage: 'Welches Projekt meinst du?', vorschlaege: ['Projekt Eins', 'Projekt Zwei'], ...f },
+    { id: 'i4', text: 'Ganz neuer Eintrag', art: 'idee', status: 'neu', erstellt: `${HEUTE}T10:00:00.000Z`, geaendert: `${HEUTE}T10:00:00.000Z` } ] };
+  d.todos = { todos: [{ id: 'tneu', titel: 'Heft kaufen', wann: 'irgendwann', erledigt: null, geaendert: auf }] }; return d; };
+test('Inbox aufgeräumt: Satz auf der Kachel, jeder Schritt lässt sich zurücknehmen', async () => {
+  const p = await oeffne({ touch: true, daten: AUFGERAEUMT() });
+  assert.match(await p.locator('#inbox').innerText(), /Aufgeräumt\s*1 Idee einsortiert, 1 To-do verschoben/);
+  await p.locator('#inbox .aufgeraeumt').tap(); await p.clock.runFor(600); await steht(p);
+  assert.match(await p.locator('.blatt').innerText(), /Claude fragt nach[\s\S]*Heft kaufen/);
+  await p.locator('.gzl', { hasText: 'Heft kaufen' }).locator('.zurueckknopf').tap(); await p.clock.runFor(500);
+  assert.equal((await datei(p, 'todos')).todos.length, 0, 'To-do ist wieder weg');
+  let e = (await datei(p, 'inbox')).eintraege.find(x => x.id === 'i1'); assert.deepEqual([e.status, e.bleibt, e.schritte], ['neu', true, undefined]);
+  await p.locator('.gzl', { hasText: 'Lampe mit Sensor' }).locator('.zurueckknopf').tap(); await p.clock.runFor(500);
+  e = (await datei(p, 'inbox')).eintraege.find(x => x.id === 'i2'); assert.equal(e.zurueck[0].zeile, '- Lampe mit Sensor', 'Der Helfer nimmt die Zeile beim nächsten Lauf heraus');
+  return p;
+});
+test('Inbox fragt nach: Antwort antippen, nicht bis nachts warten', async () => {
+  const p = await oeffne({ touch: true, daten: AUFGERAEUMT() });
+  assert.match(await p.locator('#inbox .neuzahl').innerText(), /1 Frage/);
+  await p.locator('#inbox .neuzahl').tap(); await p.clock.runFor(600); await steht(p);
+  await p.locator('.antworten button', { hasText: 'Projekt Zwei' }).tap(); await p.clock.runFor(400);
+  assert.equal((await datei(p, 'inbox')).eintraege.find(x => x.id === 'i3').antwort, 'Projekt Zwei');
+  await p.locator('[data-akt=inboxEilig]').tap(); await p.clock.runFor(400);
+  assert.ok((await datei(p, 'inbox')).eintraege.find(x => x.id === 'i4').eilig);
+  return p;
+});
+test('Inbox aufgeräumt: Der Abgleich meldet es einmal', async () => {
+  const g = new FalschesGitHub(notizen()), d = AUFGERAEUMT(), da = d.inbox; d.inbox = { eintraege: [] }; g.dateien['dashboard-daten/inbox.json'] = JSON.stringify(da);
+  const p = await oeffne({ touch: true, daten: d, github: g, token: 'github_pat_test' }); await ruhe(p);
+  assert.match(await p.locator('#meldung').innerText(), /Inbox aufgeräumt: 1 Idee einsortiert, 1 To-do verschoben/);
+  return p;
+});
+
+// ── Training aus der Gym-App ─────────────────────────────
+const mitGym = (o = {}, plan = {}) => new FalschesGitHub({ ...notizen(), 'gym-daten/plan.json': JSON.stringify(gymplan(plan)), 'gym-daten/stand.json': JSON.stringify(gymstand(o)), 'gym-daten/ziele.json': JSON.stringify(gymziele()) });
+const gymJson = g => JSON.parse(g.dateien['gym-daten/plan.json']);
+test('Gym-App: Training steht mit Uhrzeit auf der Kachel und im Tagesplan', async () => {
+  const g = mitGym(), p = await oeffne({ touch: true, daten: FREI(), github: g, token: 'github_pat_test' }); await ruhe(p);
+  const k = await p.locator('#gym').innerText(); assert.match(k, /3 Wo\. in Folge/); assert.match(k, /Ziel: Sprungkraft 41 → 50 cm/);
+  const [, wann, name, von, bis] = /(Heute|Morgen|Fr|Sa|So|Mo): (\S+)\s+(\d+:\d\d)–(\d+:\d\d)/.exec(k) ?? []; assert.ok(name, k);
+  const text = await p.locator('#plan').innerText(); assert.match(text, /Gym: (Push|Beine|Pull)|Laufen: Dauerlauf/, wann + von + bis);
+  assert.equal(g.schreiben.filter(([d]) => d.startsWith('gym-daten')).length, 0, 'ohne Grund wird nichts geschrieben');
+  await p.locator('#gym .titel').tap(); await p.clock.runFor(600); await steht(p);
+  assert.match(await p.locator('.blatt').innerText(), /Gym-App öffnen[\s\S]*Training[\s\S]*Ziele[\s\S]*Prioritäten[\s\S]*Fortschritt/);
+  assert.equal(await p.locator('.blatt a.knopf').getAttribute('href'), '../gym/?von=dashboard#heute');
+  return p;
+});
+test('Gym-App: „Morgen nicht ins Gym“ gilt dort auch, zurücknehmen ebenso', async () => {
+  const g = mitGym({}, { tage: [{ id: MORGEN, einheit: 'push', geaendert: '2027-03-09T08:00:00Z' }] }), p = await oeffne({ touch: true, daten: FREI(), vorher: hoert, github: g, token: 'github_pat_test' }); await ruhe(p);
+  assert.ok(await p.locator('#plan .pspur').nth(1).getByText(/Gym: Push/).count());
+  await sprich(p, 'Morgen gehe ich nicht ins Gym'); await p.locator('[data-ja]').tap(); await p.clock.runFor(600);
+  assert.equal(await p.locator('#plan .pspur').nth(1).getByText(/Gym: Push/).count(), 0, 'im Tagesplan sofort weg');
+  await ruhe(p, 3000);
+  let t = gymJson(g).tage.find(x => x.id === MORGEN); assert.deepEqual([t.einheit, t.von], ['frei', 'dashboard']); assert.equal(gymJson(g).einheiten.length, 4);
+  await steht(p); await p.locator('#plan [data-akt=planAendern]').first().tap(); await p.clock.runFor(400); await steht(p);
+  await p.locator('[data-normal]').first().tap(); await p.clock.runFor(400); await ruhe(p, 3000);
+  t = gymJson(g).tage.find(x => x.id === MORGEN); assert.notEqual(t?.einheit, 'frei', 'wieder zurückgenommen');
+  return p;
+});
+test('Gym-App: „frei“ dort nimmt das Training hier aus dem Plan', async () => {
+  const g = mitGym({}, { tage: [{ id: MORGEN, einheit: 'push', geaendert: '2027-03-09T08:00:00Z' }] }), p = await oeffne({ touch: true, daten: FREI(), github: g, token: 'github_pat_test' }); await ruhe(p);
+  assert.ok(await p.locator('#plan .pspur').nth(1).getByText(/Gym: Push/).count());
+  g.dateien['gym-daten/plan.json'] = JSON.stringify(gymplan({ tage: [{ id: MORGEN, einheit: 'frei', geaendert: `${HEUTE}T10:00:00Z` }] }));
+  await p.clock.fastForward(5 * 60e3 + 1000); await ruhe(p);
+  assert.equal(await p.locator('#plan .pspur').nth(1).getByText(/Gym: Push/).count(), 0);
+  return p;
+});
+test('Gym-App: ohne Plan bleibt alles wie vorher, ohne Fehler', async () => {
+  const p = await oeffne({ touch: true, github: new FalschesGitHub(notizen()), token: 'github_pat_test' }); await ruhe(p);
+  assert.equal(await p.locator('#gym .gymheute').count(), 0); assert.doesNotMatch(await p.locator('#app').innerText(), /Fehler/);
+  return p;
+});
+test('Weg zum Gym lässt sich einstellen', async () => {
+  const p = await oeffne({ touch: true, daten: FREI() });
+  await p.locator('[data-akt=einstellungen]').first().tap(); await p.clock.runFor(600); await steht(p);
+  await p.locator('[data-gymweg]').scrollIntoViewIfNeeded(); await p.locator('[data-gymweg]').tap(); await p.clock.runFor(600); await steht(p);
+  await p.locator('[name=weg]').fill('25'); await p.locator('.blatt [data-fertig]').last().tap(); await p.clock.runFor(600);
+  assert.equal((await datei(p, 'einstellungen')).gym.weg, 25);
   return p;
 });
 

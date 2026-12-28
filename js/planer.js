@@ -17,7 +17,7 @@ import { brett } from './verteilen.js';
 import { neueId, klemme } from './hilfe.js';
 
 const RE = {
-  gym: /\b(?:gym|fitness\w*|krafttraining|kraftraum)\b/i, lernen: /^(?:lern|hausaufgabe)/i, schule: /\b(?:schule|unterricht)\b/i, schulweg: /schulweg|hinweg|heimweg|weg zur schule|busfahrt/i,
+  gym: /\b(?:gym|fitness\w*|krafttraining|kraftraum)\b|^laufen: /i, lernen: /^(?:lern|hausaufgabe)/i, schule: /\b(?:schule|unterricht)\b/i, schulweg: /schulweg|hinweg|heimweg|weg zur schule|busfahrt/i,
   sport: /hockey|training|spiel(?!en)|turnier|match|wettkampf/i, auf: /aufstehen|aufwachen/i, abend: /abendroutine|bettfertig|schlaf|zähne|ins bett/i, schlafen: /^(?:schlafen|schlaf|ins bett|bett)\b/i,
   frueh: /frühstück|morgenroutine|duschen|fertig ?machen|anziehen/i, mittag: /mittagessen|^mittag/i, essen: /abendessen|abendbrot/i,
   frei: /\bfrei|film|lesen|chill|zock|serie|entspann|handy|youtube|pause|spielen|musik/i, fest: /arzt|termin|klausur|nachhilfe|probe\b|kirche/i,

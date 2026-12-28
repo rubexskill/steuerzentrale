@@ -2,7 +2,7 @@
 
 Zum Weitermachen reicht: „mach weiter“. Dann `GESCHMACK.md` und diese Datei lesen.
 
-**App:** https://rubexskill.github.io/steuerzentrale/ (Version 14, GitHub Pages ist an)
+**App:** https://rubexskill.github.io/steuerzentrale/ (Version 15, GitHub Pages ist an)
 
 ## App einrichten (einmalig, ca. 5 Minuten)
 
@@ -196,6 +196,12 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
   - Einstellungen → „Beispiel- und Testdaten löschen“: zeigt vorher, was wegkommt. Einzelnes lässt sich abwählen.
   - Gelöschtes wird mit Zeitstempel gemerkt (`geloescht` in der jeweiligen Datei, 180 Tage). Kein Gerät holt es zurück.
 
+## Version 15 (`auftraege/feedback-v13.md`)
+- **Inbox räumt sich auf:** Der geplante Auftrag „Dashboard-Helfer“ sortiert nachts ein. Die App zeigt „Aufgeräumt …“, jeder Schritt lässt sich zurücknehmen, Unklares fragt sie nach.
+- **Große Listen:** eigenes Fenster (`art: 'gross'`), zwei Höhen, ohne Tastatur.
+- **Gym aus der Gym-App:** `js/gymdaten.js` liest `gym-daten/plan.json`, `stand.json`, `ziele.json` (nur offene Dateien, kein Passwort nötig). `js/gymplan.js` rechnet die Tage wie die Gym-App (`gym/js/planer.js`; ändert sich die Rechnung dort, hier mitziehen) und sucht eine Uhrzeit: nichts überlappt, Weg hin und zurück, Abstand zum Essen, nicht kurz vor dem Schlafen. „Nicht ins Gym“ schreibt nur diesen einen Tag in `gym-daten/plan.json`.
+- **Hockey ab 5.1.** steht in den privaten Daten, nicht hier.
+
 ## Politur (Version 14)
 
 | Vorher | Nachher |
@@ -215,7 +221,14 @@ Beim Start einer Sitzung neben dem Projekt immer auch **zentrale** auswählen. S
 **Nicht prüfbar von hier:** ein echtes iPhone. Dass iOS die App wirklich wachsen lässt, ist nach Messungen anderer mit demselben Fehler gebaut, nicht selbst auf dem Gerät gemessen.
 
 ## Als Erstes testen (auf dem echten iPad und iPhone)
-App einmal ganz schließen und neu öffnen. Unten muss „Version 14“ stehen.
+App einmal ganz schließen und neu öffnen. Unten muss „Version 15“ stehen.
+
+**Neu in Version 15**
+1. **Alle ansehen:** in der Inbox „Alle … ansehen“ tippen. Kommt ein großes Fenster ohne Tastatur? Am Griff nach unten ziehen (halb), wieder hoch (groß), ganz nach unten (zu). Genauso bei To-dos, Projekten und Schule.
+2. **Gym-Kachel:** Rechts oben steht „Plan fehlt“, bis in der Gym-App ein eigener Plan liegt. Danach zeigt sie das nächste Training mit Uhrzeit. Tippen öffnet die Gym-App. Bleibt sie im Vollbild? Wenn oben eine Safari-Leiste kommt: App vom Home-Bildschirm löschen und neu hinzufügen (vorher muss unten „Abgeglichen“ stehen, den Schlüssel brauchst du danach neu).
+3. **Mikro:** „Heute nicht ins Gym“ sagen, übernehmen, abgleichen. Steht der Tag in der Gym-App auf frei?
+4. **Einstellungen → Weg zum Gym:** Minuten eintragen. 15 ist nur geschätzt.
+5. **Inbox aufräumen:** läuft erst, wenn der Auftrag „Dashboard-Helfer“ eingerichtet ist (Anleitung: `auftraege/dashboard-helfer/PROMPT.md` in der Zentrale).
 
 **Neu in Version 14**
 1. **iPhone:** App ganz schließen, hochkant neu öffnen. Sitzt die Leiste nach etwa einer Sekunde ganz unten, ohne Streifen? Wenn nicht: Einstellungen ganz unten, die Zeile mit „Bildschirm … Fenster …“ abfotografieren.

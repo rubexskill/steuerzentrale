@@ -24,6 +24,7 @@ import * as projekte from './kacheln/projekte.js';
 import * as schule from './kacheln/schule.js';
 import * as gym from './kacheln/gym.js';
 import * as gewohnheiten from './kacheln/gewohnheiten.js';
+import { beiGym } from './gymdaten.js';
 import * as inbox from './kacheln/inbox.js';
 import * as zentrale from './kacheln/zentrale.js';
 import * as wetter from './kacheln/wetter.js';
@@ -52,6 +53,7 @@ beiAenderung(datei => {
 });
 
 beiGesundheit(() => zeichne('gym'));
+beiGym(alle);
 
 // Uhr: jede halbe Minute alles Zeitabhängige auffrischen (zeichnet nur, was sich geändert hat)
 let heute = tag();

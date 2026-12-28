@@ -16,11 +16,14 @@ const ordentlich = l => l.map(b => ({ titel: String(b.titel ?? ''), a: inMinuten
  * Feste Zeiten für einen Tag: [{ titel, a, e }]. Ohne eigene Wochenend-Vorlage gilt am Wochenende die für Ferien.
  * `tage` = Liste aus plan.json: Steht dort für den Tag eine eigene Fassung (per Sprache geändert), gilt die. `typ` erzwingt eine Vorlage.
  */
+let training = (t, basis) => basis;
+/** f(tag, feste Zeiten, eigen) setzt das Training aus der Gym-App ein, siehe gymdaten.js. Ohne bleibt die Vorlage, wie sie ist. */
+export const setzeTraining = f => { training = f; };
 export function vorlageFuer(t, { ferien, vorlagen } = {}, tage = [], typ = '') {
   const eigen = tage.find(x => x.id === t && Array.isArray(x.vorlage));
-  if (eigen) return ordentlich(eigen.vorlage.filter(b => b && typeof b === 'object'));
+  if (eigen) return training(t, ordentlich(eigen.vorlage.filter(b => b && typeof b === 'object')), eigen);
   const id = typ || tagesTyp(t, ferien).id;
   const v = vorlagen?.[id] ?? (id === 'wochenende' ? vorlagen?.ferien : null), wochentag = TAGE[datumVon(t).getDay()];
-  return ordentlich((Array.isArray(v?.bloecke) ? v.bloecke : [])
-    .filter(b => b && typeof b === 'object' && (!Array.isArray(b.tage) || !b.tage.length || b.tage.includes(wochentag))));
+  return training(t, ordentlich((Array.isArray(v?.bloecke) ? v.bloecke : [])
+    .filter(b => b && typeof b === 'object' && (!Array.isArray(b.tage) || !b.tage.length || b.tage.includes(wochentag)))));
 }

@@ -40,7 +40,7 @@ export function zeichne() {
   const l = neueste(), fragen = l.filter(istFrage).length, frisch = ungesehen();
   zeige($('#inbox'), html`<div class="kopfzeile"><button class="titel gross" data-akt="inboxListe">Ideen-Inbox</button>${l.length ? html`<button class="neuzahl gross ${fragen ? 'frage' : ''}" data-akt="inboxListe">${fragen ? `${fragen} Frage${fragen > 1 ? 'n' : ''}` : `${l.length} neu`}</button>` : ''}</div>
     <button class="sprich" data-sprich aria-label="Gedanken reinsprechen"><span>${ICON.mikro}</span><span>${kannSprache() ? 'Halten & reinsprechen' : 'Antippen & diktieren'}<small>Plan ändern, Idee, To-do, Termin</small></span></button>
-    ${frisch ? html`<button class="aufgeraeumt" data-akt="inboxListe"><b>Aufgeräumt</b><span class="eine">${satz(frisch.eintraege)}</span></button>` : ''}
+    ${frisch ? html`<button class="aufgeraeumt" data-akt="inboxListe"><b>Aufgeräumt</b><span>${satz(frisch.eintraege)}</span></button>` : ''}
     ${l.length ? html`<div class="liste" data-passend>${l.slice(0, 40).map(e => html`<div class="eintrag" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<span class="eine" data-akt="inboxListe">${e.text}</span></div>`)}${l.length > 8 ? html`<button class="alle" data-akt="inboxListe">Alle ${l.length} ansehen</button>` : ''}</div>` : html`<p class="leer"><b>Kopf frei</b>Was dir einfällt, sprichst du hier rein.</p>`}`);
   alle?.liste();
 }

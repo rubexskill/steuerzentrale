@@ -54,3 +54,16 @@ export const stress = () => { const v = daten(), L = ['Kurz', 'Eine mittellange 
     ...Array.from({ length: 12 }, (_, i) => bl(MORGEN, `${String(8 + i).padStart(2, 0)}:00`, `${String(8 + i).padStart(2, 0)}:${i % 2 ? 15 : 45}`, L[i % 4])), ...v.plan.bloecke.filter(x => x.klausur && x.datum !== MORGEN)];
   v.status.titel = 'Ein Projekt mit sehr langem Namen'; v.einstellungen.vorlagen.schultag.bloecke.push({ start: '22:00', ende: '22:30', titel: 'Beispiel Abendroutine mit Aufräumen' });
   return v; };
+
+/** Erfundener Plan aus der Gym-App (zentrale/gym-daten/) */
+export const gymplan = (extra = {}) => {
+  const x = (uebung, saetze, wdh, pause) => ({ id: uebung, uebung, saetze, wdh, pause });
+  return { beispiel: false, einheiten: [
+    { id: 'push', name: 'Push', uebungen: [x('bankdruecken', 3, [6, 8], 150), x('schulterdruecken', 3, [8, 10], 120), x('seitheben', 3, [12, 15], 60)] },
+    { id: 'beine', name: 'Beine', uebungen: [x('box_jumps', 4, [4, 5], 120), x('kniebeugen', 3, [6, 8], 180), x('rum_kreuzheben', 3, [8, 10], 120)] },
+    { id: 'pull', name: 'Pull', uebungen: [x('klimmzuege', 3, [5, 8], 150), x('rudern', 3, [8, 10], 120)] },
+    { id: 'dauerlauf', name: 'Dauerlauf', uebungen: [x('laufen', 1, [1500, 2400], 0)] },
+  ], tage: [], spiele: [], entlastungen: [], regeln: { proWoche: 3 }, ...extra };
+};
+export const gymstand = (extra = {}) => ({ wochenInFolge: 3, einheitenDieseWoche: 1, letzteEinheiten: [], uebungen: [{ uebung: 'Bankdrücken', trendProzent: 4.2 }, { uebung: 'Kniebeugen', trendProzent: -1 }], ...extra });
+export const gymziele = () => ({ prioritaeten: [{ id: 'a', name: 'Beispielziel A' }, { id: 'b', name: 'Sprungkraft' }], ziele: [{ id: 'z', titel: 'Sprungkraft', start: 41, ziel: 50, einheit: 'cm', bis: '2027-05-31' }] });

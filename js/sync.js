@@ -4,6 +4,7 @@ import { mische, gleich } from './mischen.js';
 import { frage, inBase64, schluessel, zentrale, zweig } from './github.js';
 import { tresor, verschluessle, entschluessle, istHuelle } from './tresor.js';
 import { uebernimmGesundheit } from './gesundheit.js';
+import { gleicheGym } from './gymdaten.js';
 
 const ORDNER = 'dashboard-daten';
 /** art: 'aus' | 'laeuft' | 'gut' | 'fehler' | 'offline' */
@@ -99,6 +100,7 @@ export function gleicheAlles() {
       }
       try { await uebernimmGesundheit(da.gesundheit, () => lies('gesundheit', da.gesundheit)); }
       catch (e) { if (e instanceof TypeError || e.status === 401) throw e; fehler.push(e); }
+      try { await gleicheGym(); } catch (e) { if (e instanceof TypeError || e.status === 401) throw e; fehler.push(e); }
       if (fehler.length) melde('fehler', fehlerText(fehler[0])); else melde('gut');
     } catch (e) { melde(e instanceof TypeError ? 'offline' : 'fehler', fehlerText(e)); }
   })().finally(() => {

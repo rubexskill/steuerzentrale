@@ -1,5 +1,5 @@
 // Einstellungen: Zugangsschlüssel, Name, Version – und der Statuspunkt ganz unten
-import { html, zeige, $, ICON, PFEIL } from './hilfe.js';
+import { html, zeige, $, ICON, PFEIL, zahl } from './hilfe.js';
 import { hole, setze, geraet } from './speicher.js';
 import { schluessel, zentrale } from './github.js';
 import { zustand, beiZustand, gleicheAlles, pruefeSchluessel, fehlerText } from './sync.js';
@@ -7,7 +7,8 @@ import { wannWar, uhr, alsZeit, kurzZeit, dauerText } from './zeit.js';
 import { lernzeiten } from './verteilen.js';
 import { lernzeitenForm } from './pool.js';
 import { aktionen } from './akt.js';
-import { blatt, meldung } from './blatt.js';
+import { blatt, meldung, formular } from './blatt.js';
+import { wegZumGym } from './gymdaten.js';
 import { beispiele, loesche } from './eintraege.js';
 import { VERSION } from './version.js';
 import { masseText } from './hoehe.js';
@@ -55,6 +56,7 @@ aktionen.einstellungen = () => {
         ${da ? gesundheitZeile() : ''}
         <h3>Name</h3><form class="anlegen" data-name><input class="eingabe" name="name" value="${hole('einstellungen').profil.name || 'Ruben'}" autocomplete="off" aria-label="Name"></form>
         <h3>Lernen</h3><div class="gruppe"><button class="gzl" data-lernzeiten><span class="links">Lernzeiten<small>${kurzZeit(alsZeit(L.von))}–${kurzZeit(alsZeit(L.bis))} · Ferien ${dauerText(L.maxFerien)}, Schultag ${dauerText(L.maxSchule)} am Tag</small></span>${PFEIL}</button></div>
+        <h3>Training</h3><div class="gruppe"><button class="gzl" data-gymweg><span class="links">Weg zum Gym<small>${wegZumGym()} Min je Richtung${hole('einstellungen').gym?.weg == null ? ', geschätzt' : ''}</small></span>${PFEIL}</button></div>
         <h3>Tagesplan</h3><div class="gruppe"><label class="gzl"><span class="links">Freizeit anzeigen<small>Leere Zeit im Plan wird grün</small></span><input class="schalter" type="checkbox" role="switch" name="freizeit" ${hole('einstellungen').anzeige?.freizeit === false ? '' : 'checked'}></label></div>
         <h3>Daten</h3><div class="gruppe"><button class="gzl" data-beispiele><span class="links" style="color:#FF6961">Beispiel- und Testdaten löschen</span></button></div>
         <p class="hinweis" style="text-align:center">Steuerzentrale · Version ${VERSION}<br><small>${masseText()}</small></p>`;
@@ -64,6 +66,7 @@ aktionen.einstellungen = () => {
   b.el.addEventListener('click', e => {
     if (e.target.closest('[data-jetzt]')) { gleicheAlles(); zentraleKachel.lade(); }
     if (e.target.closest('[data-lernzeiten]')) lernzeitenForm();
+    if (e.target.closest('[data-gymweg]')) gymWegForm();
     if (e.target.closest('[data-beispiele]')) frageBeispiele();
     if (e.target.closest('[data-raus]')) {
       geraet.setze('token', null);
@@ -98,6 +101,14 @@ aktionen.einstellungen = () => {
     knopf.disabled = false;
   });
 };
+
+function gymWegForm() {
+  formular({
+    titel: 'Weg zum Gym', oben: html`<p class="hinweis">Der Tagesplan hält diese Zeit vor und nach dem Training frei.</p>`,
+    felder: [[{ name: 'weg', text: 'Minuten je Richtung', zahl: true, platz: '15' }]], werte: { weg: hole('einstellungen').gym?.weg ?? '' },
+    speichern(w) { const n = zahl(w.weg); if (n == null || n < 0 || n > 120) return 'Minuten von 0 bis 120.'; setze('einstellungen', 'gym', { ...hole('einstellungen').gym, weg: Math.round(n) }); },
+  });
+}
 
 /** Sicherheitsfrage: zeigt genau, was wegkommt. Einzelnes lässt sich abwählen. */
 function frageBeispiele() {
