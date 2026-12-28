@@ -111,7 +111,15 @@ oeffner.inbox = d => eingabe('', d.text);
 let alle = null, mehrAlt = false;
 const reihe = e => html`<div class="gzl" ${zeile('inbox', e.id)}>${etikettKnopf(e)}<button class="links text" data-akt="inboxEintrag" data-id="${e.id}">${e.text}${e.bleibt ? html`<small>bleibt hier</small>` : ''}</button><small>${wannWar(e.erstellt)}</small></div>`;
 const frageReihe = e => html`<div class="gzl frage" ${zeile('inbox', e.id)}><div class="links text">${e.text}<b>${e.frage}</b><div class="antworten">${(e.vorschlaege ?? []).slice(0, 4).map(v => html`<button data-akt="inboxAntwort" data-id="${e.id}" data-antwort="${v}">${v}</button>`)}<button data-akt="inboxAntwort" data-id="${e.id}">${e.vorschlaege?.length ? 'Anders …' : 'Antworten'}</button></div></div></div>`;
-const fertigReihe = e => html`<div class="gzl" ${zeile('inbox', e.id)}><button class="links text" data-akt="inboxSchritt" data-id="${e.id}">${e.text}<small class="wohin">${e.ergebnis || 'einsortiert'}</small></button><button class="zurueckknopf" data-akt="inboxZurueck" data-id="${e.id}" aria-label="Rückgängig: ${e.text}">${ICON.zurueck}</button></div>`;
+const WOHIN = { ...ETIKETTEN, doppelt: 'DOPPELT', archiv: 'ARCHIV' };
+/** Wo ein Eintrag gelandet ist, im selben leuchtenden Stil wie die Etiketten: „To-dos · Irgendwann“ → [TO-DO] Irgendwann */
+export function gelandet(e) {
+  const art = WOHIN[e.ziel] ? e.ziel : ETIKETTEN[e.art] ? e.art : 'idee', text = String(e.ergebnis ?? '').trim();
+  const rest = text.replace(/^(?:to-?dos?|termine?|kalender|ideen?(?:liste)?|hausaufgaben?|lernplan|doppelt|archiv)(?:\s*[·,:–]\s*|$)/i, '');
+  return { art, name: WOHIN[art], rest: rest ? rest[0].toUpperCase() + rest.slice(1) : '' };
+}
+const marke = (e, leer) => { const g = gelandet(e); return html`<small class="wohin"><span class="etikett e-${g.art}">${g.name}</span>${g.rest || leer}</small>`; };
+const fertigReihe = e => html`<div class="gzl" ${zeile('inbox', e.id)}><button class="links text" data-akt="inboxSchritt" data-id="${e.id}">${e.text}${marke(e, 'einsortiert')}</button><button class="zurueckknopf" data-akt="inboxZurueck" data-id="${e.id}" aria-label="Rückgängig: ${e.text}">${ICON.zurueck}</button></div>`;
 /** Wann räumt der Helfer auf? Nachts, oder zur nächsten vollen Stunde, wenn Ruben nicht warten will. */
 const wannDran = l => `wird ${l.some(e => e.eilig || e.antwort) ? helferBis() : 'heute Nacht'} einsortiert`;
 
@@ -124,7 +132,7 @@ function zeigeAlle() {
     ${dran.length && helferBis() !== 'heute Nacht' && !dran.every(e => e.eilig) ? html`<button class="leise blau" data-akt="inboxEilig">Nicht bis heute Nacht warten</button>` : ''}
     ${!l.length ? html`<p class="hinweis">Nichts offen. Was dir einfällt, räumt Claude nachts von selbst auf.</p>` : ''}
     ${neu.map(d => html`<h3>Aufgeräumt · ${wannWar(d.id)}</h3><div class="gruppe">${d.eintraege.map(fertigReihe)}</div>`)}
-    ${alt.length ? html`<h3>Früher eingeplant</h3><div class="gruppe">${alt.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}><span class="links text">${e.text}<small>${e.ergebnis || 'erledigt'}</small></span></div>`)}</div>` : ''}
+    ${alt.length ? html`<h3>Früher eingeplant</h3><div class="gruppe">${alt.map(e => html`<div class="gzl" ${zeile('inbox', e.id)}><button class="links text" data-akt="inboxSchritt" data-id="${e.id}">${e.text}${marke(e, 'erledigt')}</button></div>`)}</div>` : ''}
     ${!mehrAlt && (D.length > 2 || E.filter(e => !istNeu(e) && !e.aufgeraeumt).length > 5) ? html`<button class="leise" data-akt="inboxMehr">Ältere zeigen</button>` : ''}`);
 }
 aktionen.inboxListe = () => {
@@ -159,7 +167,7 @@ const ART = { todos: 'todo', termine: 'termin', hausaufgaben: 'aufgabe', bloecke
 aktionen.inboxSchritt = el => {
   const e = holeE(el), r = el.getBoundingClientRect();
   if (!e) return;
-  menue(r.left + 16, r.bottom - 6, e.ergebnis || 'einsortiert', [...ziele(e).filter(z => ART[z.liste] in arten).map(z => ({ text: 'Öffnen', tu: () => arten[ART[z.liste]].bearbeite(z.eintrag) })), { text: 'Rückgängig', tu: () => nimmZurueck(e) }]);
+  menue(r.left + 16, r.bottom - 6, e.ergebnis || 'einsortiert', [...ziele(e).filter(z => ART[z.liste] in arten).map(z => ({ text: 'Öffnen', tu: () => arten[ART[z.liste]].bearbeite(z.eintrag) })), e.aufgeraeumt ? { text: 'Rückgängig', tu: () => nimmZurueck(e) } : { text: 'Löschen', rot: true, tu: () => loesche([['inbox', e.id]]) }]);
 };
 
 /** Der letzte Durchgang, solange Ruben ihn auf diesem Gerät noch nicht angesehen hat (höchstens 3 Tage) */

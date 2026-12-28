@@ -28,7 +28,7 @@ export function zeichne() {
   zeige($('#projekte'), html`<div class="kopfzeile"><button class="titel gross" data-akt="projektListe">Projekte</button><button class="neben gross" data-akt="projektListe" style="font-size:var(--t13)">${liste.length ? `${liste.length} aktiv` : ''}</button></div>
     ${liste.length ? html`<div class="liste" data-passend>${liste.map(p => {
       const l = ziel(p), name = html`<span class="eine">${p.name}</span>${l ? PFEIL : ''}`;
-      return html`<div class="projekt" ${zeile('projekt', p.id)}><i style="background:${punkt(p.farbe)}"></i>
+      return html`<div class="projekt" data-sonst="projekt" ${zeile('projekt', p.id)}><i style="background:${punkt(p.farbe)}"></i>
         ${l ? html`<a class="name" href="${l}" target="_blank" rel="noopener">${name}</a>` : html`<button class="name" data-akt="projekt" data-id="${p.id}">${name}</button>`}
         <button class="was eine" data-akt="projekt" data-id="${p.id}">${p.naechster || 'Nächster Schritt fehlt'}</button>
         <span class="wann">${jetzt(p) ? 'jetzt' : wannWar(zuletzt(p))}</span>

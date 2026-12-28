@@ -4,7 +4,7 @@ import { html, roh, zeige, $, $$, klemme, vibriere, schmal } from '../hilfe.js';
 import { hole, speichere, aendere } from '../speicher.js';
 import { tag, plusTage, inMinuten, alsZeit, kurzZeit, jetztMinuten, uhr, istTag, TAGE_LANG, datumVon } from '../zeit.js';
 import { flaeche, blockFarbe, punkt } from '../farben.js';
-import { aktionen, schluckeKlick } from '../akt.js';
+import { aktionen, schluckeKlick, ohneSonst } from '../akt.js';
 import { formular } from '../blatt.js';
 import { arten, loesche, eintragMenue } from '../eintraege.js';
 import { blockWischen, schliesstNur } from '../wischen.js';
@@ -27,7 +27,7 @@ const HALTEN_MS = 480;                  // stillhalten öffnet das Menü
 
 /** Einen Block von Hand verschieben. Lernblöcke merken sich das (`fest`), dann lässt sie das Neuverteilen in Ruhe. */
 const verschiebe = (id, teil) => { const b = hole('plan').bloecke.find(x => x.id === id); return b && aendere('plan', 'bloecke', id, { ...teil, ...(istLernen(b) && { fest: true }) }); };
-const stossKnopf = n => (n ? html`<button class="wink stoss gross" data-akt="lernNeu">${n === 1 ? '1 Lernblock überlappt' : `${n} Lernblöcke überlappen`} · Neu verteilen</button>` : '');
+const stossKnopf = n => (n ? html`<button class="wink stoss gross" data-akt="lernNeu">${n}${html`<span class="weit"> ${n === 1 ? 'Lernblock' : 'Lernblöcke'}</span>`} ${n === 1 ? 'überlappt' : 'überlappen'} · Neu verteilen</button>` : '');
 
 let versatz = 0;        // 0 = Heute + Morgen, 1 = Morgen + Übermorgen (iPhone: nur der erste Tag)
 let gewaehlt = null;    // id des Blocks mit sichtbaren Griffen
@@ -407,7 +407,7 @@ function waehle(id) {
 feld.addEventListener('pointerdown', e => {
   if (!e.isPrimary || e.button || zug || schliesstNur() || e.target.closest('.wischweg')) return;
   const b = e.target.closest('[data-block]'), spur = e.target.closest('.pspur');
-  if (!b && !spur) { if (gewaehlt && !e.target.closest('button')) waehle(null); return; }
+  if (!b && !spur) { if (gewaehlt && !e.target.closest('button')) { waehle(null); ohneSonst(); } return; }
   if (!b) { zug = { art: 'tippen', x: e.clientX, y: e.clientY, spur, pid: e.pointerId, ziel: e.target }; return; }
   const daten = hole('plan').bloecke.find(x => x.id === b.dataset.block);
   if (!daten) return;

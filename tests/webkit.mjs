@@ -54,7 +54,7 @@ export async function webkitSeite({ url, groesse = [1180, 820], zeit, daten, tok
   const umwelt = { ...process.env, DISPLAY: schirm, GDK_BACKEND: 'x11', LIBGL_ALWAYS_SOFTWARE: '1', GTK_A11Y: 'none', NO_AT_BRIDGE: '1' };
   if (!proxy) for (const k of Object.keys(umwelt)) if (/_proxy$/i.test(k)) delete umwelt[k];
   await warte(250);
-  const D = spawn('/usr/bin/WebKitWebDriver', ['--port=' + port], { env: umwelt, stdio: 'ignore' });
+  const D = spawn('/usr/bin/WebKitWebDriver', ['--port=' + port], { env: { ...umwelt, TZ: 'Europe/Berlin' }, stdio: 'ignore' });
   const ruf = async (m, p, k) => {
     const a = await fetch(`http://127.0.0.1:${port}${p}`, { method: m, ...(k && { body: JSON.stringify(k) }), signal: AbortSignal.timeout(90e3) }), d = await a.json();
     if (d.value?.error) throw new Error(`${d.value.error}: ${d.value.message}`);

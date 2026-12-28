@@ -78,6 +78,7 @@ export function alsHtml(md) {
 }
 
 // ── Großes Netz ──────────────────────────────────────────
+aktionen.zentraleAuf = () => $('#zentrale .netz')?.click();
 aktionen.netz = () => {
   if (!netz) return meldung(fehler || 'Das Netz lädt noch …');
   if (offen) return;

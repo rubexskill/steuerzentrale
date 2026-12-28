@@ -1,4 +1,5 @@
 // Tippen und langes Drücken zentral: data-akt="name" → aktionen.name(el, e), data-halten="name" → gehalten.name(el, x, y)
+// data-sonst="name" an Kachel oder Zeile: Dorthin führt jeder Tipp, der sonst ins Leere ginge (Überschrift, Uhrzeit, freie Fläche)
 import { vibriere } from './hilfe.js';
 
 export const aktionen = {};
@@ -7,10 +8,16 @@ export const gehalten = {};
 let sperre = 0; // nach langem Drücken den folgenden Klick schlucken
 export const schluckeKlick = () => { sperre = Date.now() + 700; };
 
+const EIGEN = 'button,a,input,textarea,select,label,[role=button],.pspur,.neuzeile';
+const sonst = z => { if (Date.now() < ruhig) return null; const n = z.closest('[data-sonst]'), eigen = z.closest(EIGEN); return n && !(eigen && n.contains(eigen)) ? n : null; };
+let ruhig = 0;
+/** Dieser Tipp hatte schon einen Zweck (Auswahl aufheben): kein Fenster dazu */
+export const ohneSonst = () => { ruhig = Date.now() + 700; };
+
 document.addEventListener('click', e => {
   if (Date.now() < sperre) { sperre = 0; e.preventDefault(); e.stopPropagation(); return; }
-  const el = e.target.closest('[data-akt]');
-  const f = el && aktionen[el.dataset.akt];
+  const el = e.target.closest('[data-akt]') ?? sonst(e.target);
+  const f = el && aktionen[el.dataset.akt ?? el.dataset.sonst];
   if (f) { if (el.tagName !== 'A') e.preventDefault(); f(el, e); }
 }, true);
 

@@ -28,7 +28,7 @@ export function zeichne() {
     <div class="ueber paar"><span class="eine">Hausaufgaben${G.stoss.length || G.minuten ? '' : ' · antippen = Whiteboard'}</span>${G.minuten ? html`<button class="wink gross" data-akt="lernVerteilen">${dauerText(G.minuten)} verteilen ›</button>` : G.stoss.length ? html`<button class="wink stoss gross" data-akt="lernNeu">${G.stoss.length} überlappt · Neu verteilen</button>` : ''}</div>
     <div class="liste hliste" data-passend style="--n:${H.length}">${H.length ? H.map(h => {
       const w = sichererLink(h.link) || sichererLink(lehrer.whiteboard), auf = html`<span class="eine">${text(h)}</span> ${PFEIL}`;
-      return html`<div class="aufgabe ${h.erledigt ? 'fertig' : ''}" ${zeile('aufgabe', h.id)} ${h.erledigt ? 'data-weg' : ''}>
+      return html`<div class="aufgabe ${h.erledigt ? 'fertig' : ''}" data-sonst="aufgabe" ${zeile('aufgabe', h.id)} ${h.erledigt ? 'data-weg' : ''}>
         <button data-akt="aufgabeFertig" data-id="${h.id}" aria-pressed="${h.erledigt ? 'true' : 'false'}" aria-label="${text(h)} abhaken"><span class="kreis">${ICON.haken}</span></button>
         ${w ? html`<a class="auf" href="${w}" target="_blank" rel="noopener">${auf}</a>` : html`<button class="auf" data-akt="aufgabe" data-id="${h.id}">${auf}</button>`}
         <span class="bis ${h.bis < heute && !h.erledigt ? 'spaet' : ''}">${frist(h.bis, heute)}</span></div>`;

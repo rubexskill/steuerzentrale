@@ -30,7 +30,7 @@ export function zeichne() {
     ${G.length ? '' : html`<button class="leer" data-akt="gewohnheitListe"><b>Noch keine Gewohnheiten</b>Antippen, um die erste anzulegen.</button>`}<div class="liste" data-passend="eng">${G.map(g => {
       const an = g.erledigt?.includes(heute), n = serie(g, heute);
       const unter = an || !g.ziel ? (n ? html`<small class="serie eine">🔥 ${n}<span> ${n === 1 ? 'Tag' : 'Tage'}</span></small>` : html`<small>heute offen</small>`) : html`<small class="eine">${g.ziel} offen</small>`;
-      return html`<div class="gzeile" ${zeile('gewohnheit', g.id)}>
+      return html`<div class="gzeile" data-sonst="gewohnheitAuf" ${zeile('gewohnheit', g.id)}>
         <button class="gkreis" data-akt="gewohnheit" data-id="${g.id}" aria-pressed="${an ? 'true' : 'false'}" aria-label="${g.name}"><span>${ICON.haken}</span></button>
         <span class="gname"><b class="eine">${g.name}</b>${unter}</span>
         ${woche.map(t => html`<i class="gpunkt" style="${g.erledigt?.includes(t) ? `background:${punkt(g.farbe)}` : ''}"></i>`)}</div>`;
@@ -68,6 +68,7 @@ function form(g = {}) {
     loeschen: neu ? null : () => loesche([['gewohnheit', g.id]]),
   });
 }
+aktionen.gewohnheitAuf = el => { const g = hole('gewohnheiten').gewohnheiten.find(g => g.id === el.dataset.id); if (g) form(g); };
 aktionen.gewohnheitListe = () => {
   const b = blatt({
     titel: 'Gewohnheiten', art: 'gross', dateien: ['gewohnheiten'],

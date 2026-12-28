@@ -150,6 +150,34 @@ for (const [name, groesse] of [['iPad quer', QUER], ['iPad hochkant', HOCH], ['i
   assert.deepEqual(fehlt, []); return s;
 });
 
+for (const [name, groesse] of [['iPad quer', QUER], ['iPad hochkant', HOCH], ['iPhone', HANDY]]) test(`Antippen (${name}): Kein Text auf dem Dashboard ist tot, jede Kachel öffnet das Richtige`, async () => {
+  const s = await planSeite(groesse), fehlt = [];
+  assert.deepEqual(await s.js(() => { const w = document.createTreeWalker(document.querySelector('#app'), NodeFilter.SHOW_TEXT), l = []; for (let n; (n = w.nextNode());) { const e = n.parentElement; if (!n.data.trim() || !e.getBoundingClientRect().width || e.closest('button,a,[data-akt],[role=button],input,label,.pspur,.neuzeile,[data-sonst]')) continue; l.push(n.data.trim()); } return l; }), [], 'Texte ohne Wirkung');
+  for (const [sel, titel] of [['#schritt .uhr', /./], ['#termine .titel', /^Kalender$/], ['#plan .titel', /^Kalender$/], ['#projekte .wann', /^Projekt$/], ['#schule .bis', /^Hausaufgabe$/], ['#schule .ueber.k span', /^Schule$/], ['#gewohnheiten .gname b', /^Gewohnheit$/], ['#gewohnheiten .gtage .heute', /^Gewohnheiten$/], ['#wetter .leer', /^Wetter/], ['#gym .wn', /^Gym/], ['#zentrale .titel', /Einstellungen|Zentrale|Ideen-Inbox/]]) {
+    const p = await punktAuf(s, sel, 0); if (!p) { fehlt.push(sel + ' nicht da'); continue; }
+    await s.tippe(...p); await s.ruhe(120); const b = await oben(s); if (!titel.test(b?.titel ?? '')) fehlt.push(`${sel}: ${b?.titel ?? 'nichts'}`); await weg(s);
+  }
+  assert.deepEqual(fehlt, []); return s;
+});
+
+const FRUEH = ZEIT.replace(/T\d\d:\d\d/, 'T06:34');
+for (const [name, groesse] of [['iPad quer', QUER], ['iPad hochkant', HOCH], ['iPhone', HANDY]]) test(`Nächster Schritt (${name}): minutengenau, früher abhaken zieht nach vorne, Antippen zeigt alles`, async () => {
+  const s = await seite({ groesse, daten: routinen(), zeit: FRUEH }), t = () => s.js(() => document.querySelector('#schritt').innerText.replace(/\s+/g, ' '));
+  assert.match(await t(), /Morgenroutine.*Gesicht waschen.*danach 6:35 Anziehen · Schritt 2 von 3.*noch 1 Min/i);
+  await s.tippe('#schritt [data-akt=schrittFertig]'); await bis(s, () => /Anziehen/.test(document.querySelector('#schritt h2').innerText), 'nächster Schritt'); assert.match(await t(), /Schritt 3 von 3.*noch 4 Min/i);
+  await s.tippe('#schritt h2'); assert.match((await oben(s)).text, /6:30–7:15.*6:30 Zähne putzen.*6:34 Anziehen/); await weg(s);
+  await s.tippe('#meldung button').catch(() => {}); return s;
+});
+test('Inbox „Alle ansehen“: Die Labels unter den Einträgen leuchten wie die oben', async () => {
+  const d = daten(), auf = '2027-03-10T03:00:00Z', f = { status: 'einsortiert', aufgeraeumt: auf, erstellt: auf, geaendert: auf, schritte: [] };
+  d.inbox = { eintraege: [...d.inbox.eintraege, { id: 'x1', text: 'Heft kaufen', art: 'todo', ziel: 'todo', ergebnis: 'To-dos · Irgendwann', ...f }, { id: 'x2', text: 'Beispieltermin', art: 'todo', ziel: 'termin', ergebnis: 'Termin · Fr 14:00', ...f }, { id: 'x3', text: 'Alter Eintrag', art: 'idee', ergebnis: 'So 14:00 eingetragen', status: 'geplant', erstellt: auf, geaendert: auf }] };
+  const s = await seite({ groesse: QUER, daten: d, zeit: ZEIT }); await s.js(() => { document.querySelector('#inbox [data-akt=inboxListe]').click(); }); await s.ruhe(900);
+  const stil = sel => s.js(sel => { const e = document.querySelector(sel), g = getComputedStyle(e); return [g.color, g.backgroundColor, g.borderRadius, g.fontSize]; }, sel);
+  for (const art of ['todo', 'termin', 'idee']) assert.deepEqual(await stil(`.blatt .wohin .e-${art}`), await stil(`.blatt button.etikett.e-${art}`));
+  assert.match((await oben(s)).text, /Heft kaufen ?TO-DO ?Irgendwann.*Beispieltermin ?TERMIN ?Fr 14:00/s);
+  await s.tippe('.blatt [data-akt=inboxSchritt][data-id=x3]'); assert.match(await s.js(() => document.querySelector('.menue').innerText), /Löschen/); await s.ruhe(300); await s.js(() => { document.querySelector('.menuefang').click(); }); return s;
+});
+
 // ── 3. Tastatur nur auf Antippen ─────────────────────────
 /** Oberkante des obersten Fensters Bild für Bild, während f läuft */
 const fahrtVon = async (s, sel) => s.js(async sel => {

@@ -7,7 +7,8 @@ import { gymDaten, gymGelesen, naechstes, trainingAm, wegZumGym } from '../gymda
 import { hatPlan, istGymTitel } from '../gymplan.js';
 import { vorlageFuer } from '../vorlage.js';
 import { aktionen } from '../akt.js';
-import { blatt } from '../blatt.js';
+import { blatt, meldung } from '../blatt.js';
+import { festAm, festBlatt, blockBlatt, tagText } from '../info.js';
 import { arten, loesche } from '../eintraege.js';
 import { koerper, belastet, fehlend } from '../koerper.js';
 
@@ -83,7 +84,7 @@ function ausGymApp() {
   const g = gymDaten(), S = streak(), heute = tag();
   if (!hatPlan(g)) return html`<p class="hinweis">In der Gym-App liegt noch kein eigener Plan. Übernimm dort den Plan aus dem Trainer-Chat oder ändere den Beispielplan. Danach stehen deine Trainings hier und im Tagesplan, mit passender Uhrzeit.</p>`;
   const tage = Array.from({ length: 7 }, (_, i) => plusTage(heute, i)).map(t => ({ t, x: trainingAm(t) })).filter(y => y.x), Z = (g.ziele?.ziele ?? []).filter(z => z?.titel && !z.fertig), P = (g.ziele?.prioritaeten ?? []).filter(p => p?.name), U = [...(g.stand?.uebungen ?? [])].filter(u => zahl(u?.trendProzent) != null).sort((a, b) => b.trendProzent - a.trendProzent);
-  return html`<h3>Training</h3><div class="gruppe">${tage.map(({ t, x }) => { const z = zeitAm(t); return html`<div class="gzl"><span class="links">${x.name}<small>${tageBis(t) < 2 ? tagName(t) : TAGE_LANG[datumVon(t).getDay()]} · ${z ? `${kurzZeit(alsZeit(z[0]))}–${kurzZeit(alsZeit(z[1]))}` : 'kein Platz im Plan'}</small></span><small>${dauerText(x.minuten)}${x.lauf ? '' : ` + Weg`}</small></div>`; })}${tage.length ? '' : html`<div class="gzl"><span class="links">Die nächsten 7 Tage ist nichts geplant</span></div>`}</div>
+  return html`<h3>Training</h3><div class="gruppe">${tage.map(({ t, x }) => { const z = zeitAm(t); return html`<button class="gzl" data-training="${t}"><span class="links">${x.name}<small>${tageBis(t) < 2 ? tagName(t) : TAGE_LANG[datumVon(t).getDay()]} · ${z ? `${kurzZeit(alsZeit(z[0]))}–${kurzZeit(alsZeit(z[1]))}` : 'kein Platz im Plan'}</small></span><small>${dauerText(x.minuten)}${x.lauf ? '' : ` + Weg`}</small></button>`; })}${tage.length ? '' : html`<div class="gzl"><span class="links">Die nächsten 7 Tage ist nichts geplant</span></div>`}</div>
     ${S.w != null || S.n != null ? html`<h3>Streak</h3><div class="gruppe"><div class="gzl"><span class="links">${S.w ? `🔥 ${S.w} ${S.w === 1 ? 'Woche' : 'Wochen'} in Folge` : 'Diese Woche zählt'}</span><small>${S.n ?? 0}${S.z ? ` von ${S.z}` : ''} diese Woche</small></div></div>` : ''}
     ${Z.length ? html`<h3>Ziele</h3><div class="gruppe">${Z.slice(0, 4).map(z => html`<div class="gzl"><span class="links">${z.titel}<small>${zielText(z)}</small></span></div>`)}</div>` : ''}
     ${P.length ? html`<h3>Prioritäten</h3><div class="gruppe">${P.slice(0, 5).map((p, i) => html`<div class="gzl"><span class="links">${i + 1}. ${p.name}</span></div>`)}</div>` : ''}
@@ -106,6 +107,12 @@ aktionen.gym = () => {
       <button class="knopf zweit" data-akt="gesundheit" style="flex:none">${g ? 'Kurzbefehl und Passwort' : 'Einmal einrichten'}</button>`;
   };
   offen = blatt({ titel: 'Gym & Health', art: 'gross', dateien: ['plan', 'termine', 'einstellungen'], inhalt, beimZu: () => { offen = null; } });
-  offen.el.addEventListener('click', e => { const k = e.target.closest('[data-weg]'); if (k) loesche([['training', k.dataset.weg]]); });
+  offen.el.addEventListener('click', e => {
+    const n = e.target.closest('[data-training]')?.dataset.training, x = n && festAm(n).find(x => istGymTitel(x.titel));
+    const eigen = n && hole('plan').bloecke.find(b => b.datum === n && istGymTitel(b.titel ?? ''));
+    if (eigen) return blockBlatt(eigen.id);
+    if (n) return x ? festBlatt(n, x) : meldung(`Dafür ist ${tagText(n)} kein Platz. Mach im Tagesplan etwas frei.`);
+    const k = e.target.closest('[data-weg]'); if (k) loesche([['training', k.dataset.weg]]);
+  });
 };
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('gyminnen')) { e.preventDefault(); aktionen.gym(); } });
